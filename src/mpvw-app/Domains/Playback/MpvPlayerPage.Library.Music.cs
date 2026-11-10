@@ -596,7 +596,7 @@ namespace mpv_winui.Domains.Playback
 
                 foreach (var track in ordered)
                 {
-                    ArtistTrackList.Children.Add(WrapListRow(BuildListRow(track)));
+                    ArtistTrackList.Children.Add(WrapListRow(BuildListRow(track, showAlbum: false)));
                 }
             }
 
@@ -869,7 +869,7 @@ namespace mpv_winui.Domains.Playback
 
             foreach (var track in _albumTracks)
             {
-                AlbumTrackList.Children.Add(WrapListRow(BuildListRow(track)));
+                AlbumTrackList.Children.Add(WrapListRow(BuildListRow(track, showAlbum: false)));
             }
 
             var empty = _albumTracks.Count == 0;
@@ -1822,7 +1822,7 @@ namespace mpv_winui.Domains.Playback
 
                 foreach (var index in group.Items)
                 {
-                    LibraryListGroups.Children.Add(WrapListRow(BuildListRow(sources[index])));
+                    LibraryListGroups.Children.Add(WrapListRow(BuildListRow(sources[index], showAlbum: true)));
                 }
             }
         }
@@ -1892,7 +1892,7 @@ namespace mpv_winui.Domains.Playback
 
                 foreach (var track in tracks)
                 {
-                    rows.Children.Add(WrapListRow(BuildListRow(track)));
+                    rows.Children.Add(WrapListRow(BuildListRow(track, showAlbum: true)));
                 }
 
                 Grid.SetColumn(card, 0);
@@ -1933,11 +1933,15 @@ namespace mpv_winui.Domains.Playback
         /// <para>Clicking the row follows the card's rule exactly: in selection mode it
         /// ticks, otherwise it plays or opens (see HandleRowActivation).</para>
         /// </summary>
-        private Grid BuildListRow(LibraryEntry entry)
+        private Grid BuildListRow(LibraryEntry entry, bool showAlbum = false)
         {
             var row = new Grid
             {
-                Height = 44,
+                // 46, measured from the reference: its band is 80 physical px at 175%
+                // DPI = 45.7 DIP. It was 44. The band's own height IS the row's, because
+                // the reference puts no gap between its rows that this app should copy -
+                // its pitch comes from its own list spacing.
+                Height = 46,
                 ColumnSpacing = 12,
             };
 
@@ -1945,8 +1949,49 @@ namespace mpv_winui.Domains.Playback
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 160 });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+
+            // The album column exists only where the rows are a mixed set. On an album
+            // or artist page every row would repeat the same word, which is the one thing
+            // the reference does NOT do: its album page has four columns and its library
+            // list has five.
+            if (showAlbum)
+            {
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+            }
+
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 56 });
+
+            // Column indices, DERIVED from the shape rather than counted by hand.
+            //
+            // Hand-counting here already cost one build: the first version wrote the
+            // length column as 7 when the row had seven definitions (0..6), and
+            // Grid.SetColumn past the last one throws - inside a page that Frame.Navigate
+            // wraps, so the symptom was not an error but a window that closed. Deriving
+            // each index from the previous one makes that class of mistake impossible
+            // rather than merely fixed.
+            const int tickColumn = 0;
+            const int playColumn = 1;
+            const int titleColumn = 2;
+            const int artistColumn = 3;
+
+            var albumColumn = artistColumn + 1;
+
+            var genreColumn = showAlbum ? albumColumn + 1 : albumColumn;
+
+            var lengthColumn = genreColumn + 1;
+
+            var columnCount = lengthColumn + 1;
+
+            // A real check, not Debug.Assert: that call is compiled out of Release, and
+            // Release is the only configuration that ever runs here - so it would guard
+            // nothing. The condition is a fact about this method's own two halves, so it
+            // is decided once at build time of the row, not per frame.
+            if (row.ColumnDefinitions.Count != columnCount)
+            {
+                throw new InvalidOperationException(
+                    $"list row declared {row.ColumnDefinitions.Count} columns but indexes {columnCount}");
+            }
 
             var tick = new Button
             {
@@ -2041,12 +2086,21 @@ namespace mpv_winui.Domains.Playback
                 primary: false,
                 end: false));
 
+            if (showAlbum)
+            {
+                row.Children.Add(ListCell(
+                    string.IsNullOrWhiteSpace(entry.Album) ? lang.LibraryUnknownAlbum : entry.Album,
+                    albumColumn,
+                    primary: false,
+                    end: false));
+            }
+
             row.Children.Add(ListCell(
                 string.IsNullOrWhiteSpace(entry.Genre) ? lang.LibraryUnknownGenre : entry.Genre,
-                4,
+                genreColumn,
                 primary: false,
                 end: false));
-            row.Children.Add(ListCell(entry.DurationText, 5, primary: false, end: true));
+            row.Children.Add(ListCell(entry.DurationText, lengthColumn, primary: false, end: true));
 
             // The whole-row target, underneath the two buttons so they keep their presses -
             // the same z-order arrangement the card uses for its tick box.
@@ -2059,7 +2113,7 @@ namespace mpv_winui.Domains.Playback
                 VerticalAlignment = VerticalAlignment.Stretch,
             };
 
-            Grid.SetColumnSpan(hit, 6);
+            Grid.SetColumnSpan(hit, columnCount);
 
             hit.Click += (_, _) => HandleRowActivation(entry, playOnly: false);
 
@@ -2092,13 +2146,30 @@ namespace mpv_winui.Domains.Playback
         private int _listRowOrdinal;
 
         /// <summary>
+        /// The banded row's corner radius.
+        ///
+        /// <para>8, fitted from the reference's own corner: its band's outline turns over
+        /// about seven physical pixels of arc at 175% DPI. It was 6.</para>
+        /// </summary>
+        private const double ListRowCornerRadius = 8;
+
+        /// <summary>
         /// Wraps a row in the alternating surface and returns the element to add.
         ///
-        /// <para><b>Every other row, counted from the last heading.</b> The reference reads
-        /// as cards rather than as table rules, so an even row carries a fill and a 6 radius
-        /// while an odd one sits on the page. The counter is reset by
-        /// <see cref="BuildListHeading"/> so each group starts flush - which is what makes
-        /// the first row under a heading read as part of that heading.</para>
+        /// <para><b>The FIRST row under a heading carries the fill</b>, then every other
+        /// row after it. The counter is reset by <see cref="BuildListHeading"/> so each
+        /// group starts flush - which is what makes the first row under a heading read as
+        /// part of that heading.</para>
+        ///
+        /// <para><b>That parity was inverted until now.</b> The test was
+        /// <c>(ordinal++ % 2) == 1</c>, which bands the SECOND row of every group; measured
+        /// against the reference, the fill sits on the first. One-character fix, but it
+        /// was wrong on all four pages at once because they share this wrapper.</para>
+        ///
+        /// <para><b>The band wears an outline at rest, not only under the pointer.</b> The
+        /// reference draws one, and it is light - a tenth of black. MpvRowFrameBrush holds
+        /// that value; the pointer swaps it for MpvCardFrameBrush, which is the card hover
+        /// frame the request named.</para>
         ///
         /// <para>The wrapper is a Border rather than a Grid background because the fill has
         /// to be clipped to the radius, and a corner radius on the row's own Grid would also
@@ -2106,19 +2177,42 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private FrameworkElement WrapListRow(Grid row)
         {
-            var banded = (_listRowOrdinal++ % 2) == 1;
+            var banded = (_listRowOrdinal++ % 2) == 0;
 
             if (!banded)
             {
                 return row;
             }
 
-            return new Border
+            var border = new Border
             {
                 Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                CornerRadius = new CornerRadius(6),
+                BorderBrush = (Brush)Application.Current.Resources["MpvRowFrameBrush"],
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(ListRowCornerRadius),
                 Child = row,
             };
+
+            // The edge the row wears for as long as it exists, and the one it wears while
+            // the pointer is on it. The row's own PointerEntered/PointerExited handlers
+            // (in BuildListRow) already run for the tick box, so the swap hangs off them
+            // rather than adding a second pair of handlers that could disagree.
+            var resting = border.BorderBrush;
+
+            var hovering = (Brush)Application.Current.Resources["MpvCardFrameBrush"];
+
+            row.PointerEntered += (_, _) => border.BorderBrush = hovering;
+
+            void Restore()
+            {
+                border.BorderBrush = resting;
+            }
+
+            row.PointerExited += (_, _) => Restore();
+
+            row.PointerCanceled += (_, _) => Restore();
+
+            return border;
         }
 
         /// <summary>One text cell of a row.</summary>

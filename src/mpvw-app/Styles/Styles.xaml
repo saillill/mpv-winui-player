@@ -50,6 +50,17 @@
                 x:Key="MpvShellSeamBrush"
                 Color="#1A000000" />
 
+            <!-- The resting edge of a banded library row.
+
+                 Measured off the reference rather than borrowed: its band's outline is
+                 #E0E0E0-ish over a #F3F3F3 page, i.e. a tenth of black. MpvCardFrameBrush
+                 is the card HOVER frame at three to five times this weight - a permanent
+                 edge at that strength boxes every other row in, which is not what the
+                 reference does. On hover the row's edge switches to MpvCardFrameBrush. -->
+            <SolidColorBrush
+                x:Key="MpvRowFrameBrush"
+                Color="#1C000000" />
+
             <!-- See the dark dictionary: the disc is a step away from its card, and the
                  ring a step from the disc - the same three levels, at light values. -->
             <SolidColorBrush
@@ -217,6 +228,23 @@
                 x:Key="MpvShellSeamBrush"
                 Color="#1AFFFFFF" />
 
+            <!-- A tenth of BLACK, not of white, and that is a measurement rather than a
+                 preference.
+
+                 The reference's band is LIGHTER than the page around it (+9) while its
+                 outline is DARKER than that page (-5): the edge is a shadow, a dark hairline
+                 separating a raised surface from the one behind it. Eleven percent of black
+                 over this app's content #2D2E2C gives #282A28, which lands on the reference's
+                 measured #272B2B. A tenth of WHITE gives #44463E instead - lighter than the
+                 page, so the row read as outlined in light rather than as raised, and the
+                 band and its edge stopped describing the same object.
+
+                 Same value as the light dictionary for the same reason: darkening is what
+                 "raised" looks like in either theme. -->
+            <SolidColorBrush
+                x:Key="MpvRowFrameBrush"
+                Color="#1C000000" />
+
             <!-- The artist portrait, measured off the reference: a disc darker than its
                  card, with a ring a step lighter than the disc. -->
             <SolidColorBrush
@@ -338,6 +366,13 @@
                  never translucent. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
+                Color="{ThemeResource SystemColorWindowTextColor}" />
+
+            <!-- A contrast theme has one text colour and one surface; an edge drawn at a
+                 tenth of anything would be invisible. The row's outline is WindowText, the
+                 same answer MpvShellSeamBrush gives and for the same reason. -->
+            <SolidColorBrush
+                x:Key="MpvRowFrameBrush"
                 Color="{ThemeResource SystemColorWindowTextColor}" />
 
             <SolidColorBrush
