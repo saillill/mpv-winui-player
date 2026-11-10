@@ -17,16 +17,26 @@
          the video SwapChainPanel inside that page is bound to libmpv once, and
          detaching it would break playback, so navigation between library views
          happens inside the page rather than by navigating this frame. -->
-    <!-- The shell keeps the pane's brush as its own base: it is only ever
-         visible through the pane and the title row, both of which want an opaque
-         pane anyway (the official player's pane stays opaque over Mica). The
-         surfaces that DO want the backdrop through them - the content area and
+    <!-- The shell paints the CONTENT colour, not the pane's.
+
+         It used to paint the pane brush, on the reasoning that the pane and the
+         title row are the only things visible through this base and both want an
+         opaque pane. That made the whole title row the pane's colour, so the pane
+         read as a horizontal band across the top rather than as a column running
+         to the window's top edge - reported as the pane not reaching the top.
+
+         The pane's colour in that column now comes from two things that own it:
+         ShellNavPaneSurface in the title row, and the NavigationView below. This
+         base is what shows everywhere else, so it is the content's colour. The
+         pane's right edge is marked by ShellNavSeam (see below).
+
+         The surfaces that DO want a backdrop through them - the content area and
          the status bar - are veiled in code, because "veil or solid" is a
          runtime question: it depends on whether a backdrop is actually in play.
          See MainWindow_Style.ApplyShellBackdropVeil. -->
     <Grid
         x:Name="Body"
-        Background="{ThemeResource MpvShellPaneBrush}">
+        Background="{ThemeResource MpvShellContentBrush}">
         <Grid.RowDefinitions>
             <!-- Both chrome rows are fixed heights, not Auto.
 
@@ -551,6 +561,43 @@
                 NextTrackButtonVisibility="Visible"
                 PreviousTrackButtonVisibility="Visible" />
         </Grid>
+
+        <!--  The pane's right edge, from the window's top to its bottom.
+
+              Without it the pane column ends in a soft colour change and the eye
+              reads "the pane stops at the title bar". One DIP of contrast draws
+              the column instead, which is what makes the pane look like the
+              window's own deeper end rather than a slab stuck on.
+
+              FOUR things this element has to get right, and the third was measured
+              the hard way:
+
+                * IsHitTestVisible is False, like the surface beside it. A line
+                  that swallowed pointer events across the title row would break
+                  window dragging - the drag region is the title bar.
+                * Width and Visibility are assigned from the same place that
+                  assigns ShellNavPaneSurface.Width (UpdateShellPaneChrome), so the
+                  two can never disagree about where the pane ends.
+                * It is the LAST child of this grid, deliberately. Placed beside
+                  the pane surface it drew only in the title row and put no pixels
+                  anywhere below it: the NavigationView painted over it. Same shape
+                  as the card hover frame that used to sit behind its thumbnail -
+                  in the tree, reporting Visible, no pixels on screen.
+                * Grid.RowSpan spans all three rows, so the edge is the whole
+                  window's, not one row's decoration. Its Visibility follows the
+                  pane, because behind the player bar the line would cross the video.
+
+              The brush is its own theme key rather than MpvCardFrameBrush: that one
+              is a card hover frame at several times this weight, and borrowing it
+              would tie two unrelated values together. -->
+        <Border
+            x:Name="ShellNavSeam"
+            Grid.Row="0"
+            Grid.RowSpan="3"
+            Width="1"
+            HorizontalAlignment="Left"
+            Background="{ThemeResource MpvShellSeamBrush}"
+            IsHitTestVisible="False" />
 
     </Grid>
 

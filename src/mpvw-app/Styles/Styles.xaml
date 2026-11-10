@@ -40,6 +40,16 @@
                 x:Key="MpvShellContentBrush"
                 Color="#F3F3F3" />
 
+            <!-- The pane's right edge. See the dark dictionary for why it exists and
+                 why it is its own key rather than a borrowed card brush.
+
+                 A tenth of black here: on the light theme the pane (#E4E4E4) and the
+                 content (#F3F3F3) differ by one step, and a heavier line would read as
+                 a border between two panels rather than as the pane's own edge. -->
+            <SolidColorBrush
+                x:Key="MpvShellSeamBrush"
+                Color="#1A000000" />
+
             <!-- See the dark dictionary: the disc is a step away from its card, and the
                  ring a step from the disc - the same three levels, at light values. -->
             <SolidColorBrush
@@ -190,6 +200,23 @@
                 x:Key="MpvShellContentBrush"
                 Color="#2D2E2C" />
 
+            <!-- The pane's right edge, from the window's top to its bottom.
+
+                 Measured decision, not taste: the pane (#1D231A) and the content
+                 (#2D2E2C) ARE one step apart, but next to each other they read as one
+                 soft gradient, which is why the pane looked like it stopped at the
+                 title bar instead of running to the top. A tenth of white draws the
+                 column's edge without turning into a panel border.
+
+                 Its own key rather than MpvCardFrameBrush: that one is a card HOVER
+                 frame and carries three to five times this weight, because a hover
+                 frame has to be seen over a picture while an edge only has to be
+                 seen at all. One value cannot serve both, and sharing it would mean
+                 retuning this line changes every card in the library. -->
+            <SolidColorBrush
+                x:Key="MpvShellSeamBrush"
+                Color="#1AFFFFFF" />
+
             <!-- The artist portrait, measured off the reference: a disc darker than its
                  card, with a ring a step lighter than the disc. -->
             <SolidColorBrush
@@ -301,6 +328,17 @@
             <SolidColorBrush
                 x:Key="MpvShellContentBrush"
                 Color="{ThemeResource SystemColorWindowColor}" />
+
+            <!-- The pane's edge in a contrast theme, and the only thing that marks it:
+                 every contrast scheme makes Window and ButtonFace the same value, so
+                 MpvShellPaneBrush and MpvShellContentBrush resolve to the same colour
+                 above and the two surfaces are identical. WindowText is the colour the
+                 scheme guarantees will differ from Window, which is what the comment
+                 on this dictionary already says the structure is carried by. Solid,
+                 never translucent. -->
+            <SolidColorBrush
+                x:Key="MpvShellSeamBrush"
+                Color="{ThemeResource SystemColorWindowTextColor}" />
 
             <SolidColorBrush
                 x:Key="MpvPortraitDiscBrush"

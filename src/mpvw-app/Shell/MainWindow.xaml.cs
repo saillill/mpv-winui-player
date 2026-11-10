@@ -355,16 +355,40 @@ namespace mpv_winui
             // Nothing at all while the pane is hidden - the playing page puts it
             // away (ApplyShellPageChrome) - or the strip would keep painting a
             // pane-coloured block in the title row with no pane under it.
-            ShellNavPaneSurface.Width = !ShellNav.IsPaneVisible
+            // What the pane is showing RIGHT NOW, which is the open pane, the
+            // rail, or nothing.
+            //
+            // The previous switch read DisplayMode alone, and at a window wider
+            // than ExpandedModeThresholdWidth the mode is ALWAYS Expanded - so an
+            // Expanded pane that the toggle had just collapsed still reported
+            // OpenPaneLength. The strip stayed 320 wide while the visible pane was
+            // the 48 rail. That was invisible for as long as this strip only had
+            // to match a brush that was also everywhere else; it became a line
+            // hanging in the content area the moment the seam sat on its edge.
+            var paneWidth = !ShellNav.IsPaneVisible
                 ? 0
-                : ShellNav.DisplayMode switch
-                {
-                    NavigationViewDisplayMode.Expanded => ShellNav.OpenPaneLength,
-                    NavigationViewDisplayMode.Compact => ShellNav.IsPaneOpen
-                        ? ShellNav.OpenPaneLength
-                        : ShellNav.CompactPaneLength,
-                    _ => ShellNav.IsPaneOpen ? ShellNav.OpenPaneLength : 0,
-                };
+                : ShellNav.IsPaneOpen
+                    ? ShellNav.OpenPaneLength
+                    : ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
+                        ? 0
+                        : ShellNav.CompactPaneLength;
+
+            ShellNavPaneSurface.Width = paneWidth;
+
+            // The seam marks where that surface ends, so it is derived from the same
+            // number rather than measured again: two sources of truth for one edge is
+            // how a 1px line ends up a pixel off the block it belongs to. A left
+            // margin instead of a position, because the seam is left-aligned and one
+            // DIP wide - the margin IS its x.
+            ShellNavSeam.Margin = new Thickness(paneWidth, 0, 0, 0);
+
+            // No pane, no edge. The playing page puts the pane away (ApplyShellPageChrome),
+            // and a seam left standing there would draw a vertical line across the
+            // video - the one place in this shell where nothing but the picture may
+            // appear.
+            ShellNavSeam.Visibility = paneWidth > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             // The title row's two keys belong to the pane's block: with the pane
             // gone there is nothing to toggle, so the hamburger goes with it and
