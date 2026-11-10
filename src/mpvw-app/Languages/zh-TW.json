@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "專輯不能為空。",
   "TagEditAlbumArtistRequired": "專輯藝術家不能為空。",
   "TagEditNumberInvalid": "曲目與年份必須是整數。",
-  "LibraryAlbumLengthCaption": "歌曲長度"
+  "LibraryAlbumLengthCaption": "歌曲長度",
+  "AlbumEditInfo": "編輯資訊",
+  "AlbumEditDialogTitle": "編輯專輯資訊",
+  "AlbumEditAlbum": "專輯",
+  "AlbumEditAlbumArtist": "專輯演出者",
+  "AlbumEditColumnTrack": "曲目",
+  "AlbumEditColumnTitle": "標題",
+  "AlbumEditColumnArtists": "參與演出者",
+  "AlbumEditOnline": "線上更新專輯資訊",
+  "AlbumEditOnlineTitle": "線上更新專輯資訊",
+  "AlbumEditOffline": "無法連線到服務。請檢查你的 Internet 連線，然後再試一次。",
+  "AlbumEditNoMatch": "線上找不到符合此名稱的專輯。",
+  "AlbumEditBack": "返回",
+  "AlbumEditChangeCover": "更換封面",
+  "AlbumEditSavedCount": "已寫入 {0}/{1} 個檔案。",
+  "AlbumEditSaveFailures": "以下檔案無法寫入：",
+  "AlbumEditSavedAll": "專輯資訊已儲存。",
+  "AlbumEditNoCover": "無封面"
 }

@@ -1393,6 +1393,10 @@
          Named rather than left as literals at the call sites so a future density change has one
          place to move. Three variants because the three contexts genuinely differ, not because the
          numbers drifted. -->
+    <!-- The spacing tokens above are x:Double, which a Margin cannot take - a Margin is
+         a Thickness and a Double there is a load-time type error, not a coercion. This is
+         the same 8 as MpvSpaceS in the form Margin needs. -->
+    <Thickness x:Key="MpvSpaceSThickness">8</Thickness>
     <Thickness x:Key="MpvActionButtonPadding">16,6</Thickness>
     <Thickness x:Key="MpvActionButtonPaddingTight">12,6</Thickness>
     <Thickness x:Key="MpvSearchButtonPadding">8,6</Thickness>

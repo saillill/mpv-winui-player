@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "Un album est requis.",
   "TagEditAlbumArtistRequired": "Un artiste de l’album est requis.",
   "TagEditNumberInvalid": "La piste et l’année doivent être des nombres entiers.",
-  "LibraryAlbumLengthCaption": "durée"
+  "LibraryAlbumLengthCaption": "durée",
+  "AlbumEditInfo": "Modifier les infos",
+  "AlbumEditDialogTitle": "Modifier les infos de l'album",
+  "AlbumEditAlbum": "Album",
+  "AlbumEditAlbumArtist": "Artiste de l'album",
+  "AlbumEditColumnTrack": "Piste",
+  "AlbumEditColumnTitle": "Titre",
+  "AlbumEditColumnArtists": "Artistes interprètes",
+  "AlbumEditOnline": "Mettre à jour les infos de l'album en ligne",
+  "AlbumEditOnlineTitle": "Mettre à jour les infos de l'album en ligne",
+  "AlbumEditOffline": "Impossible de joindre le service. Vérifiez votre connexion Internet, puis réessayez.",
+  "AlbumEditNoMatch": "Aucun album portant ce nom n'a été trouvé en ligne.",
+  "AlbumEditBack": "Retour",
+  "AlbumEditChangeCover": "Changer la pochette",
+  "AlbumEditSavedCount": "{0} fichiers sur {1} écrits.",
+  "AlbumEditSaveFailures": "Ces fichiers n'ont pas pu être écrits :",
+  "AlbumEditSavedAll": "Infos de l'album enregistrées.",
+  "AlbumEditNoCover": "Aucune pochette"
 }

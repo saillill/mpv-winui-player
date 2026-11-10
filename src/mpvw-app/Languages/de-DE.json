@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "Ein Album ist erforderlich.",
   "TagEditAlbumArtistRequired": "Ein Album-Interpret ist erforderlich.",
   "TagEditNumberInvalid": "Titelnummer und Jahr müssen ganze Zahlen sein.",
-  "LibraryAlbumLengthCaption": "Länge"
+  "LibraryAlbumLengthCaption": "Länge",
+  "AlbumEditInfo": "Infos bearbeiten",
+  "AlbumEditDialogTitle": "Albuminfos bearbeiten",
+  "AlbumEditAlbum": "Album",
+  "AlbumEditAlbumArtist": "Album-Interpret",
+  "AlbumEditColumnTrack": "Titel-Nr.",
+  "AlbumEditColumnTitle": "Titel",
+  "AlbumEditColumnArtists": "Mitwirkende",
+  "AlbumEditOnline": "Albuminfos online aktualisieren",
+  "AlbumEditOnlineTitle": "Albuminfos online aktualisieren",
+  "AlbumEditOffline": "Der Dienst ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.",
+  "AlbumEditNoMatch": "Online wurde kein Album mit diesem Namen gefunden.",
+  "AlbumEditBack": "Zurück",
+  "AlbumEditChangeCover": "Cover ändern",
+  "AlbumEditSavedCount": "{0} von {1} Dateien geschrieben.",
+  "AlbumEditSaveFailures": "Diese Dateien konnten nicht geschrieben werden:",
+  "AlbumEditSavedAll": "Albuminfos gespeichert.",
+  "AlbumEditNoCover": "Kein Cover"
 }

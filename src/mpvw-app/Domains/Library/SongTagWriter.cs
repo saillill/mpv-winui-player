@@ -87,9 +87,23 @@ internal static class SongTagWriter
     /// failure here is something the dialog has to SHOW - "the file is gone" and
     /// "the write failed" need different sentences.</para>
     /// </summary>
-    internal static SongTagWriteResult Write(SongTagEdit edit)
+    internal static SongTagWriteResult Write(SongTagEdit edit) => Write(edit, cover: null);
+
+    /// <summary>
+    /// Applies an edit and, when <paramref name="cover"/> is given, replaces the file's
+    /// embedded picture with it.
+    ///
+    /// <para>The cover is a separate argument rather than a field on
+    /// <see cref="SongTagEdit"/> because it is the ALBUM's property, not the track's:
+    /// one set of bytes has to reach every file, and hanging it off a per-track edit
+    /// would invite a caller to give different pictures to different tracks.</para>
+    ///
+    /// <para>A null cover leaves whatever picture is already there. That is deliberate:
+    /// an ordinary title edit must not silently strip an album's artwork.</para>
+    /// </summary>
+    internal static SongTagWriteResult Write(SongTagEdit edit, byte[]? cover)
     {
-        if (edit.IsEmpty)
+        if (edit.IsEmpty && cover is null)
         {
             // Nothing changed: do not touch the file, and do not spend a backup on it.
             return SongTagWriteResult.Saved(backupPath: null);
@@ -120,7 +134,7 @@ internal static class SongTagWriter
 
             System.IO.File.Copy(edit.Path, temp, overwrite: true);
 
-            ApplyTo(temp, edit);
+            ApplyTo(temp, edit, cover);
 
             ReplaceWith(temp, edit.Path);
 
@@ -186,7 +200,7 @@ internal static class SongTagWriter
         return target;
     }
 
-    private static void ApplyTo(string filePath, SongTagEdit edit)
+    private static void ApplyTo(string filePath, SongTagEdit edit, byte[]? cover)
     {
         using var file = TagLib.File.Create(filePath);
 
@@ -228,6 +242,21 @@ internal static class SongTagWriter
         if (edit.Track is { } track)
         {
             tag.Track = track is { } t && t > 0 ? (uint)t : 0u;
+        }
+
+        if (cover is { Length: > 0 })
+        {
+            // ONE picture, replacing any existing ones. TagLib would happily append, and
+            // an album with two covers shows whichever the reader picks - so the old
+            // pictures are cleared rather than added to.
+            tag.Pictures =
+            [
+                new TagLib.Picture(new TagLib.ByteVector(cover))
+                {
+                    Type = TagLib.PictureType.FrontCover,
+                    MimeType = SniffImageMime(cover),
+                },
+            ];
         }
 
         file.Save();
@@ -303,6 +332,53 @@ internal static class SongTagWriter
             _logger.Warn(ex, "Could not prune backups for {Path}", path);
         }
     }
+
+    /// <summary>
+    /// The first embedded picture found in the given files, as raw bytes, or null.
+    ///
+    /// <para>Read from the FIRST file that has one rather than from track 1: a rip whose
+    /// first file lost its artwork but whose others did not is common, and refusing the
+    /// album's cover over it would be wrong.</para>
+    /// </summary>
+    internal static byte[]? ReadCover(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            try
+            {
+                using var file = TagLib.File.Create(path);
+
+                var picture = file.Tag.Pictures.FirstOrDefault();
+
+                if (picture is { Data.Count: > 0 })
+                {
+                    return picture.Data.Data;
+                }
+            }
+            catch (Exception ex)
+            {
+                // One unreadable file must not deny the album its cover; the next one may
+                // have the same picture anyway.
+                _logger.Warn(ex, "Cannot read cover, path={Path}", path);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The MIME type for a picture, decided from its first bytes.
+    ///
+    /// <para>Not from the file's extension: the user picked the image, and a PNG saved
+    /// with a .jpg name would then be labelled as a JPEG - which some players trust over
+    /// the bytes and fail to render.</para>
+    /// </summary>
+    private static string SniffImageMime(byte[] bytes) =>
+        bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47
+            ? "image/png"
+            : bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF
+                ? "image/jpeg"
+                : "image/jpeg";
 
     private static string JoinPerformers(Tag tag) =>
         string.Join(" / ", tag.Performers.Where(static p => !string.IsNullOrWhiteSpace(p)));

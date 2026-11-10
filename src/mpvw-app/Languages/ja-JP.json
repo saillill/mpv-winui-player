@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "アルバムは必須です。",
   "TagEditAlbumArtistRequired": "アルバムアーティストは必須です。",
   "TagEditNumberInvalid": "トラックと年は整数で入力してください。",
-  "LibraryAlbumLengthCaption": "テープ長"
+  "LibraryAlbumLengthCaption": "テープ長",
+  "AlbumEditInfo": "情報を編集",
+  "AlbumEditDialogTitle": "アルバム情報を編集",
+  "AlbumEditAlbum": "アルバム",
+  "AlbumEditAlbumArtist": "アルバムアーティスト",
+  "AlbumEditColumnTrack": "曲番号",
+  "AlbumEditColumnTitle": "タイトル",
+  "AlbumEditColumnArtists": "参加アーティスト",
+  "AlbumEditOnline": "オンラインでアルバム情報を更新",
+  "AlbumEditOnlineTitle": "オンラインでアルバム情報を更新",
+  "AlbumEditOffline": "サービスに接続できません。インターネット接続を確認して、もう一度お試しください。",
+  "AlbumEditNoMatch": "この名前のアルバムはオンラインで見つかりませんでした。",
+  "AlbumEditBack": "戻る",
+  "AlbumEditChangeCover": "カバーを変更",
+  "AlbumEditSavedCount": "{1} 件中 {0} 件を書き込みました。",
+  "AlbumEditSaveFailures": "次のファイルを書き込めませんでした:",
+  "AlbumEditSavedAll": "アルバム情報を保存しました。",
+  "AlbumEditNoCover": "カバーなし"
 }

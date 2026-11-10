@@ -2670,6 +2670,26 @@
                                     </StackPanel>
                                 </Button>
 
+                                <!--  The album-level editor. A fourth ordinary button in the
+                                      same row, so it participates in the width folding like
+                                      the two beside it - Play all keeps its priority. -->
+                                <Button
+                                    x:Name="AlbumEditInfoButton"
+                                    Padding="{StaticResource MpvActionButtonPadding}"
+                                    Click="AlbumEditInfo_Click">
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource MpvSpaceS}">
+                                        <FontIcon
+                                            FontFamily="{StaticResource MpvIconFontFamily}"
+                                            FontSize="{StaticResource MpvInlineIconSize}"
+                                            Glyph="&#xE70F;" />
+                                        <TextBlock
+                                            x:Name="AlbumEditInfoText"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
                                 <!--  The overflow. Its whole job is to exist; the row's code decides whether it
                                       is on screen, from the width the row actually has. Play all is never folded
                                       into it - the primary action does not disappear because the window is small.

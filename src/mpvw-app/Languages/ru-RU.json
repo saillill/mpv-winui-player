@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "Требуется альбом.",
   "TagEditAlbumArtistRequired": "Требуется исполнитель альбома.",
   "TagEditNumberInvalid": "Номер и год должны быть целыми числами.",
-  "LibraryAlbumLengthCaption": "длительность"
+  "LibraryAlbumLengthCaption": "длительность",
+  "AlbumEditInfo": "Изменить сведения",
+  "AlbumEditDialogTitle": "Изменить сведения об альбоме",
+  "AlbumEditAlbum": "Альбом",
+  "AlbumEditAlbumArtist": "Исполнитель альбома",
+  "AlbumEditColumnTrack": "Номер",
+  "AlbumEditColumnTitle": "Название",
+  "AlbumEditColumnArtists": "Исполнители",
+  "AlbumEditOnline": "Обновить сведения об альбоме в сети",
+  "AlbumEditOnlineTitle": "Обновить сведения об альбоме в сети",
+  "AlbumEditOffline": "Не удаётся подключиться к службе. Проверьте подключение к Интернету и повторите попытку.",
+  "AlbumEditNoMatch": "В сети не найден альбом с таким названием.",
+  "AlbumEditBack": "Назад",
+  "AlbumEditChangeCover": "Изменить обложку",
+  "AlbumEditSavedCount": "Записано {0} из {1} файлов.",
+  "AlbumEditSaveFailures": "Не удалось записать эти файлы:",
+  "AlbumEditSavedAll": "Сведения об альбоме сохранены.",
+  "AlbumEditNoCover": "Без обложки"
 }

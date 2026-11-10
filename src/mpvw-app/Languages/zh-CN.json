@@ -2342,5 +2342,22 @@
   "TagEditAlbumRequired": "专辑不能为空。",
   "TagEditAlbumArtistRequired": "专辑艺术家不能为空。",
   "TagEditNumberInvalid": "曲目与年份必须是整数。",
-  "LibraryAlbumLengthCaption": "歌曲长度"
+  "LibraryAlbumLengthCaption": "歌曲长度",
+  "AlbumEditInfo": "编辑信息",
+  "AlbumEditDialogTitle": "编辑专辑信息",
+  "AlbumEditAlbum": "专辑",
+  "AlbumEditAlbumArtist": "专辑艺术家",
+  "AlbumEditColumnTrack": "曲目",
+  "AlbumEditColumnTitle": "标题",
+  "AlbumEditColumnArtists": "参与艺术家",
+  "AlbumEditOnline": "在线更新专辑信息",
+  "AlbumEditOnlineTitle": "在线更新专辑信息",
+  "AlbumEditOffline": "无法连接到服务。请检查你的 Internet 连接，然后重试。",
+  "AlbumEditNoMatch": "在线未找到与此名称匹配的专辑。",
+  "AlbumEditBack": "返回",
+  "AlbumEditChangeCover": "更换封面",
+  "AlbumEditSavedCount": "已写入 {0}/{1} 个文件。",
+  "AlbumEditSaveFailures": "以下文件无法写入：",
+  "AlbumEditSavedAll": "专辑信息已保存。",
+  "AlbumEditNoCover": "无封面"
 }

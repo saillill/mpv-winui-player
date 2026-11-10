@@ -17,6 +17,7 @@ using mpv_winui.Platform.FileSystem;
 using mpv_winui.Infrastructure.Motion;
 using mpv_winui.Domains.Playlist;
 using System;
+using System.Globalization;
 using System.ComponentModel;
 using System.IO;
 using System.Collections.Generic;
@@ -610,6 +611,271 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
+        /// Opens the album-level editor and writes whatever it produces.
+        ///
+        /// <para><b>Reads every file before showing anything.</b> The dialog needs each
+        /// track's current tags to (a) fill its grid and (b) know which fields the user
+        /// actually changed - and TagLib parses the container, which is disk work, so it
+        /// happens once on a worker thread rather than per keystroke.</para>
+        ///
+        /// <para><b>The dialog stays open on failure.</b> A partial write is the one
+        /// outcome a user must be able to act on, and closing would throw away the form
+        /// they would have to retype. The result line names what was written and what was
+        /// not; Save is pressed again to retry, and the retry only touches the failures
+        /// because the successes have already been removed from the collected edits by
+        /// <see cref="SongTagWriter.Write(SongTagEdit, byte[])"/> having succeeded.</para>
+        ///
+        /// <para><b>Nothing is reopened or rescanned.</b> Each written file is re-read and
+        /// its entry swapped in place, the same way the single-song editor does it, so the
+        /// album page behind the dialog shows the new words immediately.</para>
+        /// </summary>
+        private async void AlbumEditInfo_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_albumOpened || _albumTracks.Count == 0)
+            {
+                return;
+            }
+
+            var lang = AppContext.AppLang;
+
+            // The button is disabled for as long as the dialog is up: the reference shows
+            // it that way, and a second dialog over the first would be two forms over one
+            // set of files.
+            AlbumEditInfoButton.IsEnabled = false;
+
+            try
+            {
+                var paths = _albumTracks.Select(t => t.Path).ToList();
+
+                var (tags, cover) = await Task.Run(() => (
+                    paths.Select(SongTagWriter.Read).Where(x => x is not null).Select(x => x!).ToList(),
+                    SongTagWriter.ReadCover(paths)));
+
+                if (tags.Count == 0)
+                {
+                    ShowPlaybackInfoBar(InfoBarSeverity.Warning, lang.TagEditUnreadable, string.Empty);
+
+                    return;
+                }
+
+                var editor = new AlbumTagEditor();
+
+                editor.Initialize(tags, cover);
+
+                var dialog = new ContentDialog
+                {
+                    Title = lang.AlbumEditDialogTitle,
+                    Content = editor,
+
+                    // No PrimaryButtonText and no CloseButtonText: this dialog draws its
+                    // own Save / Cancel pair inside Content, because the reference's are
+                    // equal width and span the dialog where a ContentDialog's pair is
+                    // right-aligned and sized to its text.
+                    XamlRoot = XamlRoot,
+                };
+
+                editor.CancelRequested += () => dialog.Hide();
+
+                editor.CoverChosen += bytes =>
+                {
+                    editor.SetCover(bytes);
+
+                    AlbumTagWriter.Cover = bytes;
+                };
+
+                editor.OnlineRequested += () => _ = LookupOnlineAsync(editor);
+
+                editor.SaveRequested += collected =>
+                    _ = SaveAlbumAsync(editor, collected);
+
+                editor.ApplyStrings();
+
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                AlbumEditInfoButton.IsEnabled = true;
+
+                AlbumTagWriter.Cover = null;
+            }
+        }
+
+        /// <summary>
+        /// Asks the metadata service about this album and fills the form from the answer.
+        ///
+        /// <para>Three outcomes, three sentences: found (fill the form), no match (say so),
+        /// offline (say so). Telling the last two apart matters - one means retype the
+        /// name, the other means check the connection.</para>
+        /// </summary>
+        private async Task LookupOnlineAsync(AlbumTagEditor editor)
+        {
+            var lang = AppContext.AppLang;
+
+            editor.SetBusy(true);
+
+            try
+            {
+                var lookup = await AlbumMetadataClient.LookupAsync(
+                    _openAlbum.Album,
+                    _openAlbum.Artist);
+
+                switch (lookup.Result)
+                {
+                    case AlbumMetadataResult.Found when lookup.Album is not null:
+                        editor.ApplyOnline(lookup.Album);
+
+                        if (lookup.Album.Cover is { Length: > 0 } bytes)
+                        {
+                            AlbumTagWriter.Cover = bytes;
+                        }
+
+                        break;
+
+                    case AlbumMetadataResult.NoMatch:
+                        editor.ShowResult(lang.AlbumEditNoMatch, isError: true);
+
+                        break;
+
+                    default:
+                        editor.ShowResult(lang.AlbumEditOffline, isError: true);
+
+                        break;
+                }
+            }
+            finally
+            {
+                editor.SetBusy(false);
+            }
+        }
+
+        /// <summary>
+        /// Writes one collected album edit and reports what happened.
+        ///
+        /// <para>On failure the whole collected set is NOT retried from scratch: the
+        /// edits whose files were already written are dropped, so pressing Save again
+        /// covers only what is left. That is what keeps a retry from spending a second
+        /// backup on every file that already succeeded.</para>
+        /// </summary>
+        private async Task SaveAlbumAsync(AlbumTagEditor editor, AlbumTagEditor.CollectedAlbumEdit collected)
+        {
+            var lang = AppContext.AppLang;
+
+            editor.SetBusy(true);
+
+            try
+            {
+                var result = await Task.Run(() => AlbumTagWriter.Write(collected.Tracks));
+
+                // Bring the page back in step with the files that were actually written,
+                // whether or not the batch as a whole succeeded.
+                await RefreshWrittenTracksAsync(result);
+
+                if (result.AllWritten)
+                {
+                    editor.ShowResult(lang.AlbumEditSavedAll, isError: false);
+
+                    return;
+                }
+
+                var names = string.Join(
+                    ", ",
+                    result.FailedPaths.Select(Path.GetFileName));
+
+                var message = string.Format(
+                    CultureInfo.CurrentCulture,
+                    lang.AlbumEditSavedCount,
+                    result.WrittenCount,
+                    result.AttemptedCount);
+
+                editor.ShowResult($"{message} {lang.AlbumEditSaveFailures} {names}", isError: true);
+            }
+            finally
+            {
+                editor.SetBusy(false);
+            }
+        }
+
+        /// <summary>
+        /// Re-reads every file the batch wrote and swaps the rebuilt entries into the
+        /// page's own list, so the album shows the new words without a rescan.
+        ///
+        /// <para><b>Swapped by identity, like the single-song path.</b> Every tag on
+        /// <c>LibraryEntry</c> is init-only and the collections hold instances, so the new
+        /// description has to replace the old one in <c>_libraryAll</c> or the grid keeps
+        /// rendering what it already has.</para>
+        ///
+        /// <para><b>The album's own key can move.</b> Editing the album title changes the
+        /// string this page filtered by, so <c>_openAlbum</c> is re-pointed at what the
+        /// files now say before the page is redrawn - otherwise the header would keep the
+        /// old name over rows that no longer match it.</para>
+        /// </summary>
+        private async Task RefreshWrittenTracksAsync(AlbumTagWriteResult result)
+        {
+            var written = result.Files
+                .Where(f => f.Outcome == AlbumTagOutcome.Written)
+                .Select(f => f.Path)
+                .ToList();
+
+            if (written.Count == 0)
+            {
+                return;
+            }
+
+            var fresh = await Task.Run(() => written
+                .Select(path => (Path: path, Tags: SongTagWriter.Read(path)))
+                .Where(pair => pair.Tags is not null)
+                .ToList());
+
+            foreach (var (path, tags) in fresh)
+            {
+                for (var i = 0; i < _libraryAll.Count; i++)
+                {
+                    if (!string.Equals(_libraryAll[i].Path, path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var replacement = _libraryAll[i].WithTags(tags!);
+
+                    _libraryAll[i] = replacement;
+
+                    // The album page holds its own set of the same entries; keep the row
+                    // the dialog just changed pointing at the rebuilt one.
+                    for (var j = 0; j < _albumTracks.Count; j++)
+                    {
+                        if (string.Equals(_albumTracks[j].Path, path, StringComparison.OrdinalIgnoreCase))
+                        {
+                            _albumTracks[j] = replacement;
+
+                            break;
+                        }
+                    }
+
+                    break;
+                }
+            }
+
+            // The album title is what this page filters by, so it is re-read from the
+            // files rather than assumed unchanged.
+            var renamed = _albumTracks
+                .Select(t => t.Album)
+                .FirstOrDefault(a => !string.IsNullOrWhiteSpace(a));
+
+            if (!string.IsNullOrWhiteSpace(renamed)
+                && !string.Equals(renamed, _openAlbum.Album, StringComparison.Ordinal))
+            {
+                _openAlbum = (renamed, _openAlbum.Artist);
+            }
+
+            if (_libraryLoaded)
+            {
+                ApplyLibraryFilter();
+            }
+
+            ApplyAlbumChrome();
+        }
+
+        /// <summary>
         /// Whether the two action rows are currently drawn in full. Latched like
         /// <see cref="_heroWide"/>, and for the same reason: the decision is made inside a
         /// SizeChanged, where assigning Visibility re-triggers layout.
@@ -1105,6 +1371,8 @@ namespace mpv_winui.Domains.Playback
             AlbumShuffleText.Text = lang.LibraryShufflePlay;
             AlbumAddToText.Text = lang.LibraryAlbumAddTo;
 
+            AlbumEditInfoText.Text = lang.AlbumEditInfo;
+
             // The shuffle mark, as geometry rather than a codepoint. Set beside the words
             // so a language change re-applies both and neither can go missing on its own.
             AlbumShuffleIcon.Data = FluentIcons.Geometry(FluentIcons.ArrowShuffle);
@@ -1127,6 +1395,10 @@ namespace mpv_winui.Domains.Playback
             // tooltip unless one is set here. Same passing as the three it stands in for.
             AutomationProperties.SetName(AlbumOverflowButton, lang.LibraryCardMore);
             ToolTipService.SetToolTip(AlbumOverflowButton, lang.LibraryCardMore);
+
+            // The album editor's own action, named and tipped with its three siblings.
+            AutomationProperties.SetName(AlbumEditInfoButton, lang.AlbumEditInfo);
+            ToolTipService.SetToolTip(AlbumEditInfoButton, lang.AlbumEditInfo);
 
             AlbumDetailTitle.Text = _openAlbum.Album;
 

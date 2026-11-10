@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "Se requiere un álbum.",
   "TagEditAlbumArtistRequired": "Se requiere un artista del álbum.",
   "TagEditNumberInvalid": "La pista y el año deben ser números enteros.",
-  "LibraryAlbumLengthCaption": "duración"
+  "LibraryAlbumLengthCaption": "duración",
+  "AlbumEditInfo": "Editar información",
+  "AlbumEditDialogTitle": "Editar información del álbum",
+  "AlbumEditAlbum": "Álbum",
+  "AlbumEditAlbumArtist": "Artista del álbum",
+  "AlbumEditColumnTrack": "Pista",
+  "AlbumEditColumnTitle": "Título",
+  "AlbumEditColumnArtists": "Artistas intérpretes",
+  "AlbumEditOnline": "Actualizar información del álbum en línea",
+  "AlbumEditOnlineTitle": "Actualizar información del álbum en línea",
+  "AlbumEditOffline": "No se puede conectar con el servicio. Comprueba tu conexión a Internet e inténtalo de nuevo.",
+  "AlbumEditNoMatch": "No se ha encontrado en línea ningún álbum con ese nombre.",
+  "AlbumEditBack": "Volver",
+  "AlbumEditChangeCover": "Cambiar portada",
+  "AlbumEditSavedCount": "Se escribieron {0} de {1} archivos.",
+  "AlbumEditSaveFailures": "No se pudieron escribir estos archivos:",
+  "AlbumEditSavedAll": "Información del álbum guardada.",
+  "AlbumEditNoCover": "Sin portada"
 }

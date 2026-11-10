@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="mpv_winui.Domains.Library.AlbumTagEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="">
+
+    <!--  Two columns: the album's fields and its track grid on the left, the cover on the
+          right, and the Save / Cancel pair across the bottom of both.
+
+          The bottom pair is inside this control rather than ContentDialog's own button
+          row on purpose. The reference's Save and Cancel are equal width and centred
+          across the dialog, where a ContentDialog's primary / close pair is right-aligned
+          and sized to its text. Suppressing the stock row and drawing our own is one
+          decision, and it keeps every string in this dialog in one place. -->
+    <Grid RowSpacing="{StaticResource MpvSpaceM}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" MinWidth="320" />
+            <ColumnDefinition Width="*" MinWidth="180" />
+        </Grid.ColumnDefinitions>
+
+        <!--  The album's own fields, then the per-track grid. -->
+        <Grid
+            Grid.Row="0"
+            Grid.Column="0"
+            RowSpacing="{StaticResource MpvSpaceS}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Spacing="{StaticResource MpvSpaceXs}">
+                <TextBlock x:Name="AlbumLabel" />
+                <TextBox x:Name="AlbumBox" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="1" Spacing="{StaticResource MpvSpaceXs}">
+                <TextBlock x:Name="AlbumArtistLabel" />
+                <TextBox x:Name="AlbumArtistBox" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Spacing="{StaticResource MpvSpaceXs}">
+                <TextBlock x:Name="GenreLabel" />
+                <TextBox x:Name="GenreBox" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Spacing="{StaticResource MpvSpaceXs}">
+                <TextBlock x:Name="YearLabel" />
+                <TextBox x:Name="YearBox" InputScope="Number" />
+            </StackPanel>
+
+            <Grid Grid.Row="4" RowSpacing="{StaticResource MpvSpaceXs}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!--  The header row, with the same three columns the code builds cells
+                      for: number, title, performing artists. -->
+                <Grid Grid.Row="0" ColumnSpacing="{StaticResource MpvSpaceS}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TrackColumnHeader" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock
+                        x:Name="TitleColumnHeader"
+                        Grid.Column="1"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock
+                        x:Name="ArtistsColumnHeader"
+                        Grid.Column="2"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                </Grid>
+
+                <ScrollViewer
+                    Grid.Row="1"
+                    MaxHeight="220"
+                    HorizontalScrollBarVisibility="Disabled"
+                    HorizontalScrollMode="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    VerticalScrollMode="Auto">
+                    <StackPanel x:Name="TrackRows" Spacing="{StaticResource MpvSpaceXs}" />
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!--  The cover, with the online command above it. -->
+        <Grid
+            Grid.Row="0"
+            Grid.Column="1"
+            RowSpacing="{StaticResource MpvSpaceS}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Button
+                x:Name="OnlineButton"
+                Grid.Row="0"
+                Padding="{StaticResource MpvActionButtonPadding}"
+                HorizontalAlignment="Right"
+                Click="Online_Click"
+                Style="{StaticResource AccentButtonStyle}">
+                <TextBlock x:Name="OnlineText" />
+            </Button>
+
+            <Grid
+                x:Name="CoverHost"
+                Grid.Row="1"
+                VerticalAlignment="Top">
+                <Border
+                    x:Name="CoverFrame"
+                    Background="{ThemeResource MpvCardControlBrush}"
+                    CornerRadius="8">
+                    <Grid>
+                        <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                        <TextBlock
+                            x:Name="CoverEmptyText"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                    </Grid>
+                </Border>
+
+                <!--  The pencil, bottom left over the cover as the reference draws it. An
+                      icon-only button, so its name and tooltip are set in ApplyStrings. -->
+                <Button
+                    x:Name="ChangeCoverButton"
+                    Width="36"
+                    Height="36"
+                    Margin="{StaticResource MpvSpaceSThickness}"
+                    Padding="0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    Background="{ThemeResource MpvCardControlBrush}"
+                    Click="ChangeCover_Click">
+                    <FontIcon
+                        FontFamily="{StaticResource MpvIconFontFamily}"
+                        FontSize="{StaticResource MpvInlineIconSize}"
+                        Glyph="&#xE70F;" />
+                </Button>
+            </Grid>
+        </Grid>
+
+        <!--  The bottom pair. Save on the left, Cancel on the right: the reference's
+              order, and the same order the two words appear in the row above. -->
+        <Grid
+            Grid.Row="1"
+            Grid.ColumnSpan="2"
+            ColumnSpacing="{StaticResource MpvSpaceS}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Button
+                x:Name="SaveButton"
+                Grid.Column="0"
+                HorizontalAlignment="Stretch"
+                Click="Save_Click"
+                Style="{StaticResource AccentButtonStyle}">
+                <TextBlock x:Name="SaveText" HorizontalAlignment="Center" />
+            </Button>
+
+            <Button
+                x:Name="CancelButton"
+                Grid.Column="1"
+                HorizontalAlignment="Stretch"
+                Click="Cancel_Click">
+                <TextBlock x:Name="CancelText" HorizontalAlignment="Center" />
+            </Button>
+        </Grid>
+
+        <InfoBar
+            x:Name="ResultBar"
+            Grid.Row="2"
+            Grid.ColumnSpan="2"
+            IsClosable="False"
+            IsOpen="False" />
+    </Grid>
+</UserControl>

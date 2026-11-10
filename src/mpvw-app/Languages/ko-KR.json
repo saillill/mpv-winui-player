@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "앨범은 필수입니다.",
   "TagEditAlbumArtistRequired": "앨범 아티스트는 필수입니다.",
   "TagEditNumberInvalid": "트랙과 연도는 정수여야 합니다.",
-  "LibraryAlbumLengthCaption": "길이"
+  "LibraryAlbumLengthCaption": "길이",
+  "AlbumEditInfo": "정보 편집",
+  "AlbumEditDialogTitle": "앨범 정보 편집",
+  "AlbumEditAlbum": "앨범",
+  "AlbumEditAlbumArtist": "앨범 아티스트",
+  "AlbumEditColumnTrack": "트랙",
+  "AlbumEditColumnTitle": "제목",
+  "AlbumEditColumnArtists": "참여 아티스트",
+  "AlbumEditOnline": "온라인에서 앨범 정보 업데이트",
+  "AlbumEditOnlineTitle": "온라인에서 앨범 정보 업데이트",
+  "AlbumEditOffline": "서비스에 연결할 수 없습니다. 인터넷 연결을 확인한 후 다시 시도하세요.",
+  "AlbumEditNoMatch": "온라인에서 이 이름과 일치하는 앨범을 찾지 못했습니다.",
+  "AlbumEditBack": "뒤로",
+  "AlbumEditChangeCover": "커버 변경",
+  "AlbumEditSavedCount": "{1}개 중 {0}개 파일을 기록했습니다.",
+  "AlbumEditSaveFailures": "다음 파일을 기록하지 못했습니다:",
+  "AlbumEditSavedAll": "앨범 정보를 저장했습니다.",
+  "AlbumEditNoCover": "커버 없음"
 }

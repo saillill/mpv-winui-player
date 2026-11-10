@@ -29,6 +29,8 @@
         <Compile Include="..\..\src\mpvw-app\Platform\FileSystem\FileService.cs" Link="FileSystem\FileService.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\SongTagEdit.cs" Link="Library\SongTagEdit.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\SongTagWriter.cs" Link="Library\SongTagWriter.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Library\AlbumTagWriter.cs" Link="Library\AlbumTagWriter.cs" />
+    <Compile Include="..\..\src\mpvw-app\Infrastructure\Common\Media\AlbumMetadataClient.cs" Link="Media\AlbumMetadataClient.cs" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
         <Compile Include="..\..\src\mpvw-app\Domains\MpvConf\Conf\**\*.cs" Link="MpvConf\Conf\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\..\src\mpvw-app\Domains\MpvConf\Option\**\*.cs" Link="MpvConf\Conf\%(RecursiveDir)%(Filename)%(Extension)" />

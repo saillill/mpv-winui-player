@@ -1630,5 +1630,22 @@
   "TagEditAlbumRequired": "An album is required.",
   "TagEditAlbumArtistRequired": "An album artist is required.",
   "TagEditNumberInvalid": "Track and year must be whole numbers.",
-  "LibraryAlbumLengthCaption": "length"
+  "LibraryAlbumLengthCaption": "length",
+  "AlbumEditInfo": "Edit info",
+  "AlbumEditDialogTitle": "Edit album info",
+  "AlbumEditAlbum": "Album",
+  "AlbumEditAlbumArtist": "Album artist",
+  "AlbumEditColumnTrack": "Track",
+  "AlbumEditColumnTitle": "Title",
+  "AlbumEditColumnArtists": "Performing artists",
+  "AlbumEditOnline": "Update album info online",
+  "AlbumEditOnlineTitle": "Update album info online",
+  "AlbumEditOffline": "Cannot reach the service. Check your Internet connection and try again.",
+  "AlbumEditNoMatch": "No album matching this name was found online.",
+  "AlbumEditBack": "Back",
+  "AlbumEditChangeCover": "Change cover",
+  "AlbumEditSavedCount": "{0} of {1} files written.",
+  "AlbumEditSaveFailures": "These files could not be written:",
+  "AlbumEditSavedAll": "Album info saved.",
+  "AlbumEditNoCover": "No cover"
 }
