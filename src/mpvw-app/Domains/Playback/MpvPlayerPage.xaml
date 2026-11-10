@@ -1522,57 +1522,6 @@
                                         VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
-                            <!--  The card / list switch, beside 随机播放 and wearing the
-                                  same accent underline the section tabs wear.
-
-                                  RadioButtons in MpvUnderlineTabStyle rather than two
-                                  Buttons with an indicator of their own: that style already
-                                  draws the accent bar, owns its hover, and ties the bar to
-                                  the Checked state - one implementation of "this is the
-                                  active one" for the whole page.
-
-                                  Same row as the shuffle button because they are both
-                                  commands about the list on screen, and the user asked for
-                                  them side by side rather than on a band of their own. -->
-                            <!--  Height is NOT pinned. The underline tab style reserves 7 DIP
-                                  under its content for the indicator, so a fixed 32 clipped the
-                                  glyphs along the top edge and pushed the bar against the row's
-                                  bottom - the reported 遮挡. Letting the panel take its natural
-                                  height gives the icon and the bar their own room, and the row
-                                  still centres against the accent button beside it. -->
-                            <StackPanel
-                                x:Name="LibraryViewSwitch"
-                                VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="{StaticResource MpvSpaceL}">
-                                <!--  PathIcons from FluentIcons, not FontIcons.
-                                      The icon font here is FluentSystemIcons, whose codepoints
-                                      are NOT Segoe's - E80A and EA37 are Segoe numbers and drew
-                                      the wrong shapes (the same mismatch that once drew a slash
-                                      for the play glyph). FluentIcons hands out path data for
-                                      this app's own icon set, so a glyph cannot go missing. -->
-                                <RadioButton
-                                    x:Name="LibraryViewGridButton"
-                                    Checked="LibraryViewGrid_Checked"
-                                    GroupName="LibraryViewMode"
-                                    IsChecked="True"
-                                    Style="{StaticResource MpvUnderlineIconTabStyle}">
-                                    <PathIcon
-                                        x:Name="LibraryViewGridIcon"
-                                        Width="20"
-                                        Height="20" />
-                                </RadioButton>
-                                <RadioButton
-                                    x:Name="LibraryViewListButton"
-                                    Checked="LibraryViewList_Checked"
-                                    GroupName="LibraryViewMode"
-                                    Style="{StaticResource MpvUnderlineIconTabStyle}">
-                                    <PathIcon
-                                        x:Name="LibraryViewListIcon"
-                                        Width="20"
-                                        Height="20" />
-                                </RadioButton>
-                            </StackPanel>
 
                             <!--  The sort: an accent bar on its leading edge, the same mark
                                   the navigation pane puts on its selected item.
@@ -1977,6 +1926,65 @@
                     VerticalScrollMode="Auto"
                     >
                     <Grid>
+                        <!--  The card / list switch, at the right end of the group-header line.
+
+                              It changes what the BAND under it shows, so it sits on that band's
+                              own row - the line carrying "C" / "F" / "拼音D" - instead of beside
+                              随机播放, where it read as a fourth command of the same kind.
+
+                              A child of this Grid rather than of the group-header template: that
+                              template is instantiated once per letter, so the switch would be
+                              drawn a dozen times.
+
+                              Top margin is the headings' own 16, so the two share a line; the
+                              right side is the frame gutter the cards already reserve.
+
+                              The glyphs go through a Viewbox each: PathIcon renders its geometry
+                              at the source's native 24 units, so a PathIcon merely set to 20 is
+                              clipped rather than scaled - which is why these two were the only
+                              glyphs on the page that looked cropped, and why they looked
+                              off-centre as well. -->
+                        <StackPanel
+                            x:Name="LibraryViewSwitch"
+                            Margin="{StaticResource MpvLibraryGroupHeaderMargin}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource MpvSpaceL}">
+                            <RadioButton
+                                x:Name="LibraryViewGridButton"
+                                Checked="LibraryViewGrid_Checked"
+                                GroupName="LibraryViewMode"
+                                IsChecked="True"
+                                Style="{StaticResource MpvUnderlineIconTabStyle}">
+                                <Viewbox
+                                    Width="20"
+                                    Height="20"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                    <PathIcon
+                                        x:Name="LibraryViewGridIcon"
+                                        Width="24"
+                                        Height="24" />
+                                </Viewbox>
+                            </RadioButton>
+                            <RadioButton
+                                x:Name="LibraryViewListButton"
+                                Checked="LibraryViewList_Checked"
+                                GroupName="LibraryViewMode"
+                                Style="{StaticResource MpvUnderlineIconTabStyle}">
+                                <Viewbox
+                                    Width="20"
+                                    Height="20"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                    <PathIcon
+                                        x:Name="LibraryViewListIcon"
+                                        Width="24"
+                                        Height="24" />
+                                </Viewbox>
+                            </RadioButton>
+                        </StackPanel>
                         <ItemsRepeater
                             x:Name="LibraryGrid"
                             ItemTemplate="{StaticResource LibraryCardControlTemplate}">
@@ -3022,20 +3030,32 @@
                                     GroupName="ArtistViewMode"
                                     IsChecked="True"
                                     Style="{StaticResource MpvUnderlineIconTabStyle}">
-                                    <PathIcon
-                                        x:Name="ArtistViewGridIcon"
+<Viewbox
                                         Width="20"
-                                        Height="20" />
+                                        Height="20"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                        <PathIcon
+                                            x:Name="ArtistViewGridIcon"
+                                            Width="24"
+                                            Height="24" />
+                                    </Viewbox>
                                 </RadioButton>
                                 <RadioButton
                                     x:Name="ArtistViewListButton"
                                     Checked="ArtistViewList_Checked"
                                     GroupName="ArtistViewMode"
                                     Style="{StaticResource MpvUnderlineIconTabStyle}">
-                                    <PathIcon
-                                        x:Name="ArtistViewListIcon"
+<Viewbox
                                         Width="20"
-                                        Height="20" />
+                                        Height="20"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                        <PathIcon
+                                            x:Name="ArtistViewListIcon"
+                                            Width="24"
+                                            Height="24" />
+                                    </Viewbox>
                                 </RadioButton>
                             </StackPanel>
                         </Grid>
