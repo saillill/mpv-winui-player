@@ -1437,9 +1437,15 @@
                                   Same row as the shuffle button because they are both
                                   commands about the list on screen, and the user asked for
                                   them side by side rather than on a band of their own. -->
+                            <!--  Height is NOT pinned. The underline tab style reserves 7 DIP
+                                  under its content for the indicator, so a fixed 32 clipped the
+                                  glyphs along the top edge and pushed the bar against the row's
+                                  bottom - the reported 遮挡. Letting the panel take its natural
+                                  height gives the icon and the bar their own room, and the row
+                                  still centres against the accent button beside it. -->
                             <StackPanel
                                 x:Name="LibraryViewSwitch"
-                                Height="32"
+                                VerticalAlignment="Center"
                                 Orientation="Horizontal"
                                 Spacing="{StaticResource MpvSpaceL}">
                                 <!--  PathIcons from FluentIcons, not FontIcons.
@@ -1450,7 +1456,6 @@
                                       this app's own icon set, so a glyph cannot go missing. -->
                                 <RadioButton
                                     x:Name="LibraryViewGridButton"
-                                    Margin="0,-4,0,0"
                                     Checked="LibraryViewGrid_Checked"
                                     GroupName="LibraryViewMode"
                                     IsChecked="True"
@@ -1462,7 +1467,6 @@
                                 </RadioButton>
                                 <RadioButton
                                     x:Name="LibraryViewListButton"
-                                    Margin="0,-4,0,0"
                                     Checked="LibraryViewList_Checked"
                                     GroupName="LibraryViewMode"
                                     Style="{StaticResource MpvUnderlineTabStyle}">
@@ -2912,13 +2916,11 @@
                             <StackPanel
                                 x:Name="ArtistViewSwitch"
                                 Grid.Column="1"
-                                Height="32"
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal"
                                 Spacing="{StaticResource MpvSpaceL}">
                                 <RadioButton
                                     x:Name="ArtistViewGridButton"
-                                    Margin="0,-4,0,0"
                                     Checked="ArtistViewGrid_Checked"
                                     GroupName="ArtistViewMode"
                                     IsChecked="True"
@@ -2930,7 +2932,6 @@
                                 </RadioButton>
                                 <RadioButton
                                     x:Name="ArtistViewListButton"
-                                    Margin="0,-4,0,0"
                                     Checked="ArtistViewList_Checked"
                                     GroupName="ArtistViewMode"
                                     Style="{StaticResource MpvUnderlineTabStyle}">
