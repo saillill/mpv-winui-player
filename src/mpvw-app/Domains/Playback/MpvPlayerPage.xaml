@@ -2619,10 +2619,23 @@
                                     <StackPanel
                                         Orientation="Horizontal"
                                         Spacing="{StaticResource MpvSpaceS}">
-                                        <FontIcon
-                                            FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="{StaticResource MpvInlineIconSize}"
-                                            Glyph="&#xE8B1;" />
+                                        <!--  Geometry, not a glyph: E8B1 is Segoe Fluent
+                                              Icons' shuffle and this app's icon font has no
+                                              such codepoint, so the button drew a missing-glyph
+                                              box. The Data is assigned from ApplyAlbumChrome
+                                              out of FluentIcons.ArrowShuffle, the same way the
+                                              music section's own shuffle-all button gets it.
+                                              The Viewbox is what sizes it: a PathIcon renders
+                                              at its geometry's native 24 units and is clipped,
+                                              not scaled, by setting Width on the PathIcon. -->
+                                        <Viewbox
+                                            Width="{StaticResource MpvInlineIconSize}"
+                                            Height="{StaticResource MpvInlineIconSize}">
+                                            <PathIcon
+                                                x:Name="AlbumShuffleIcon"
+                                                Width="24"
+                                                Height="24" />
+                                        </Viewbox>
                                         <TextBlock
                                             x:Name="AlbumShuffleText"
                                             VerticalAlignment="Center" />
@@ -2872,10 +2885,17 @@
                                         <StackPanel
                                             Orientation="Horizontal"
                                             Spacing="{StaticResource MpvSpaceS}">
-                                            <FontIcon
-                                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                                FontSize="{StaticResource MpvInlineIconSize}"
-                                                Glyph="&#xE8B1;" />
+                                            <!--  See the album page's shuffle button: same
+                                                  wrong-font glyph, same geometry, same
+                                                  Viewbox wrapper. -->
+                                            <Viewbox
+                                                Width="{StaticResource MpvInlineIconSize}"
+                                                Height="{StaticResource MpvInlineIconSize}">
+                                                <PathIcon
+                                                    x:Name="ArtistShuffleIcon"
+                                                    Width="24"
+                                                    Height="24" />
+                                            </Viewbox>
                                             <TextBlock
                                                 x:Name="ArtistShuffleText"
                                                 VerticalAlignment="Center" />

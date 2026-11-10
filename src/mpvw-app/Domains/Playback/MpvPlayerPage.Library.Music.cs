@@ -535,6 +535,9 @@ namespace mpv_winui.Domains.Playback
             ArtistShuffleText.Text = lang.LibraryShufflePlay;
             ArtistAddToText.Text = lang.LibraryAlbumAddTo;
 
+            // See the album page: geometry, not a codepoint.
+            ArtistShuffleIcon.Data = FluentIcons.Geometry(FluentIcons.ArrowShuffle);
+
             // An icon beside a TextBlock leaves the button itself unnamed to UIA, so
             // each of the three carries its accessible name and tooltip from here - the
             // same rule the album page's three follow in ApplyAlbumChrome.
@@ -824,6 +827,10 @@ namespace mpv_winui.Domains.Playback
             AlbumPlayAllText.Text = lang.LibraryPlayAll;
             AlbumShuffleText.Text = lang.LibraryShufflePlay;
             AlbumAddToText.Text = lang.LibraryAlbumAddTo;
+
+            // The shuffle mark, as geometry rather than a codepoint. Set beside the words
+            // so a language change re-applies both and neither can go missing on its own.
+            AlbumShuffleIcon.Data = FluentIcons.Geometry(FluentIcons.ArrowShuffle);
 
             // Same reason as the selection bar: an icon beside a TextBlock
             // leaves the button itself unnamed to UIA, so the four album
