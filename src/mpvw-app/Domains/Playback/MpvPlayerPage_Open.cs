@@ -142,6 +142,28 @@ namespace mpv_winui.Domains.Playback
             // a marker that never appeared.
             MarkPlayingFirst(files);
 
+            // **"A play button must land on the playing page" is decided HERE, by the
+            // open mode.**
+            //
+            // Reported: most of the library's play keys start the file in the
+            // background instead of showing it. Cause, measured: only PlayLibraryEntry
+            // called ShowVideoForNextOpen, and it covers exactly two of the seven ways
+            // into PlayFiles. Play all, shuffle all, an album's play and shuffle, and
+            // the selection bar's play all went straight here, so with a session
+            // already running FileStarted treated them as an auto-advance inside the
+            // withdrawn session and left the library on screen.
+            //
+            // Replace is the mode that means "start this": every one of those verbs
+            // passes it. Append is "queue this for later", which must NOT yank the user
+            // off the page they are reading - so the two are told apart by the mode
+            // rather than by the caller remembering to ask. A caller cannot forget a
+            // flag it does not set, and a new play button is correct the day it is
+            // written.
+            if (openMode == OpenMode.Replace)
+            {
+                ShowVideoForNextOpen();
+            }
+
             var items = files.Select(file => new FileItem(file, FileType.File)).ToList();
             await _mediaPlayer.OpenAsync(items, openMode);
         }

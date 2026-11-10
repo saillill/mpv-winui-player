@@ -1,4 +1,4 @@
-﻿using mpv_winui.Infrastructure.Common.Media;
+using mpv_winui.Infrastructure.Common.Media;
 using mpv_winui.Domains.Playback.Cards;
 
 using mpv_winui.Domains.Library;
@@ -186,7 +186,15 @@ namespace mpv_winui.Domains.Playback
                 _ => lang.LibrarySortNameAsc,
             };
 
-            VideoSortButton.Content = $"{lang.LibrarySortBy}: {caption}";
+            // Full-width colon: the caption is Chinese chrome, and the half-width one
+            // read as punctuation belonging to the value rather than to the label.
+            VideoSortText.Text = $"{lang.LibrarySortBy}\uff1a{caption}";
+
+            // The caption is a child TextBlock now, and UIA does not fold a child's text
+            // into the parent button, so the name and tooltip are set from the same words.
+            AutomationProperties.SetName(VideoSortButton, VideoSortText.Text);
+
+            ToolTipService.SetToolTip(VideoSortButton, VideoSortText.Text);
 
             SortByNameAsc.IsChecked = current == VideoSortMode.NameAsc;
             SortByNameDesc.IsChecked = current == VideoSortMode.NameDesc;
@@ -659,6 +667,19 @@ namespace mpv_winui.Domains.Playback
         /// this one, the page calls its own.</para>
         /// </summary>
         internal bool TryGoUpOneFolderFromShell() => TryGoUpOneFolder();
+
+        /// <summary>
+        /// True when the video library is inside a folder that back could leave.
+        ///
+        /// <para>The state half of <see cref="TryGoUpOneFolder"/>, split out so the shell can
+        /// ask "is there a place to go" WITHOUT going there: a back key that decides what
+        /// it means by calling the action would leave Home on the same press it was
+        /// supposed to climb a folder.</para>
+        /// </summary>
+        internal bool CanGoUpOneFolder =>
+            _librarySection == LibrarySectionVideos
+            && _videoFolderView
+            && !string.IsNullOrEmpty(_videoFolderPath);
 
         internal bool TryGoUpOneFolder()
         {

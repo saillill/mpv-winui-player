@@ -91,6 +91,12 @@ namespace mpv_winui.Domains.Playback
 
                     UpdatePageTitle(args.MediaTitle);
 
+                    // The shell's now-playing key is captioned with this name, and
+                    // it can change while the key is on screen (a track advancing
+                    // behind an open library), so it is told here rather than only
+                    // when the surface is switched.
+                    MediaTitleChanged?.Invoke(_mediaTitle);
+
                     if (_musicPageVisible)
                     {
                         ApplyMusicMetadata();

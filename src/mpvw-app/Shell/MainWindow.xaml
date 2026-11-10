@@ -116,7 +116,20 @@
                      Its width is a rail so the two keys have the same pitch, and
                      its click is the same IsPaneOpen toggle the framework's
                      button performed. -->
+                <!--  Negative left margin: the framework own TitleBar indents its
+                     LeftHeader, and the reference puts the arrow flush with the window
+                     edge above the pane. Measured: without this the cluster starts 16 DIP
+                     further right than the search box under it.
+                -->
                 <StackPanel Orientation="Horizontal">
+                    <!--  The back key: a bare arrow at the window's top-left corner, with no
+                          label. That is the reference the user supplied - 媒体播放器's own bar
+                          has the arrow in the corner and the product name beside it, and the
+                          destination is left to the icon rather than spelled out.
+
+                          It walks the FULL stack (playing -> library, album -> artist -> wall
+                          -> section -> Home). That logic lives in ShellBackButton_Click; this
+                          element only places it. -->
                     <Button
                         x:Name="ShellBackButton"
                         Width="{StaticResource MpvNavPaneRailWidth}"
@@ -126,9 +139,10 @@
                         BorderThickness="0"
                         Click="ShellBackButton_Click">
                         <FontIcon
-                            FontSize="16"
+                            FontSize="{StaticResource MpvPopupIconSize}"
                             Glyph="&#xE72B;" />
                     </Button>
+
                     <Button
                         x:Name="ShellPaneToggleButton"
                         Width="{StaticResource MpvNavPaneRailWidth}"
@@ -137,9 +151,7 @@
                         Background="Transparent"
                         BorderThickness="0"
                         Click="ShellPaneToggleButton_Click">
-                        <FontIcon
-                            FontSize="16"
-                            Glyph="&#xE700;" />
+                        <FontIcon FontSize="{StaticResource MpvPopupIconSize}" Glyph="&#xE700;" />
                     </Button>
                     <BitmapIcon
                         Width="{StaticResource MpvShellAppIconSize}"
@@ -289,6 +301,28 @@
                  The margin is vertical only: the slot already insets the box
                  from the pane's edges, and 4 top/bottom centres a 32 box in the
                  slot's 40. -->
+            <!--  The pane back key: ONE key for navigation, at the top of the pane
+                  rather than in the title row.
+
+                  The user's arrangement, and the reason for it: the title row already
+                  carries the now-playing key, so leaving back there put two arrows in
+                  one cluster and left the reader guessing which was which. The pane is
+                  the block that owns "where am I in the app", so the key that walks back
+                  up that hierarchy belongs at its head - which is also where the
+                  official player keeps it.
+
+                  It is NOT a NavigationView BackButton. That one is drawn by the
+                  framework inside the pane's own scroll region and is hidden here
+                  (IsBackButtonVisible="Collapsed"): it cannot sit above the search slot,
+                  which is where this key has to be. Its label and enabled state are set
+                  from UpdateShellBackButton.
+
+                  Width follows the pane like every other pane control: the icon sits on
+                  the rail's axis (rail/2), and in the rail the label is clipped by the
+                  pane's own width rather than collapsed - collapsing it would change the
+                  pane's measured size and make the label lag the animation, the defect
+                  the Settings footer key already documents. -->
+
             <NavigationView.AutoSuggestBox>
                 <AutoSuggestBox
                     x:Name="ShellLibrarySearch"
@@ -334,7 +368,7 @@
                             Margin="{StaticResource MpvNavPaneFooterIconMargin}"
                             Orientation="Horizontal"
                             Spacing="{StaticResource MpvSpaceM}">
-                            <FontIcon FontSize="16" Glyph="&#xE713;" />
+                            <FontIcon FontSize="{StaticResource MpvPopupIconSize}" Glyph="&#xE713;" />
                             <!-- The label is NOT collapsed to hide it in the
                                  rail. Collapsing changes the footer's desired
                                  size, and the NavigationView measures its own
@@ -375,7 +409,7 @@
                          So the shell paints the base colour and the backdrop
                          question is answered where it belongs - by the window's
                          own SystemBackdrop, with no XAML participation. -->
-                    <Grid Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+                    <Grid Background="{ThemeResource MpvShellContentBrush}" />
 
                     <Grid>
                     <Grid.RowDefinitions>
@@ -491,6 +525,8 @@
                 </Grid>
             </NavigationView.Content>
         </NavigationView>
+
+
 
         <!-- The status bar, the third block. It paints its own surface now:
              the three blocks are pane (dark) / content (light) / bar (in

@@ -168,6 +168,7 @@
         <PackageReference Include="NAudio" Version="2.2.1" />
         <PackageReference Include="NLog" Version="6.2.0" />
         <PackageReference Include="System.Management" Version="10.0.11" />
+        <PackageReference Include="TagLibSharp" Version="2.3.0" />
     </ItemGroup>
     <!--
       Build modes:
@@ -396,7 +397,7 @@
             <_LocaleDir Remove="@(_LocaleKeepDir)" />
         </ItemGroup>
         <RemoveDir Directories="@(_LocaleDir)" />
-        <Message Importance="normal" Text="Trimmed @(_LocaleDir->Count()) unused framework locale folder(s); kept: $(ShippedLocaleCultures)" />
+        <Message Importance="normal" Text="Trimmed @(_LocaleDir-&gt;Count()) unused framework locale folder(s); kept: $(ShippedLocaleCultures)" />
     </Target>
 
     <!--
@@ -417,9 +418,7 @@
         <PropertyGroup>
             <_NativeRuntimeDir>$(MSBuildThisFileDirectory)..\libs\bin\$(Platform)\</_NativeRuntimeDir>
         </PropertyGroup>
-        <Error Condition="!Exists('$(_NativeRuntimeDir)mpv-2.dll')"
-               Text="The mpv runtime library for platform '$(Platform)' is missing: '$(_NativeRuntimeDir)mpv-2.dll'. Native libraries are per-architecture and live in libs\bin\&lt;Platform&gt;\. Run tools\fetch-mpv-libs.ps1 (or .\build.ps1 -FetchMpvLibs) for x64. For ARM64 an aarch64 build of mpv-2.dll must be supplied and placed at that path; without it this configuration would produce a package with no player in it, which is why the build stops here." />
-        <Error Condition="!Exists('$(_NativeRuntimeDir)MediaInfo.dll')"
-               Text="The MediaInfo runtime library for platform '$(Platform)' is missing: '$(_NativeRuntimeDir)MediaInfo.dll'. It ships alongside mpv-2.dll in libs\bin\&lt;Platform&gt;\ and is loaded by the app for media information; without it the media-information panel fails at runtime." />
+        <Error Condition="!Exists('$(_NativeRuntimeDir)mpv-2.dll')" Text="The mpv runtime library for platform '$(Platform)' is missing: '$(_NativeRuntimeDir)mpv-2.dll'. Native libraries are per-architecture and live in libs\bin\&lt;Platform&gt;\. Run tools\fetch-mpv-libs.ps1 (or .\build.ps1 -FetchMpvLibs) for x64. For ARM64 an aarch64 build of mpv-2.dll must be supplied and placed at that path; without it this configuration would produce a package with no player in it, which is why the build stops here." />
+        <Error Condition="!Exists('$(_NativeRuntimeDir)MediaInfo.dll')" Text="The MediaInfo runtime library for platform '$(Platform)' is missing: '$(_NativeRuntimeDir)MediaInfo.dll'. It ships alongside mpv-2.dll in libs\bin\&lt;Platform&gt;\ and is loaded by the app for media information; without it the media-information panel fails at runtime." />
     </Target>
 </Project>

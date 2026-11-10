@@ -229,6 +229,13 @@ namespace mpv_winui.Domains.Playback
             // than spending a sixth slot on it.
             SelectionPropertiesItem.Text = lang.LibrarySelectionProperties;
 
+            // The single-selection verbs. Their WORDS live here with the rest; their
+            // visibility is the tier rule in UpdateSelectionBar.
+            SelectionShowAlbumText.Text = lang.LibrarySelectionShowAlbum;
+            SelectionShowArtistText.Text = lang.LibrarySelectionShowArtist;
+            SelectionEditInfoText.Text = lang.LibrarySelectionEditInfo;
+            SelectionDetailsText.Text = lang.LibrarySelectionDetails;
+
             // Every action in the bar draws an icon plus a TextBlock, and the two
             // drop-downs draw a TextBlock and a chevron, so UIA reports each of them
             // with an empty name: it does not fold a child TextBlock's text into the
@@ -248,10 +255,22 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(SelectionShowQueueButton, lang.LibrarySelectionShowQueue);
             ToolTipService.SetToolTip(SelectionAddToButton, lang.LibraryQueueAddTo);
             ToolTipService.SetToolTip(SelectionMoreButton, lang.LibraryCardMore);
+            AutomationProperties.SetName(SelectionShowAlbumButton, lang.LibrarySelectionShowAlbum);
+            AutomationProperties.SetName(SelectionShowArtistButton, lang.LibrarySelectionShowArtist);
+            AutomationProperties.SetName(SelectionEditInfoButton, lang.LibrarySelectionEditInfo);
+            AutomationProperties.SetName(SelectionDetailsButton, lang.LibrarySelectionDetails);
+            ToolTipService.SetToolTip(SelectionShowAlbumButton, lang.LibrarySelectionShowAlbum);
+            ToolTipService.SetToolTip(SelectionShowArtistButton, lang.LibrarySelectionShowArtist);
+            ToolTipService.SetToolTip(SelectionEditInfoButton, lang.LibrarySelectionEditInfo);
+            ToolTipService.SetToolTip(SelectionDetailsButton, lang.LibrarySelectionDetails);
 
-            // The count string is a format with a {0}, so the bar is refreshed rather
-            // than assigned - the number is the point of the label.
-            UpdateSelectionBar();
+            // **No UpdateSelectionBar() here.** This method is now called FROM the bar
+            // (it owns the words; the bar owns the visibility), so calling back would be
+            // infinite recursion. The count string is still refreshed, from the one place
+            // that computes it.
+            LibrarySelectionCount.Text = string.Format(
+                AppContext.AppLang.LibrarySelectionCount,
+                _visibleEntries.Count(entry => entry.IsSelected));
         }
 
         /// <summary>
@@ -358,15 +377,33 @@ namespace mpv_winui.Domains.Playback
             // point is that it is the SAME row in the same place, not a second
             // toolbar that would have to be kept in step with this one.
             //
-            // And the artists tab keeps no row at all: it lists people, while every
-            // control in the strip - Shuffle, the sort, and the genre button as it
-            // arrives - acts on files. The tab condition belongs to THIS field and
-            // nowhere else, so the whole row comes and goes together; a second test
-            // inside a button is the two-answers-one-question shape this repository
-            // has already paid for.
-            _videoChromeWanted = ((isVideos && hasVideoFolders) || (isMusic && hasMusicFolders))
-                && !(isMusic && _musicGrouping == MusicGrouping.Artists);
+            // And the artists tab keeps the row but NOT all of it.
+            //
+            // It used to keep no row at all: every control in the strip was said to act
+            // on files, and that tab lists people. The user then asked for the shuffle
+            // button there by name, and the reasoning does hold for the OTHER two keys:
+            // the sort cannot reorder letter headings (the tab ignores the sort menu) and
+            // the genre filter would silently drop half the tiles. Shuffle is different -
+            // it plays every song this library holds, and it is a command about the tab
+            // rather than about one tile.
+            //
+            // So the ROW stays wanted on that tab, and ApplyVideoChromeVisibility hides the
+            // two keys that mean nothing there. Splitting it that way keeps one place per
+            // question: this field answers "does the section have a toolbar", that method
+            // answers "which buttons does it show".
+            _videoChromeWanted = (isVideos && hasVideoFolders) || (isMusic && hasMusicFolders);
+
+            // The tab half, computed HERE and carried to ApplyVideoChromeVisibility. It is
+            // the same field, set at the same moment, so the row cannot be wanted on one
+            // predicate and dressed by another.
+            _artistsTab = isMusic && _musicGrouping == MusicGrouping.Artists;
+
             ApplyVideoChromeVisibility();
+
+            // The card / list switch follows the same section and tab, from the same
+            // pass that decides the toolbar - a switch left up on the queue is the
+            // two-answers-one-question shape this method exists to avoid.
+            ApplyLibraryViewChrome();
 
             // The sort menu belongs to this row, and which field it narrates depends
             // on the section and the music tab - both of which this method is the
@@ -675,6 +712,17 @@ namespace mpv_winui.Domains.Playback
         private bool _videoChromeWanted;
 
         /// <summary>
+        /// True while the music library is showing its artists tab.
+        ///
+        /// <para>Set by <see cref="ApplySectionHeader"/> and read by
+        /// <see cref="ApplyVideoChromeVisibility"/>: the tab condition belongs to ONE of
+        /// those, and the other is told the answer. Re-testing <c>_musicGrouping</c> in the
+        /// second would be two predicates for one question, and the artists-tab test
+        /// guards exactly that.</para>
+        /// </summary>
+        private bool _artistsTab;
+
+        /// <summary>
         /// True while at least one visible card is ticked.
         ///
         /// Derived, never set from outside: <see cref="UpdateSelectionBar"/> writes it
@@ -683,6 +731,174 @@ namespace mpv_winui.Domains.Playback
         /// A mode that could be switched on by itself is what let it outlive the ticks.
         /// </summary>
         private bool _selectionMode;
+
+        /// <summary>
+        /// How the music library shows its contents: as cards, or as rows.
+        ///
+        /// <para><b>Per tab, not global.</b> The three tabs hold different things - songs,
+        /// albums, people - so one tab in list mode says nothing about what the next should
+        /// open as. Held as a set rather than one field for the same reason: switching Songs
+        /// to rows and back must leave Albums exactly as it was.</para>
+        ///
+        /// <para><b>Not persisted.</b> A view is a look at the library right now, like the
+        /// genre filter beside it; restoring it on the next launch would leave the user
+        /// staring at a shape they did not choose and cannot explain.</para>
+        /// </summary>
+        private readonly HashSet<MusicGrouping> _listModeTabs = [];
+
+        /// <summary>
+        /// True while the current music tab is showing rows.
+        ///
+        /// <para><b>The Albums tab is always cards.</b> A list of album covers is not a
+        /// compact form of the grid, it is a different feature - so the tab is excluded
+        /// here, at the one place the mode is asked for, rather than at each reader. A
+        /// choice remembered from before the switch was removed therefore cannot leak back
+        /// in: the set may still contain the album grouping, and this property ignores it.
+        /// </para>
+        /// </summary>
+        private bool MusicListMode =>
+            _musicGrouping != MusicGrouping.Albums && _listModeTabs.Contains(_musicGrouping);
+
+        /// <summary>
+        /// The list tab was checked. RadioButtons rather than Buttons, so the pair
+        /// behaves like the section tabs beside them: exactly one is on, and clicking the
+        /// one that is already on changes nothing.
+        ///
+        /// <para>Checked fires on the way in as well, which is why SetMusicView is
+        /// idempotent - re-checking the current mode returns without rebuilding the list.</para>
+        /// </summary>
+        private void LibraryViewList_Checked(object sender, RoutedEventArgs e) =>
+            SetMusicView(list: true);
+
+        private void LibraryViewGrid_Checked(object sender, RoutedEventArgs e) =>
+            SetMusicView(list: false);
+
+        /// <summary>The artist page's own pair. Same state, so the two hosts cannot disagree.</summary>
+        private void ArtistViewList_Checked(object sender, RoutedEventArgs e) =>
+            SetMusicView(list: true);
+
+        private void ArtistViewGrid_Checked(object sender, RoutedEventArgs e) =>
+            SetMusicView(list: false);
+
+        /// <summary>
+        /// Switches the CURRENT tab between cards and rows.
+        ///
+        /// <para>Idempotent on purpose: pressing the mode that is already on does nothing,
+        /// rather than rebuilding the list for no change - a rebuild drops the scroll
+        /// position and re-runs the tag pass's grouping.</para>
+        /// </summary>
+        private void SetMusicView(bool list)
+        {
+            var changed = list ? _listModeTabs.Add(_musicGrouping) : _listModeTabs.Remove(_musicGrouping);
+
+            if (!changed)
+            {
+                return;
+            }
+
+            ApplyLibraryViewChrome();
+
+            // The artist page is built by a DIFFERENT method, and it is also a page this
+            // switch governs - so changing the mode while an artist is open has to rebuild
+            // that page against its own switch, or the tab moves and the band under it does
+            // not (reported: the artist page stayed on the album cards after asking for the
+            // list).
+            if (_openArtist is not null)
+            {
+                ApplyArtistChrome();
+
+                return;
+            }
+
+            if (_libraryLoaded)
+            {
+                ApplyLibraryFilter();
+            }
+        }
+
+        /// <summary>
+        /// Which of the two mode buttons is live, and whether the switch is up at all.
+        ///
+        /// <para>One writer, called from the section header, the tab switch and the mode
+        /// change itself. The switch is a property of a LIST, so it is hidden where there is
+        /// no list: the video library, Home, the queue and the playlists have their own
+        /// shapes and none of them is a music tab.</para>
+        ///
+        /// <para>The Artists tab keeps it too. That tab is the one whose two shapes differ
+        /// most - a wall of portraits against an artist's albums broken down by album - so
+        /// hiding it there would be the opposite of useful.</para>
+        /// </summary>
+        private void ApplyLibraryViewChrome()
+        {
+            var lang = AppContext.AppLang;
+
+            // **The Songs tab only.** The Albums tab is always a cover grid, and the artist
+            // page carries its own pair over the albums - so this one, which drives the
+            // LIBRARY list, has no meaning on either of the other two tabs.
+            //
+            // It also stays up while the selection bar is up: a view is not an action on
+            // the selection.
+            LibraryViewSwitch.Visibility =
+                _musicGrouping == MusicGrouping.Songs ? Visibility.Visible : Visibility.Collapsed;
+
+            var list = MusicListMode;
+
+            // Pushed BACK into the tabs, because the mode is read from the grouping rather
+            // than from the controls: switching to a tab that remembers list mode has to
+            // move the tick as well as the list. Null-guarded because this runs from
+            // ApplySectionHeader, which can be reached before InitializeComponent finishes.
+            if (LibraryViewListButton is not null)
+            {
+                LibraryViewListButton.IsChecked = list;
+
+                LibraryViewGridButton.IsChecked = !list;
+
+                // The geometry, from this app's own icon table. Set here rather than in
+                // markup because a PathIcon takes a Geometry, not a path string.
+                //
+                // Grid is a 2x2 of cells; the table's "Filmstrip" is the closest square
+                // tile with rows in it, and "List" is the row stack. Both are
+                // FluentIcons constants, so neither can be a codepoint that this font
+                // does not carry - which is what E80A and EA37 were.
+                LibraryViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Filmstrip);
+
+                LibraryViewListIcon.Data = FluentIcons.Geometry(FluentIcons.List);
+            }
+
+            // The artist page's own pair, driven from the SAME state: one model, two
+            // hosts, so neither can be showing a mode the other is not.
+            if (ArtistViewListButton is not null)
+            {
+                ArtistViewListButton.IsChecked = list;
+
+                ArtistViewGridButton.IsChecked = !list;
+
+                ArtistViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Filmstrip);
+
+                ArtistViewListIcon.Data = FluentIcons.Geometry(FluentIcons.List);
+            }
+
+            var listLabel = lang.LibraryViewList;
+            var gridLabel = lang.LibraryViewGrid;
+
+            // The tabs draw a glyph and nothing else, and a RadioButton with no text has no
+            // accessible name of its own.
+            AutomationProperties.SetName(LibraryViewListButton, listLabel);
+            AutomationProperties.SetName(LibraryViewGridButton, gridLabel);
+            ToolTipService.SetToolTip(LibraryViewListButton, listLabel);
+            ToolTipService.SetToolTip(LibraryViewGridButton, gridLabel);
+
+            if (ArtistViewListButton is not null)
+            {
+                AutomationProperties.SetName(ArtistViewListButton, listLabel);
+
+                AutomationProperties.SetName(ArtistViewGridButton, gridLabel);
+
+                ToolTipService.SetToolTip(ArtistViewListButton, listLabel);
+
+                ToolTipService.SetToolTip(ArtistViewGridButton, gridLabel);
+            }
+        }
 
         /// <summary>
         /// Reads the ticks, then brings the bar and every card's tick box in line with
@@ -699,20 +915,113 @@ namespace mpv_winui.Domains.Playback
         /// collection-changed handler: the ticks live on the entries, so there is no
         /// collection to observe.
         /// </summary>
+        /// <summary>
+        /// The ticked entries of each page, keyed by the page.
+        ///
+        /// <para><b>Per page, because one entry stands for two things.</b> A song is also
+        /// the carrier for its album card, so the entry's own IsSelected cannot mean
+        /// "ticked on the page I am looking at" - it would tick the album on the Albums tab
+        /// because the song was ticked on the Songs tab.</para>
+        ///
+        /// <para><b>And it survives a switch.</b> The reported defect was ticks being
+        /// dropped on every sub-page change, so the set is kept here rather than derived
+        /// from the visible list: leaving a page stores its ticks, arriving puts its own
+        /// back, and no page ever sees another's.</para>
+        ///
+        /// <para>Keyed by the section and the music grouping, because those two decide what
+        /// a page IS. A music grouping is a page; walking into a video folder is not - that
+        /// narrows the page the user is already on.</para>
+        /// </summary>
+        private readonly Dictionary<string, HashSet<LibraryEntry>> _selectionByPage = [];
+
+        /// <summary>The key of the page whose ticks are on screen right now.</summary>
+        private string _selectionPage = string.Empty;
+
+        /// <summary>What identifies the current page for the selection model.</summary>
+        private string CurrentSelectionPage => _librarySection == LibrarySectionMusic
+            ? $"{_librarySection}/{_musicGrouping}"
+            : _librarySection;
+
+        /// <summary>
+        /// Puts the CURRENT page's ticks onto its entries.
+        ///
+        /// <para>Runs whenever the visible list is replaced, and also when a page is
+        /// entered, because the entry flags are what draw the boxes and they have to
+        /// describe THIS page.</para>
+        ///
+        /// <para>Every entry in the library is written, not only the visible ones: an entry
+        /// ticked on another page must come back unticked here, or the album card would
+        /// inherit the tick its carrier song earned elsewhere.</para>
+        /// </summary>
+        private void SyncSelectionToPage()
+        {
+            var page = CurrentSelectionPage;
+
+            _selectionPage = page;
+
+            if (!_selectionByPage.TryGetValue(page, out var ticks))
+            {
+                ticks = [];
+
+                _selectionByPage[page] = ticks;
+            }
+
+            var mode = ticks.Count > 0;
+
+            foreach (var entry in _libraryAll)
+            {
+                entry.SetSelectionMode(mode);
+
+                entry.SetSelected(ticks.Contains(entry));
+            }
+        }
+
+        /// <summary>
+        /// Records one tick against the CURRENT page.
+        ///
+        /// <para>Called INSTEAD of flipping the entry, so the model stays the authority:
+        /// the entry flag is a rendering detail of the page that is showing.</para>
+        /// </summary>
+        private void ToggleEntryOnCurrentPage(LibraryEntry entry)
+        {
+            var page = CurrentSelectionPage;
+
+            if (!_selectionByPage.TryGetValue(page, out var ticks))
+            {
+                ticks = [];
+
+                _selectionByPage[page] = ticks;
+            }
+
+            if (!ticks.Remove(entry))
+            {
+                ticks.Add(entry);
+            }
+
+            // The entry flag follows the model rather than the other way round.
+            entry.SetSelected(ticks.Contains(entry));
+        }
+
+        /// <summary>How many entries are ticked on the page that is showing.</summary>
+        private int CurrentPageSelectionCount =>
+            _selectionByPage.TryGetValue(CurrentSelectionPage, out var ticks) ? ticks.Count : 0;
+
         private void UpdateSelectionBar()
         {
-            var selected = _visibleEntries.Count(entry => entry.IsSelected);
+            // The count comes from the PAGE's set, not from the visible list: a page keeps
+            // its ticks while it is not showing, which is exactly what the old "count what
+            // is visible" rule could not express.
+            var selected = CurrentPageSelectionCount;
 
             var mode = selected > 0;
 
-            if (mode != _selectionMode)
-            {
-                _selectionMode = mode;
+            _selectionMode = mode;
 
-                foreach (var entry in _visibleEntries)
-                {
-                    entry.SetSelectionMode(mode);
-                }
+            // The page's mode, on every entry the library holds: the flag decides whether
+            // a box is drawn, and a stale one would draw boxes on a page with no selection.
+            foreach (var entry in _libraryAll)
+            {
+                entry.SetSelectionMode(mode);
             }
 
             LibrarySelectionBar.Visibility = mode ? Visibility.Visible : Visibility.Collapsed;
@@ -733,11 +1042,228 @@ namespace mpv_winui.Domains.Playback
             SelectionShowQueueButton.IsEnabled = hasSelection;
             SelectionAddToButton.IsEnabled = hasSelection;
 
+            // ---- the single-selection tier ----------------------------------
+            //
+            // The user's rule: ONE tick shows the full set, two or more shows only the
+            // three verbs that work on a set (play, queue, add to). Each of the four
+            // below describes exactly one file, so above one they have no answer.
+            //
+            // 显示专辑 and 显示艺术家 are music-only: a video has neither. The section is
+            // the question, not the tab, because the bar is shared by both libraries.
+            var single = selected == 1;
+
+            var music = _librarySection == LibrarySectionMusic;
+
+            SelectionShowAlbumButton.Visibility = single && music
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            SelectionShowArtistButton.Visibility = single && music
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            // 编辑信息 writes tags, which a video container does not carry, so it is
+            // music-only as well. 属性 reads any file and stays for both.
+            SelectionEditInfoButton.Visibility = single && music
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            SelectionDetailsButton.Visibility = single
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            SelectionShowAlbumButton.IsEnabled = single;
+            SelectionShowArtistButton.IsEnabled = single;
+            SelectionEditInfoButton.IsEnabled = single;
+            SelectionDetailsButton.IsEnabled = single;
+
             // 更多 has to stay reachable: its one item is "show in folder", and the
             // dimming is on the item rather than on the drop-down, so a two-file
             // selection opens a menu that explains itself instead of a dead button.
             SelectionMoreButton.IsEnabled = true;
-            SelectionPropertiesItem.IsEnabled = selected == 1;
+            SelectionPropertiesItem.IsEnabled = single;
+
+            ApplySelectionStrings();
+        }
+
+        /// <summary>Sets both the accessible name and the tooltip on one bar button.</summary>
+        private static void NameSelectionButton(Button button, string label)
+        {
+            AutomationProperties.SetName(button, label);
+
+            ToolTipService.SetToolTip(button, label);
+        }
+
+        /// <summary>
+        /// 编辑信息: the tag editor for the one ticked song.
+        ///
+        /// <para><b>The dialog reads, this handler writes.</b> SongTagEditor owns the fields
+        /// and the "only changed values" rule; SongTagWriter owns the backup and the
+        /// atomic swap. All this does is open one, hand it a reader, and - on Save - run
+        /// the write off the UI thread and put the library back in step with the file.
+        /// </para>
+        /// </summary>
+        private async void SelectionEditInfo_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = _visibleEntries.FirstOrDefault(item => item.IsSelected);
+
+            if (entry is null)
+            {
+                return;
+            }
+
+            var lang = AppContext.AppLang;
+
+            // Read off the UI thread: TagLib parses the container, which is disk work.
+            var current = await Task.Run(() => SongTagWriter.Read(entry.Path));
+
+            var editor = new SongTagEditor();
+
+            editor.Initialize(entry.Path, current);
+
+            var dialog = new ContentDialog
+            {
+                Title = lang.TagEditDialogTitle,
+                Content = editor,
+                PrimaryButtonText = lang.TagEditSave,
+                CloseButtonText = lang.TagEditCancel,
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = XamlRoot,
+            };
+
+            // Keep the dialog open when the write fails: the user needs to see why, and
+            // closing on failure would lose the fields they just typed.
+            dialog.PrimaryButtonClick += (_, args) =>
+            {
+                if (!editor.TryCollect(out var edit, out var error))
+                {
+                    args.Cancel = true;
+
+                    editor.ShowError(error ?? lang.TagEditNumberInvalid);
+
+                    return;
+                }
+
+                if (edit.IsEmpty)
+                {
+                    // Nothing changed: closing with no write is the honest answer, and
+                    // it says so once so the user is not left wondering.
+                    ShowPlaybackInfoBar(InfoBarSeverity.Success, lang.TagEditSaved, string.Empty);
+
+                    return;
+                }
+
+                // The write itself is synchronous and file-sized; the dialog must not
+                // stay up while it runs, so the click is deferred and the result is
+                // applied to the library afterwards.
+                args.Cancel = true;
+
+                dialog.Hide();
+
+                ApplyTagEditAsync(entry, edit).FireAndForget(OnException);
+            };
+
+            await dialog.ShowAsync();
+        }
+
+        /// <summary>
+        /// Writes one edit and brings the library back in step with the file.
+        ///
+        /// <para><b>Re-reads only this file.</b> A whole-library rescan after one tag change
+        /// would re-walk every folder and re-read every thumbnail for a single row. The
+        /// entry is rebuilt from the file that was just written, so the grid and the list
+        /// show the new words on the next pass.</para>
+        /// </summary>
+        private async Task ApplyTagEditAsync(LibraryEntry entry, SongTagEdit edit)
+        {
+            var lang = AppContext.AppLang;
+
+            var result = await Task.Run(() => SongTagWriter.Write(edit));
+
+            if (!result.Ok)
+            {
+                var message = result.Failure switch
+                {
+                    SongTagFailure.MissingFile => lang.TagEditMissingFile,
+                    SongTagFailure.AccessDenied => lang.TagEditAccessDenied,
+                    _ => lang.TagEditWriteFailed,
+                };
+
+                ShowPlaybackInfoBar(InfoBarSeverity.Error, message, string.Empty);
+
+                return;
+            }
+
+            // The file is written; the library still describes the old tags.
+            var fresh = await Task.Run(() => SongTagWriter.Read(entry.Path));
+
+            if (fresh is not null)
+            {
+                // A REPLACE, not a mutation: every tag on LibraryEntry is init-only, and
+                // the list has to hold the new description or the grid keeps rendering the
+                // old one. Swapped by identity, because that is what the collections hold.
+                var replacement = entry.WithTags(fresh);
+
+                for (var i = 0; i < _libraryAll.Count; i++)
+                {
+                    if (ReferenceEquals(_libraryAll[i], entry))
+                    {
+                        _libraryAll[i] = replacement;
+
+                        break;
+                    }
+                }
+            }
+
+            // The grouping is a function of the tags, so an album or artist rename has to
+            // re-run the filter - that is what moves the row to its new heading.
+            if (_libraryLoaded)
+            {
+                ApplyLibraryFilter();
+            }
+
+            ShowPlaybackInfoBar(InfoBarSeverity.Success, lang.TagEditSaved, string.Empty);
+        }
+
+        /// <summary>
+        /// 显示专辑: opens the album the one ticked song belongs to.
+        ///
+        /// <para>Goes through <see cref="OpenAlbum(string)"/> on the same key the Albums tab
+        /// uses, so the page it lands on is the album, not a copy of it. The track's own
+        /// artist is deliberately NOT passed: opening from a selection means "show me this
+        /// album", and narrowing it to the artist would be a second, invisible rule.</para>
+        /// </summary>
+        private void SelectionShowAlbum_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = _visibleEntries.FirstOrDefault(item => item.IsSelected);
+
+            if (entry is null)
+            {
+                return;
+            }
+
+            OpenAlbum(string.IsNullOrWhiteSpace(entry.Album)
+                ? AppContext.AppLang.LibraryUnknownAlbum
+                : entry.Album);
+        }
+
+        /// <summary>
+        /// 显示艺术家: opens the artist page of the one ticked song.
+        ///
+        /// <para>Same entry point the tile wall uses, so an artist reached from a song is
+        /// the same page as one reached from its tile - including the empty-artist bucket,
+        /// which is a real artist here.</para>
+        /// </summary>
+        private void SelectionShowArtist_Click(object sender, RoutedEventArgs e)
+        {
+            var entry = _visibleEntries.FirstOrDefault(item => item.IsSelected);
+
+            if (entry is null)
+            {
+                return;
+            }
+
+            OpenArtist(entry.Artist);
         }
 
         /// <summary>
@@ -753,6 +1279,7 @@ namespace mpv_winui.Domains.Playback
         {
             var show = _videoChromeWanted && !_selectionMode;
             VideoChrome.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
 
             // One row, two commands in the same slot. The section decides which, so
             // they can never both be up: a music library showing "Play all" over a
@@ -771,6 +1298,27 @@ namespace mpv_winui.Domains.Playback
             // section, and a second predicate elsewhere would be a second answer to one
             // question.
             MusicGenreButton.Visibility = isMusic ? Visibility.Visible : Visibility.Collapsed;
+
+            // The artists tab shows the shuffle button and nothing else in this row.
+            //
+            // Both remaining keys act on FILES: the sort menu orders tracks and albums and
+            // has no effect on letter headings, and the genre filter would drop the tiles
+            // of every artist who has no track in the chosen genre - a wall with holes in
+            // it and nothing on screen to explain them. Shuffle is the one command that
+            // still means something on a wall of people: it plays their music.
+            //
+            // The flag arrives from ApplySectionHeader rather than being read off
+            // _musicGrouping here: that method is the one place that owns the tab
+            // condition, and a second test of the grouping in this file is the
+            // two-predicates-one-answer shape the artists-tab test forbids.
+            VideoSortButton.Visibility = _artistsTab
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+            if (_artistsTab)
+            {
+                MusicGenreButton.Visibility = Visibility.Collapsed;
+            }
         }
         /// <summary>
         /// The bar's 清除: clears every tick, which is how the mode is left.
@@ -788,16 +1336,22 @@ namespace mpv_winui.Domains.Playback
         private void SelectionClear_Click(object sender, RoutedEventArgs e) => ClearSelectionTicks();
 
         /// <summary>
-        /// Unticks every visible entry, which is how the mode is left.
+        /// Unticks every entry on the PAGE, which is how the mode is left.
         ///
-        /// Its own method because a second caller leaves the same way: creating a
-        /// list from the selection spends it. Two callers, one sweep, so
-        /// "leaving the selection" cannot come to mean two different things
-        /// depending on which control was pressed.
+        /// <para><b>The page's set, not the visible rows.</b> The selection now belongs to a
+        /// page, and a page can narrow its list without leaving it (a genre filter, a
+        /// search). Sweeping only what is on screen would leave ticks behind that the
+        /// count could still see and the user could not - the exact state the mode was
+        /// built to make impossible.</para>
+        ///
+        /// <para>Its own method because two callers leave the same way: the bar's 清除, and
+        /// creating a playlist from the selection, which spends it.</para>
         /// </summary>
         private void ClearSelectionTicks()
         {
-            foreach (var entry in _visibleEntries)
+            _selectionByPage.Remove(CurrentSelectionPage);
+
+            foreach (var entry in _libraryAll)
             {
                 entry.SetSelected(false);
             }
@@ -838,15 +1392,34 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Opens the one ticked file's location in Explorer, with the file selected.
+        /// Properties: the media-info sheet for the one ticked file.
         ///
-        /// The reference calls this "属性" and shows a real property sheet. This app has
-        /// no property sheet, and opening the containing folder with the file selected is
-        /// what its own "open file location" already does - a capability rather than a
-        /// stand-in. The button is enabled only for a single selection, which is the
-        /// same rule the reference applies.
+        /// <para>This used to open the containing folder in Explorer, and its own
+        /// docstring said so: there was no property sheet, and "reveal in folder" was a
+        /// real capability rather than a stand-in. The user has since asked for the
+        /// reference's own reading of 属性, and the app does have that surface - it is
+        /// MediaInfoWindow, which the transport bar already opens for the file that is
+        /// playing.</para>
+        ///
+        /// <para>Given a path it reads that file rather than the current one (its
+        /// constructor takes the path, and the window is keyed on it, so two files do
+        /// not share one window), which is what makes it usable from a selection: the
+        /// ticked file need not be the one playing. It does not need to be a video
+        /// either - MediaInfo reads containers and tags alike.</para>
+        ///
+        /// <para>The button is enabled only for a single selection: one sheet describes
+        /// one file, which is the same rule the reference applies.</para>
         /// </summary>
-        private void SelectionProperties_Click(object sender, RoutedEventArgs e)
+        private void SelectionProperties_Click(object sender, RoutedEventArgs e) =>
+            SelectionDetails_Click(sender, e);
+
+        /// <summary>
+        /// The Properties action itself, reachable from both bars.
+        ///
+        /// <para>Separate from its Click handler because the music bar calls it directly:
+        /// one behaviour with two entrances must not be two copies of the body.</para>
+        /// </summary>
+        private void SelectionDetails_Click(object sender, RoutedEventArgs e)
         {
             var entry = _visibleEntries.FirstOrDefault(item => item.IsSelected);
 
@@ -855,7 +1428,10 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            FileLauncher.ShellLaunchFileAsync(entry.Path).FireAndForget(OnException);
+            if (App.Window is MainWindow window)
+            {
+                window.OpenMediaInfoWindow(entry.Path);
+            }
         }
 
         /// <summary>
@@ -1456,6 +2032,11 @@ namespace mpv_winui.Domains.Playback
             _visibleEntries = cards;
             LibraryGrid.ItemsSource = cards;
 
+            // The page may have changed, so the entry flags are re-pointed at ITS ticks
+            // before anything is counted. Without this a tab switch would keep showing the
+            // previous page ticks - or, as reported, drop them.
+            SyncSelectionToPage();
+
             // The mode is the count OF THE VISIBLE CARDS, so replacing that list is a
             // change to it. Switching section or typing a search while a card is ticked
             // drops the tick with the list it belonged to, and without this the bar would
@@ -1485,11 +2066,28 @@ namespace mpv_winui.Domains.Playback
                 BuildPlaylistRows();
             }
 
+            // Which of the three content containers is up.
+            //
+            // Exactly one, and the third one is new: the music library in LIST mode. It is
+            // a sibling rather than a different template on the grid because the rows are
+            // built by their own code (BuildMusicListGroups), and because a mode switch must
+            // not have to tear down whichever control the other mode uses.
+            //
+            // listView is false for every section but the music library: no other surface
+            // has a card/list switch, and MusicListMode can only be true for a music tab.
+            var listView = !isPlaylists
+                && musicGrouped
+                && MusicListMode;
+
             LibraryGrid.Visibility = isPlaylists || folderView
                 ? Visibility.Collapsed
                 : Visibility.Visible;
 
-            VideoFolderGroups.Visibility = folderView && !isPlaylists
+            VideoFolderGroups.Visibility = folderView && !isPlaylists && !listView
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            LibraryListGroups.Visibility = listView
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
@@ -1503,7 +2101,11 @@ namespace mpv_winui.Domains.Playback
             // same place in the same pass.
             ApplyFolderTrail(cards.Select(entry => entry.Path).ToList());
 
-            if (folderView)
+            if (listView)
+            {
+                BuildMusicListGroups(cards);
+            }
+            else if (folderView)
             {
                 if (musicGrouped)
                 {
@@ -1790,6 +2392,65 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
+        /// Where the shell's back key goes from here, as a stack rather than a guess.
+        ///
+        /// <para><b>Why this replaced the old if-chain.</b> The key used to try three
+        /// things in a fixed order: up one video folder, then "back to the video", then
+        /// Home. The artist and album pages were not in the chain at all, so pressing
+        /// back INSIDE one of them - while anything was playing - jumped straight to the
+        /// video and lost the page. That is the reported collision: one key was serving
+        /// two unrelated ideas, navigation and "show me the picture".</para>
+        ///
+        /// <para><b>The split.</b> This method answers navigation only. "Show me the
+        /// picture" is the title bar's own now-playing key (see MainWindow's
+        /// ShellNowPlayingButton), which knows nothing about pages.</para>
+        ///
+        /// <para><b>The order</b> is what the user walked down, innermost first: album,
+        /// then the artist it was opened from, then the library wall, then the section
+        /// itself, then Home. Each step is one call that reports whether it moved, so a
+        /// caller cannot mistake "nothing to do here" for "done".</para>
+        /// </summary>
+        internal bool TryGoBackFromShell()
+        {
+            // Innermost first: an album opened FROM an artist steps back to that
+            // artist, not to the wall.
+            if (_albumOpened)
+            {
+                CloseAlbum();
+
+                return true;
+            }
+
+            if (_openArtist is not null)
+            {
+                CloseArtist();
+
+                return true;
+            }
+
+            // A video folder is the same kind of place: one level inside the section.
+            // Folded in here so the two levels of "inside something" share one stack
+            // instead of the folder living in the shell and the album living here.
+            if (TryGoUpOneFolder())
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True when the page is showing something the shell's back key can leave.
+        ///
+        /// <para>Asked separately from <see cref="TryGoBackFromShell"/> so the key can
+        /// decide what it MEANS before it acts: when this is false, back opens Home, and
+        /// on Home it does nothing. Reading the state first is what keeps one press from
+        /// doing two things.</para>
+        /// </summary>
+        internal bool CanGoBackInsidePage =>
+            _albumOpened || _openArtist is not null || CanGoUpOneFolder;
+
+        /// <summary>
         /// Brings the library up over a running video, without ever putting it back.
         ///
         /// <para>A withdraw, not a toggle: the sidebar asks for a section, and the answer
@@ -1807,6 +2468,23 @@ namespace mpv_winui.Domains.Playback
         internal void ToggleLibraryFromShell()
         {
             SetLibraryVisible(!_libraryVisible);
+        }
+
+        /// <summary>
+        /// Take me back to what is playing: the picture, or the music page for a track.
+        ///
+        /// <para>The shell's now-playing key calls this, and that is the whole contract -
+        /// it is the withdraw direction only. The old single back key toggled, so pressing
+        /// it in the wrong state brought the library BACK instead of showing the picture;
+        /// a key labelled with the media's name must never do the opposite of what it
+        /// says.</para>
+        /// </summary>
+        internal void ShowPlayingFromShell()
+        {
+            if (_libraryVisible && _playbackActive)
+            {
+                SetLibraryVisible(false);
+            }
         }
 
         /// <summary>
@@ -1846,8 +2524,40 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         internal event Action<string>? LibrarySectionChanged;
 
+        /// <summary>
+        /// The media's name changed. The shell captions its now-playing key with it, so
+        /// it follows a track advance even while the key is not on screen.
+        /// </summary>
+        internal event Action<string>? MediaTitleChanged;
+
+        /// <summary>The name of what is playing, for the shell's now-playing key.</summary>
+        internal string CurrentMediaTitle => _mediaTitle;
+
+        /// <summary>
+        /// The library entry that is playing, or null when nothing from the library is.
+        ///
+        /// <para><b>A read of the flag that already exists.</b> Cards and rows both mark the
+        /// playing entry through <c>SetNowPlaying</c>, so asking "which one" here cannot
+        /// disagree with what the list is showing - a second field carrying the same fact
+        /// would be free to drift the first time a playback path forgot to set it.</para>
+        ///
+        /// <para>Null for a file opened outside the library (a dropped file, a command-line
+        /// argument): there is no entry, and the caller falls back to the media title
+        /// rather than inventing one.</para>
+        /// </summary>
+        internal LibraryEntry? CurrentPlayingEntry =>
+            _libraryAll.FirstOrDefault(entry => entry.IsNowPlaying);
+
         /// <summary>The section currently up.</summary>
         internal string CurrentLibrarySection => _librarySection;
+
+        /// <summary>
+        /// True while the MUSIC section is the one up. Read by the shell to caption its
+        /// left-slot key with the section the user will land on; the section keys
+        /// themselves are private to this page, so the answer is exposed rather than the
+        /// vocabulary.
+        /// </summary>
+        internal bool IsMusicSection => string.Equals(_librarySection, LibrarySectionMusic, StringComparison.Ordinal);
 
         private void RaiseShellState()
         {
@@ -1991,6 +2701,13 @@ namespace mpv_winui.Domains.Playback
             AlbumHost.Visibility = Visibility.Collapsed;
 
             MotionBehaviors.Reset(AlbumHost);
+
+            // The rows of the list view go with them. They hold the entry objects the tick
+            // lives on, and a container left populated outlives the page it described -
+            // the same reason the library collections are emptied in TeardownLibrary.
+            LibraryListGroups.Children.Clear();
+
+            _listRows.Clear();
         }
 
         private void SetLibraryVisible(bool visible)
@@ -2059,15 +2776,61 @@ namespace mpv_winui.Domains.Playback
             // video back first (see MpvPlayerPage_TransportInteraction).
             PlayerControl.SetTransportEnabled(_playbackActive);
 
-            // The music page covers the library the same way the video does, so
-            // bringing the library back has to put the music page away with it.
-            if (visible)
+            // Bringing the library back has to put the MUSIC PAGE away with it.
+            //
+            // **The music page is the one surface that must always go.** It is the audio
+            // twin of the picture: MusicHost is ZIndex 2 and covers the library, so leaving
+            // it up while showing the library puts the library UNDER it - measured as the
+            // now-playing key flipping its label while the screen did not change.
+            //
+            // HideSurfacesOverLibrary would also do this, but it additionally clears
+            // _openArtist/_openAlbum/_albumTracks, which means "abandon where you were".
+            // Coming back has to rebuild that place (below), so the music page is put away
+            // on its own and the browse state is left intact.
+            MusicHost.Visibility = Visibility.Collapsed;
+
+            StopRhythm();
+
+            _musicPageVisible = false;
+
+            // The album/artist host is different: while a file plays it is rebuilt from the
+            // state the leave kept, so it is NOT discarded here. With nothing playing there
+            // is no place to keep and the whole set goes.
+            if (visible && !_playbackActive)
             {
                 HideSurfacesOverLibrary();
             }
 
             if (visible)
             {
+                // Restoring the place: the music page and the album/artist host are
+                // mutually exclusive surfaces over the library, and whichever one the
+                // user was reading comes back. Decided from the state, never from a flag
+                // beside the state - two records of one fact drift.
+                if (_openArtist is not null)
+                {
+                    ArtistHost.Visibility = Visibility.Visible;
+
+                    LibraryHost.Visibility = Visibility.Collapsed;
+
+                    MotionBehaviors.Reset(AlbumHost);
+
+                    MotionBehaviors.FadeIn(AlbumHost);
+
+                    return;
+                }
+
+                if (_albumOpened)
+                {
+                    AlbumHost.Visibility = Visibility.Visible;
+
+                    LibraryHost.Visibility = Visibility.Collapsed;
+
+                    MotionBehaviors.FadeIn(AlbumHost);
+
+                    return;
+                }
+
                 LibraryHost.Visibility = Visibility.Visible;
 
                 // Restoring the surface has to re-ask for the queue. While the
@@ -2095,6 +2858,26 @@ namespace mpv_winui.Domains.Playback
             if (!wasVisible)
             {
                 LibraryHost.Visibility = Visibility.Collapsed;
+
+                // The browse overlays go with it, WITHOUT dropping the place.
+                //
+                // Reported: pressing play inside an artist did not reach the playing
+                // page - the pane went away and the bar started moving, over a page still
+                // showing the artist. Cause: AlbumHost is its own surface at ZIndex 3 and
+                // sits above both the library and the music page, so collapsing LibraryHost
+                // alone revealed the artist page instead of the picture.
+                //
+                // HideSurfacesOverLibrary is deliberately NOT used: it also clears
+                // _openArtist/_openAlbum/_albumTracks, which means "abandon where you were".
+                // Here the place has to survive, because the way back from the picture is a
+                // key that returns to what the user was reading.
+                if (ArtistHost.Visibility == Visibility.Visible
+                    || AlbumHost.Visibility == Visibility.Visible)
+                {
+                    ArtistHost.Visibility = Visibility.Collapsed;
+
+                    AlbumHost.Visibility = Visibility.Collapsed;
+                }
 
                 // Coming BACK to the picture has to put the music page back too, and nothing did.
                 // ShowMusicPageFor has exactly one caller -- the FileStarted handler -- so the

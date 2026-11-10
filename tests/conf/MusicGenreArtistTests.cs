@@ -443,8 +443,15 @@ public class MusicGenreArtistTests
 
         Assert.That(
             body,
-            Does.Contain("VideoSortButton.Content = $\"{lang.LibrarySortBy}: {caption}\";"),
-            "the button's caption must print the words derived from current");
+            Does.Contain("VideoSortText.Text = $\"{lang.LibrarySortBy}\\uff1a{caption}\";"),
+            "the button's caption must print the words derived from current, with the full-width "
+            + "colon the Chinese chrome uses");
+
+        Assert.That(
+            body,
+            Does.Contain("AutomationProperties.SetName(VideoSortButton, VideoSortText.Text)"),
+            "the caption moved into a child TextBlock, which UIA does not fold into the button, "
+            + "so the accessible name has to be set from it");
 
         Assert.Multiple(() =>
         {
@@ -505,24 +512,30 @@ public class MusicGenreArtistTests
     }
 
     /// <summary>
-    /// The artists tab keeps no toolbar, and it says so through ONE predicate.
+    /// The artists tab keeps the toolbar row but only its Shuffle command, and the
+    /// tab condition is decided in ONE place.
     ///
-    /// <para>The tab condition belongs on <c>_videoChromeWanted</c>, because that
-    /// field is the whole row's answer: every control in the strip - Shuffle, the
-    /// sort, and the genre button as it arrives - appears and disappears together. A
-    /// second tab test inside a button is how the two answers drift apart, which this
-    /// repository has spent whole fix rounds on.</para>
+    /// <para><b>This test used to say the opposite,</b> and the change is a user
+    /// decision rather than a correction: the row was ruled out entirely ("it lists
+    /// people, and every control in the row acts on files"), and the user then asked
+    /// for the shuffle button on that tab by name. The reasoning still holds for the
+    /// other two controls - the sort menu cannot reorder letter headings, and the
+    /// genre filter would silently drop the tiles of artists with no track in the
+    /// chosen genre - so those are hidden while Shuffle stays.</para>
     ///
-    /// <para>The other half of that ruling is asserted negatively: the method that
-    /// applies the row must not mention the music grouping at all. Its own
-    /// <c>isMusic</c> local answers a different question - which command stands in the
-    /// row - and it stays.</para>
+    /// <para><b>What is asserted is not the old outcome but the old discipline:</b>
+    /// <c>_videoChromeWanted</c> stays the single predicate for whether the row exists,
+    /// and the method that dresses the row must not re-derive the tab from
+    /// <c>_musicGrouping</c>. It is handed the answer instead
+    /// (<c>_artistsTab</c>), which is why the negative assertion below is still here:
+    /// two predicates for one question is how the two answers drift apart, and this
+    /// repository has spent whole fix rounds on that shape.</para>
     ///
-    /// <para>That negative half is stated once, against <c>MusicGrouping</c>. A
-    /// second assertion on the bare word <c>Artists</c> used to sit beside it; it was
-    /// strictly broader than the one above, so it could only ever fail alongside it,
-    /// while also failing on any unrelated mention of the word. Deleted rather than
-    /// narrowed: same coverage, one statement of it.</para>
+    /// <para>The negative half is stated once, against <c>MusicGrouping</c>. A second
+    /// assertion on the bare word <c>Artists</c> used to sit beside it; it was strictly
+    /// broader than the one above, so it could only ever fail alongside it, while also
+    /// failing on any unrelated mention of the word. Deleted rather than narrowed: same
+    /// coverage, one statement of it.</para>
     /// </summary>
     [Test]
     public void TheArtistsTabHidesTheRowThroughTheOnePredicate()
@@ -534,13 +547,18 @@ public class MusicGenreArtistTests
 
         Assert.That(
             header,
-            Does.Contain("!(isMusic && _musicGrouping == MusicGrouping.Artists)"),
-            "the artists tab must keep no toolbar: it lists people, and every control in the row acts on files");
+            Does.Contain("_videoChromeWanted = (isVideos && hasVideoFolders) || (isMusic && hasMusicFolders);"),
+            "the row is wanted on the artists tab too: Shuffle is a command about the tab, not about one tile");
 
         Assert.That(
             header,
-            Does.Contain("_videoChromeWanted = "),
-            "the tab condition belongs on _videoChromeWanted, the single predicate for the whole row");
+            Does.Contain("_artistsTab = isMusic && _musicGrouping == MusicGrouping.Artists;"),
+            "the tab condition is still computed in ApplySectionHeader, the single predicate for the row");
+
+        Assert.That(
+            header,
+            Does.Not.Contain("!(_artistsTab)"),
+            "the tab must no longer suppress the whole row");
 
         var visibility = Squashed(MethodBody(library, "private void ApplyVideoChromeVisibility()"));
 
@@ -558,6 +576,16 @@ public class MusicGenreArtistTests
                 visibility,
                 Does.Contain("var isMusic = _librarySection == LibrarySectionMusic && !_selectionMode;"),
                 "the Play all / Shuffle swap inside the row is the section's business and must stay");
+
+            Assert.That(
+                visibility,
+                Does.Contain("VideoSortButton.Visibility = _artistsTab"),
+                "the sort menu is hidden on the artists tab through the flag it is handed");
+
+            Assert.That(
+                visibility,
+                Does.Contain("MusicGenreButton.Visibility = Visibility.Collapsed;"),
+                "the genre filter is hidden on the artists tab as well");
         });
 
         var grouping = Squashed(MethodBody(music, "private void SetMusicGrouping(MusicGrouping grouping)"));

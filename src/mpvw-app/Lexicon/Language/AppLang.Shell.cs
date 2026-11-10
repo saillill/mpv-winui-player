@@ -303,6 +303,136 @@ namespace mpv_winui.Lexicon.Language
         /// </summary>
         public string ShellBackToPlaying { get; set; } = "Back to playing";
 
+        // ---- artist page -------------------------------------------------
+
+        /// <summary>
+        /// "1 album / 2 songs / 4 minutes 25 seconds" - the line under an artist's
+        /// name on their own page.
+        ///
+        /// Three placeholders and two separators, because the middle dot is what
+        /// the reference player puts between these fragments and a translator may
+        /// want a different mark. The three fragments are built by the caller, so
+        /// pluralisation stays outside this string.
+        /// </summary>
+        public string LibraryArtistStats { get; set; } = "{0} \u00b7 {1} \u00b7 {2}";
+
+        /// <summary>"{0} albums" - the first fragment of <see cref="LibraryArtistStats"/>.</summary>
+        public string LibraryArtistAlbumCountFormat { get; set; } = "{0} albums";
+
+        /// <summary>"{0} songs" - the second fragment of <see cref="LibraryArtistStats"/>.</summary>
+        public string LibraryArtistTrackCountFormat { get; set; } = "{0} songs";
+
+        /// <summary>
+        /// "4 minutes 25 seconds" - the third fragment of <see cref="LibraryArtistStats"/>.
+        ///
+        /// Spelled out rather than 4:25, because the line is a sentence about how
+        /// much music this artist has, not a table cell.
+        /// </summary>
+        public string LibraryArtistDurationFormat { get; set; } = "{0} {1} {2} {3}";
+
+        /// <summary>The unit words the duration fragment needs, singular then plural.</summary>
+        public string LibraryDurationMinuteUnit { get; set; } = "minute";
+
+        /// <summary>See <see cref="LibraryDurationMinuteUnit"/>.</summary>
+        public string LibraryDurationMinuteUnitPlural { get; set; } = "minutes";
+
+        /// <summary>See <see cref="LibraryDurationMinuteUnit"/>.</summary>
+        public string LibraryDurationSecondUnit { get; set; } = "second";
+
+        /// <summary>See <see cref="LibraryDurationMinuteUnit"/>.</summary>
+        public string LibraryDurationSecondUnitPlural { get; set; } = "seconds";
+
+        /// <summary>"Artist \u00b7 Unknown genre" - the third line of the artist header card.</summary>
+        public string LibraryArtistKindLine { get; set; } = "{0} \u00b7 {1}";
+
+        /// <summary>The word before the genre on the artist page.</summary>
+        public string LibraryArtistKind { get; set; } = "Artist";
+
+        /// <summary>
+        /// "In library" - the heading over an artist page's own contents.
+        ///
+        /// Its own string rather than a reuse of LibraryMusic: this names the
+        /// SECTION of the page that the cards sit in.
+        /// </summary>
+        public string LibraryInLibrary { get; set; } = "In library";
+
+        /// <summary>The card / list switch: show rows.</summary>
+        public string LibraryViewList { get; set; } = "List";
+
+        /// <summary>See <see cref="LibraryViewList"/>.</summary>
+        public string LibraryViewGrid { get; set; } = "Grid";
+
+        // ---- selection extras ---------------------------------------------
+
+        /// <summary>The single-selection bar's "show this song's album".</summary>
+        public string LibrarySelectionShowAlbum { get; set; } = "Show album";
+
+        /// <summary>The single-selection bar's "show this song's artist".</summary>
+        public string LibrarySelectionShowArtist { get; set; } = "Show artist";
+
+        /// <summary>The single-selection bar's "edit this file's tags".</summary>
+        public string LibrarySelectionEditInfo { get; set; } = "Edit info";
+
+        /// <summary>
+        /// The single-selection bar's "properties". A real property sheet now;
+        /// see SelectionDetails_Click.
+        /// </summary>
+        public string LibrarySelectionDetails { get; set; } = "Properties";
+
+        // ---- shell: the title bar's now-playing key ------------------------
+
+        /// <summary>
+        /// The title-bar key that returns to the playing page, when nothing has
+        /// a name to show yet - a file is still loading.
+        /// </summary>
+        public string ShellNowPlaying { get; set; } = "Now playing";
+
+        // ---- tag editor --------------------------------------------------
+
+        public string TagEditDialogTitle { get; set; } = "Edit song info";
+
+        public string TagEditTitle { get; set; } = "Title *";
+
+        public string TagEditArtist { get; set; } = "Artist *";
+
+        public string TagEditAlbum { get; set; } = "Album *";
+
+        public string TagEditAlbumArtist { get; set; } = "Album artist *";
+
+        public string TagEditTrack { get; set; } = "Track";
+
+        public string TagEditGenre { get; set; } = "Genre";
+
+        public string TagEditYear { get; set; } = "Year";
+
+        public string TagEditPath { get; set; } = "File location";
+
+        public string TagEditOpenLocation { get; set; } = "Open file location";
+
+        public string TagEditSave { get; set; } = "Save";
+
+        public string TagEditCancel { get; set; } = "Cancel";
+
+        public string TagEditSaved { get; set; } = "Song info saved.";
+
+        public string TagEditUnreadable { get; set; } = "This file's tags cannot be read, so they cannot be edited.";
+
+        public string TagEditMissingFile { get; set; } = "The file is no longer where the library said it was.";
+
+        public string TagEditAccessDenied { get; set; } = "Windows would not let the app write this file.";
+
+        public string TagEditWriteFailed { get; set; } = "The tags could not be written. The file was left unchanged.";
+
+        public string TagEditTitleRequired { get; set; } = "A title is required.";
+
+        public string TagEditArtistRequired { get; set; } = "At least one artist is required.";
+
+        public string TagEditAlbumRequired { get; set; } = "An album is required.";
+
+        public string TagEditAlbumArtistRequired { get; set; } = "An album artist is required.";
+
+        public string TagEditNumberInvalid { get; set; } = "Track and year must be whole numbers.";
+
         public string TabCloseTooltip { get; set; } = "Close tab";
     }
 }

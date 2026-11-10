@@ -2570,6 +2570,107 @@ namespace mpv_winui.Domains.Playback
 
         }
 
+        /// <summary>
+        /// Puts the playing peek in the status bar, or takes it away.
+        ///
+        /// <para><b>One rule, two surfaces.</b> The peek is up exactly while the bar's
+        /// right-hand buttons are hidden, because the two are the same decision seen twice:
+        /// "the user is looking at something other than the picture, so show them what IS
+        /// playing instead of the controls for it".</para>
+        ///
+        /// <para>Hidden rather than removed on purpose: ControlBarAdaptiveLayout offers a
+        /// control in the "..." menu precisely when it is not visible, so hiding the buttons
+        /// is what moves 音量 / 静音 / 速度 / 全屏 into that menu - no second table, no
+        /// second answer to the same question.</para>
+        /// </summary>
+        /// <param name="entry">The library entry that is playing, or null when nothing is.</param>
+        /// <param name="browsing">True while the user is looking at something else.</param>
+        /// <param name="isMusic">Whether the loaded media is audio.</param>
+        /// <param name="fallbackTitle">The media title, for a file opened outside the library.</param>
+        internal void UpdatePlayingPeek(
+            LibraryEntry? entry,
+            bool browsing,
+            bool isMusic,
+            string? fallbackTitle)
+        {
+            var show = browsing;
+
+            PlayingPeek.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+            // The buttons the peek stands in for. Named one by one rather than by a loop over
+            // the bar, because "which controls" is a design decision and a loop would silently
+            // grow to cover whatever was added next.
+            var buttonsVisibility = show ? Visibility.Collapsed : Visibility.Visible;
+
+            VolumeMuteButton.Visibility = buttonsVisibility;
+
+            PlaybackRateButton.Visibility = buttonsVisibility;
+
+            FullScreenButton.Visibility = buttonsVisibility;
+
+            if (!show)
+            {
+                return;
+            }
+
+            var lang = AppContext.AppLang;
+
+            PlayingPeekArtwork.Source = entry?.Thumbnail;
+
+            var hasArtwork = entry?.Thumbnail is not null;
+
+            PlayingPeekArtwork.Visibility = hasArtwork ? Visibility.Visible : Visibility.Collapsed;
+
+            PlayingPeekFallbackIcon.Visibility = hasArtwork ? Visibility.Collapsed : Visibility.Visible;
+
+            // Person for a song, filmstrip for a video: the two glyphs the library uses for
+            // the same two kinds.
+            PlayingPeekFallbackIcon.Glyph = isMusic ? "\uF5BE" : "\uE8B2";
+
+            var title = entry?.Title;
+
+            PlayingPeekTitle.Text = string.IsNullOrWhiteSpace(title)
+                ? fallbackTitle ?? string.Empty
+                : title;
+
+            if (isMusic)
+            {
+                var album = entry?.Album;
+
+                PlayingPeekOverline.Text = string.IsNullOrWhiteSpace(album)
+                    ? lang.LibraryUnknownAlbum
+                    : album;
+
+                PlayingPeekOverline.Visibility = Visibility.Visible;
+
+                var artist = entry?.Artist;
+
+                PlayingPeekSubtitle.Text = string.IsNullOrWhiteSpace(artist)
+                    ? lang.LibraryUnknownArtist
+                    : artist;
+
+                PlayingPeekSubtitle.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                // A video is a thumbnail and a title; the other two lines have nothing to say.
+                PlayingPeekOverline.Visibility = Visibility.Collapsed;
+
+                PlayingPeekSubtitle.Visibility = Visibility.Collapsed;
+            }
+
+            AutomationProperties.SetName(PlayingPeekButton, lang.ShellBackToPlaying);
+
+            ToolTipService.SetToolTip(PlayingPeekButton, lang.ShellBackToPlaying);
+        }
+
+        /// <summary>The peek was pressed: the shell decides where that goes.</summary>
+        private void PlayingPeek_Click(object sender, RoutedEventArgs e) =>
+            PlayingPeekRequested?.Invoke();
+
+        /// <summary>Raised when the peek is pressed. The shell owns the destination.</summary>
+        internal event Action? PlayingPeekRequested;
+
     }
 
 }

@@ -272,6 +272,122 @@
              Only Foreground and Opacity are driven from a state, so
              check-visual-state-layout stays quiet: no negative margins and no
              alignment overrides in any setter. -->
+        <!--  The chosen item in the library's two drop-down menus.
+
+              Reference: a short accent bar on the leading edge, and the label in the
+              accent colour. WinUI's RadioMenuFlyoutItem draws a tick instead and keeps
+              the text at normal ink, so the mark has to be a template.
+
+              The bar is 3x16 with a 1.5 radius - the same proportion the navigation pane
+              uses for its selected item, so "chosen" looks the same in the pane and in a
+              menu. It is drawn in BOTH states and only its Opacity changes: adding and
+              removing an element would re-measure the row as the choice moves.
+
+              The glyph column is kept (as an empty 16px box) so an unchecked row and a
+              checked one start their text on the same x - without it the label jumps left
+              whenever the choice moves to another line. -->
+        <Style x:Key="MpvCheckedMenuFlyoutItemStyle" TargetType="RadioMenuFlyoutItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioMenuFlyoutItem">
+                        <Grid
+                            x:Name="Root"
+                            Padding="12,0"
+                            Background="Transparent"
+                            CornerRadius="4"
+                            ColumnSpacing="{StaticResource MpvSpaceS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!--  Reserved for the framework's own glyph. Kept empty and
+                                  unfilled on purpose: this menu marks its choice with the
+                                  bar, not with a tick. -->
+                            <Border
+                                Grid.Column="0"
+                                Width="16"
+                                Height="16" />
+
+                            <Border
+                                x:Name="ChoiceBar"
+                                Grid.Column="0"
+                                Width="3"
+                                Height="16"
+                                Margin="-12,0,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                CornerRadius="1.5"
+                                Opacity="0" />
+
+                            <TextBlock
+                                x:Name="Label"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                Text="{TemplateBinding Text}"
+                                TextTrimming="CharacterEllipsis" />
+
+                            <TextBlock
+                                x:Name="Gesture"
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Text="{TemplateBinding KeyboardAcceleratorTextOverride}" />
+
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CheckStates">
+                                    <VisualState x:Name="Checked">
+                                        <VisualState.Setters>
+                                            <Setter Target="ChoiceBar.Opacity" Value="1" />
+                                            <Setter Target="Label.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Unchecked">
+                                        <VisualState.Setters>
+                                            <Setter Target="ChoiceBar.Opacity" Value="0" />
+                                            <Setter Target="Label.Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <!--  Hover tints the ROW only. The bar and the label belong to
+                                      CheckStates; a second group writing them would let a
+                                      hovered item drop its accent. -->
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="Transparent" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <VisualState.Setters>
+                                            <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="Label.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                            <Setter Target="ChoiceBar.Opacity" Value="0" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="MpvUnderlineTabStyle" TargetType="RadioButton">
             <Setter Property="Margin" Value="0" />
             <Setter Property="Padding" Value="0" />
@@ -952,7 +1068,7 @@
         <Grid
             x:Name="ContentHost"
             Grid.Row="1"
-            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+            Background="{ThemeResource MpvShellContentBrush}">
 
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -1080,7 +1196,7 @@
             <Grid
                 x:Name="LibraryHost"
                 Canvas.ZIndex="1"
-                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                Background="{ThemeResource MpvShellContentBrush}"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -1279,9 +1395,21 @@
 
                                   Hidden by ApplyVideoChromeVisibility for every section
                                   but music, so the two commands never appear together. -->
+                            <!--  The music section's left-hand cluster: 随机播放 and the
+                                  card / list switch, side by side.
+
+                                  One StackPanel rather than two children of column 0:
+                                  both are left-aligned, so as siblings they drew on top of
+                                  each other - measured as the same origin (528,283) for
+                                  both. The cluster also states the intent the row already
+                                  had: this section's commands on the left, the sort and
+                                  the genre on the right. -->
+                            <StackPanel
+                                Grid.Column="0"
+                                Orientation="Horizontal"
+                                Spacing="{StaticResource MpvSpaceL}">
                             <Button
                                 x:Name="MusicShuffleAllButton"
-                                Grid.Column="0"
                                 HorizontalAlignment="Left"
                                 Click="MusicShuffleAll_Click"
                                 Style="{StaticResource AccentButtonStyle}"
@@ -1303,15 +1431,86 @@
                                         VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
+                            <!--  The card / list switch, beside 随机播放 and wearing the
+                                  same accent underline the section tabs wear.
 
+                                  RadioButtons in MpvUnderlineTabStyle rather than two
+                                  Buttons with an indicator of their own: that style already
+                                  draws the accent bar, owns its hover, and ties the bar to
+                                  the Checked state - one implementation of "this is the
+                                  active one" for the whole page.
+
+                                  Same row as the shuffle button because they are both
+                                  commands about the list on screen, and the user asked for
+                                  them side by side rather than on a band of their own. -->
+                            <StackPanel
+                                x:Name="LibraryViewSwitch"
+                                Height="32"
+                                Orientation="Horizontal"
+                                Spacing="{StaticResource MpvSpaceL}">
+                                <!--  PathIcons from FluentIcons, not FontIcons.
+                                      The icon font here is FluentSystemIcons, whose codepoints
+                                      are NOT Segoe's - E80A and EA37 are Segoe numbers and drew
+                                      the wrong shapes (the same mismatch that once drew a slash
+                                      for the play glyph). FluentIcons hands out path data for
+                                      this app's own icon set, so a glyph cannot go missing. -->
+                                <RadioButton
+                                    x:Name="LibraryViewGridButton"
+                                    Margin="0,-4,0,0"
+                                    Checked="LibraryViewGrid_Checked"
+                                    GroupName="LibraryViewMode"
+                                    IsChecked="True"
+                                    Style="{StaticResource MpvUnderlineTabStyle}">
+                                    <PathIcon
+                                        x:Name="LibraryViewGridIcon"
+                                        Width="20"
+                                        Height="20" />
+                                </RadioButton>
+                                <RadioButton
+                                    x:Name="LibraryViewListButton"
+                                    Margin="0,-4,0,0"
+                                    Checked="LibraryViewList_Checked"
+                                    GroupName="LibraryViewMode"
+                                    Style="{StaticResource MpvUnderlineTabStyle}">
+                                    <PathIcon
+                                        x:Name="LibraryViewListIcon"
+                                        Width="20"
+                                        Height="20" />
+                                </RadioButton>
+                            </StackPanel>
+
+                            <!--  The sort: an accent bar on its leading edge, the same mark
+                                  the navigation pane puts on its selected item.
+
+                                  A Border inside the content rather than a retemplated
+                                  DropDownButton: the template owns the flyout, the chevron
+                                  and the keyboard behaviour, and replacing it to add one
+                                  2px strip would put all three at risk.
+
+                                  Padding is 0 on the left so the bar sits flush against
+                                  the button edge, the way the pane draws its own. -->
+                            </StackPanel>
 
                             <DropDownButton
                                 x:Name="VideoSortButton"
                                 Grid.Column="1"
-                                Padding="8,4"
+                                Padding="0,4,8,4"
                                 HorizontalAlignment="Right"
                                 Background="Transparent"
                                 BorderThickness="0">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <Border
+                                        Width="2"
+                                        Height="16"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        CornerRadius="1" />
+                                    <TextBlock
+                                        x:Name="VideoSortText"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
                                 <DropDownButton.Flyout>
                                     <!-- Placement=Bottom: 「应该向下弹出」. Without it
                                          the flyout picks its own side, which for a
@@ -1321,21 +1520,25 @@
                                             x:Name="SortByNameAsc"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="name-asc" />
                                         <RadioMenuFlyoutItem
                                             x:Name="SortByNameDesc"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="name-desc" />
                                         <RadioMenuFlyoutItem
                                             x:Name="SortByNewest"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="newest" />
                                         <RadioMenuFlyoutItem
                                             x:Name="SortByOldest"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="oldest" />
 
                                         <!--  The three music-only orders. Hidden for the
@@ -1346,18 +1549,21 @@
                                             x:Name="SortByArtist"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="artist"
                                             Visibility="Collapsed" />
                                         <RadioMenuFlyoutItem
                                             x:Name="SortByYear"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="year"
                                             Visibility="Collapsed" />
                                         <RadioMenuFlyoutItem
                                             x:Name="SortByAdded"
                                             Click="VideoSort_Click"
                                             GroupName="VideoSort"
+                                            Style="{StaticResource MpvCheckedMenuFlyoutItemStyle}"
                                             Tag="added"
                                             Visibility="Collapsed" />
                                     </MenuFlyout>
@@ -1383,11 +1589,24 @@
                             <DropDownButton
                                 x:Name="MusicGenreButton"
                                 Grid.Column="2"
-                                Padding="8,4"
+                                Padding="0,4,8,4"
                                 HorizontalAlignment="Right"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 Visibility="Collapsed">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <Border
+                                        Width="2"
+                                        Height="16"
+                                        VerticalAlignment="Center"
+                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        CornerRadius="1" />
+                                    <TextBlock
+                                        x:Name="MusicGenreText"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
                                 <DropDownButton.Flyout>
                                     <!--  Rebuilt on OPENING, not when the page is built. The
                                           vocabulary comes from the tracks that are loaded, and
@@ -1402,6 +1621,7 @@
                             </DropDownButton>
                         </Grid>
                     </StackPanel>
+
 
                     <!-- The selection bar.
 
@@ -1549,6 +1769,81 @@
                                         x:Name="SelectionAddToText"
                                         VerticalAlignment="Center" />
                                 </DropDownButton>
+                                <!--  The single-selection verbs.
+
+                                      Hidden as a GROUP above one tick, because every one of
+                                      them describes exactly one file: "show its album" over
+                                      eight ticked songs has no answer, and a button that has
+                                      to guess is worse than one that is absent.
+
+                                      The user listed these by name, so the words and the
+                                      order are theirs: 显示专辑 / 显示艺术家 / 编辑信息 /
+                                      属性. -->
+                                <Button
+                                    x:Name="SelectionShowAlbumButton"
+                                    Padding="{StaticResource MpvActionButtonPadding}"
+                                    Click="SelectionShowAlbum_Click"
+                                    Visibility="Collapsed">
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource MpvSpaceS}">
+                                        <FontIcon
+                                            FontSize="{StaticResource MpvInlineIconSize}"
+                                            Glyph="&#xE93C;" />
+                                        <TextBlock
+                                            x:Name="SelectionShowAlbumText"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="SelectionShowArtistButton"
+                                    Padding="{StaticResource MpvActionButtonPadding}"
+                                    Click="SelectionShowArtist_Click"
+                                    Visibility="Collapsed">
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource MpvSpaceS}">
+                                        <FontIcon
+                                            FontFamily="{StaticResource MpvIconFontFamily}"
+                                            FontSize="{StaticResource MpvInlineIconSize}"
+                                            Glyph="&#xF5BE;" />
+                                        <TextBlock
+                                            x:Name="SelectionShowArtistText"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="SelectionEditInfoButton"
+                                    Padding="{StaticResource MpvActionButtonPadding}"
+                                    Click="SelectionEditInfo_Click"
+                                    Visibility="Collapsed">
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource MpvSpaceS}">
+                                        <FontIcon
+                                            FontSize="{StaticResource MpvInlineIconSize}"
+                                            Glyph="&#xE70F;" />
+                                        <TextBlock
+                                            x:Name="SelectionEditInfoText"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    x:Name="SelectionDetailsButton"
+                                    Padding="{StaticResource MpvActionButtonPadding}"
+                                    Click="SelectionDetails_Click"
+                                    Visibility="Collapsed">
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource MpvSpaceS}">
+                                        <FontIcon
+                                            FontSize="{StaticResource MpvInlineIconSize}"
+                                            Glyph="&#xE946;" />
+                                        <TextBlock
+                                            x:Name="SelectionDetailsText"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
                                 <DropDownButton
                                     x:Name="SelectionMoreButton"
                                     Padding="{StaticResource MpvActionButtonPaddingTight}">
@@ -1621,6 +1916,22 @@
                              two is visible at a time (ApplyLibraryFilter). -->
                         <StackPanel
                             x:Name="VideoFolderGroups"
+                            Visibility="Collapsed" />
+
+                        <!--  The rows container: the music library in LIST mode.
+
+                              A sibling of the card containers rather than a different
+                              ItemTemplate on the grid, because the two shapes are built by
+                              different code and exactly one of them is ever on screen - the
+                              same rule the video library's two hosts already follow
+                              (ApplyLibraryFilter picks, nothing overlays).
+
+                              Built in code, like VideoFolderGroups: the rows are grouped by
+                              the same key as the cards, and on the Artists tab each album
+                              contributes a LEFT CARD plus its own right-hand rows, so the
+                              content is not a flat list of one item type. -->
+                        <StackPanel
+                            x:Name="LibraryListGroups"
                             Visibility="Collapsed" />
 
                         <!-- The named playlists, as rows rather than cards.
@@ -2096,7 +2407,7 @@
             <Grid
                 x:Name="AlbumHost"
                 Canvas.ZIndex="3"
-                Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                Background="{ThemeResource MpvShellContentBrush}"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -2201,7 +2512,7 @@
                                         Spacing="{StaticResource MpvSpaceS}">
                                         <FontIcon
                                             FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="14"
+                                            FontSize="{StaticResource MpvInlineIconSize}"
                                             Glyph="&#xF605;" />
                                         <TextBlock
                                             x:Name="AlbumPlayAllText"
@@ -2218,7 +2529,7 @@
                                         Spacing="{StaticResource MpvSpaceS}">
                                         <FontIcon
                                             FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="14"
+                                            FontSize="{StaticResource MpvInlineIconSize}"
                                             Glyph="&#xE8B1;" />
                                         <TextBlock
                                             x:Name="AlbumShuffleText"
@@ -2235,7 +2546,7 @@
                                         Spacing="{StaticResource MpvSpaceS}">
                                         <FontIcon
                                             FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="14"
+                                            FontSize="{StaticResource MpvInlineIconSize}"
                                             Glyph="&#xF109;" />
                                         <TextBlock
                                             x:Name="AlbumAddToText"
@@ -2357,20 +2668,26 @@
 
                       One host with two states rather than a second overlay above this
                       one. Both are reached from the library wall, both are one level
-                      deep, and both want the same back button in the same corner - a
-                      second host would mean a second copy of that button and a stack of
-                      z-orders to keep in step. Which state is showing is decided by
-                      _openArtist (see OpenAlbum and ApplyArtistChrome).
+                      deep, and both want the same back affordance - a second host
+                      would mean a second copy of that and a stack of z-orders to keep
+                      in step. Which state is showing is decided by _openArtist (see
+                      OpenAlbum and ApplyArtistChrome).
 
                       RowSpan=2 because it has none of the album page's "header row plus
                       list row" shape: it is one block, and the 32 gutter it takes from
-                      MpvBrowseHostPadding is the padding every browsing surface on this
-                      page uses. -->
+                      MpvLibraryHostPadding is the padding every browsing surface on this
+                      page uses.
+
+                      **Rebuilt to the reference layout.** What stood here was a bare
+                      200px portrait, the name under it, and the albums - no header
+                      surface, no counts, no genre, no actions, and an in-page
+                      "Back to music" button. The reference puts all of that inside one
+                      rounded card and drops the in-page arrow, which is what this is. -->
                 <Grid
                     x:Name="ArtistHost"
                     Grid.RowSpan="2"
                     Padding="{StaticResource MpvLibraryHostPadding}"
-                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                    Background="{ThemeResource MpvShellContentBrush}"
                     Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -2379,67 +2696,276 @@
 
                     <StackPanel
                         Grid.Row="0"
-                        Margin="0,8,0,16">
-                        <Button
-                            x:Name="ArtistBackButton"
-                            Margin="0,0,0,16"
-                            Padding="8,4"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Click="ArtistBack_Click">
-                            <StackPanel
-                                Orientation="Horizontal"
-                                Spacing="{StaticResource MpvSpaceS}">
+                        Margin="0,8,0,0">
+
+                        <!--  The header card: portrait on the left, identity and actions
+                              on the right, as ONE rounded surface - the same arrangement
+                              the album page's header uses, because the two pages are the
+                              same kind of object at two levels.
+
+                              Padding 20 and an 8 radius are the album header's own numbers,
+                              copied rather than re-derived: the two cards are meant to look
+                              like one family, and a second pair of numbers would drift.
+
+                              **The surface is back, and it is what makes the portrait read.**
+                              The card was briefly transparent, on the reasoning that a wash
+                              behind the avatar looked like a grey disc. That was the wrong end
+                              of the problem: the reference has the disc INSIDE the card
+                              (#1C1C1C in #2C2E30) and the ring between them (#535353), which
+                              is why its portrait stands out at all. On a transparent card
+                              there is nothing for either the disc or the ring to contrast
+                              with, so both disappeared.
+
+                              SubtleFillColorSecondaryBrush is one step lighter than the page in
+                              the dark theme and one step darker in the light one, which is the
+                              relationship the reference has. -->
+                        <Grid
+                            Padding="20"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            ColumnSpacing="24"
+                            CornerRadius="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!--  The portrait: a 200px circle with the bundled person
+                                  glyph in it. The glyph is the same one an artist TILE
+                                  wears (U+F5BE, ic_fluent_person_24_regular), so the page
+                                  and the tile it was opened from wear the same mark.
+
+                                  100 is CircleCornerRadius(200): a literal because
+                                  CardMetrics is an internal static class and markup cannot
+                                  name it, the same reason the card's own radii are
+                                  literals. -->
+                            <!--  No fill. The avatar used to carry
+                                  MpvMusicArtworkFallbackBrush - 10% black in the light theme,
+                                  10% white in the dark one - which read as a grey disc with a
+                                  person on it rather than as a portrait. Reported as
+                                  「艺术家头像不要深色底色」.
+
+                                  No ring either. The first attempt at removing the fill added a
+                                  1px CardStrokeColorDefaultBrush ring to keep the portrait
+                                  bounded, but on the page's own surface that ring IS the disc -
+                                  it draws the same circle the fill did, one pixel thick, and
+                                  reads as a grey outline behind the glyph. Measured from the
+                                  screenshot: one #E0E0E0 pixel at the rim against #EAEAEA
+                                  beside it. What the portrait keeps is its 200px SLOT, which is
+                                  what keeps the two-column header aligned. -->
+                            <!--  The portrait disc.
+
+                                  Measured off the reference: the disc is DARKER than the
+                                  card it sits in (#1C1C1C against #2C2E30), and the ring
+                                  around it is a mid grey (#535353) - not the card
+                                  stroke, which is nearly invisible on this surface and
+                                  is why the first two attempts at a ring read as no ring
+                                  at all.
+
+                                  So: a filled disc with a ring one step lighter than the
+                                  fill. Both come from MpvPortrait* brushes so the light
+                                  theme can invert them without touching this markup. -->
+                            <Border
+                                Grid.Column="0"
+                                Width="200"
+                                Height="200"
+                                Background="{ThemeResource MpvPortraitDiscBrush}"
+                                BorderBrush="{ThemeResource MpvPortraitRingBrush}"
+                                BorderThickness="1"
+                                CornerRadius="100">
                                 <FontIcon
                                     FontFamily="{StaticResource MpvIconFontFamily}"
-                                    FontSize="{StaticResource MpvInlineIconSize}"
-                                    Glyph="&#xE72B;" />
+                                    FontSize="64"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Glyph="&#xF5BE;" />
+                            </Border>
+
+                            <StackPanel
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="{StaticResource MpvSpaceS}">
                                 <TextBlock
-                                    x:Name="ArtistBackText"
-                                    VerticalAlignment="Center"
-                                    Style="{StaticResource CaptionTextBlockStyle}" />
+                                    x:Name="ArtistDetailName"
+                                    FontSize="30"
+                                    FontWeight="SemiBold"
+                                    MaxLines="2"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
+
+                                <!--  "1 album · 1 song · 4 minutes 25 seconds".
+                                      Text is built in ApplyArtistChrome: the parts and
+                                      their plural forms are a fact about the counts, not
+                                      something a format string can carry. -->
+                                <TextBlock
+                                    x:Name="ArtistStats"
+                                    FontSize="{StaticResource MpvShellTitleFontSize}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+
+                                <!--  "Artist · Unknown genre" - the artist's dominant
+                                      genre, which is the one most of their tracks carry. -->
+                                <TextBlock
+                                    x:Name="ArtistKindLine"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    TextTrimming="CharacterEllipsis" />
+
+                                <!--  The action row: the same three verbs, in the same
+                                      order and with the same shapes, as the album page.
+                                      Play all carries the accent because on an artist page
+                                      it is the one action the whole surface is about; the
+                                      other two are ordinary buttons beside it.
+
+                                      **Play all, not shuffle.** The music LIBRARY's flat
+                                      list shuffles, because a wall of unrelated tracks has
+                                      no first track; an artist's page does - it is their
+                                      albums in order. That is the same rule the album page
+                                      already applies one level down. -->
+                                <StackPanel
+                                    Margin="0,12,0,0"
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <Button
+                                        x:Name="ArtistPlayAllButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="ArtistPlayAll_Click"
+                                        Style="{StaticResource AccentButtonStyle}">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <FontIcon
+                                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                                FontSize="{StaticResource MpvInlineIconSize}"
+                                                Glyph="&#xF605;" />
+                                            <TextBlock
+                                                x:Name="ArtistPlayAllText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button
+                                        x:Name="ArtistShuffleButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="ArtistShuffle_Click">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <FontIcon
+                                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                                FontSize="{StaticResource MpvInlineIconSize}"
+                                                Glyph="&#xE8B1;" />
+                                            <TextBlock
+                                                x:Name="ArtistShuffleText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button
+                                        x:Name="ArtistAddToButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="ArtistAddTo_Click">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <FontIcon
+                                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                                FontSize="{StaticResource MpvInlineIconSize}"
+                                                Glyph="&#xF109;" />
+                                            <TextBlock
+                                                x:Name="ArtistAddToText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                </StackPanel>
                             </StackPanel>
-                        </Button>
+                        </Grid>
 
-                        <!--  The portrait: a 200px circle with the bundled person glyph
-                              in it. The glyph is the same one a tile wears (U+F5BE,
-                              ic_fluent_person_24_regular), so the page and the tile it
-                              was opened from wear the same mark.
+                        <!--  "In library", over the artist's albums: the words on the
+                              left, the card / list switch on the right.
 
-                              100 is CircleCornerRadius(200): a literal because CardMetrics
-                              is an internal static class and markup cannot name it, the
-                              same reason the card's own radii are literals. -->
-                        <Border
-                            Width="200"
-                            Height="200"
-                            HorizontalAlignment="Left"
-                            Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
-                            CornerRadius="100">
-                            <FontIcon
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                FontSize="64"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                Glyph="&#xF5BE;" />
-                        </Border>
+                              The switch lives HERE rather than with the three verbs
+                              because it is not a verb: the verbs act on the artist, and
+                              this changes what the band under them shows. Same line as
+                              the band it governs.
 
-                        <TextBlock
-                            x:Name="ArtistDetailName"
-                            Margin="0,16,0,0"
-                            FontSize="30"
-                            FontWeight="SemiBold"
-                            TextTrimming="CharacterEllipsis" />
+                              One grid rather than a StackPanel with a spacer: the
+                              heading and the switch are the row's two ends, and a
+                              grid says that without measuring anything. -->
+                        <Grid Margin="0,24,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock
+                                x:Name="ArtistInLibraryHeading"
+                                VerticalAlignment="Center"
+                                Grid.Column="0"
+                                Style="{StaticResource BodyStrongTextBlockStyle}" />
+
+                            <!--  The card / list switch, for THIS page.
+
+                                  The library's own pair lives in LibraryHost, which this
+                                  page covers - so "showing" that one here was never
+                                  possible. Same style, same state (MusicListMode), same
+                                  placement on the band it governs: two hosts, one model. -->
+                            <StackPanel
+                                x:Name="ArtistViewSwitch"
+                                Grid.Column="1"
+                                Height="32"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="{StaticResource MpvSpaceL}">
+                                <RadioButton
+                                    x:Name="ArtistViewGridButton"
+                                    Margin="0,-4,0,0"
+                                    Checked="ArtistViewGrid_Checked"
+                                    GroupName="ArtistViewMode"
+                                    IsChecked="True"
+                                    Style="{StaticResource MpvUnderlineTabStyle}">
+                                    <PathIcon
+                                        x:Name="ArtistViewGridIcon"
+                                        Width="20"
+                                        Height="20" />
+                                </RadioButton>
+                                <RadioButton
+                                    x:Name="ArtistViewListButton"
+                                    Margin="0,-4,0,0"
+                                    Checked="ArtistViewList_Checked"
+                                    GroupName="ArtistViewMode"
+                                    Style="{StaticResource MpvUnderlineTabStyle}">
+                                    <PathIcon
+                                        x:Name="ArtistViewListIcon"
+                                        Width="20"
+                                        Height="20" />
+                                </RadioButton>
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
 
-                    <!--  No summary line and no action row: the user was explicit that
-                          this page carries neither. What it does carry is the artist's
-                          albums, and the way to play anything is to open one. -->
                     <ScrollViewer
                         Grid.Row="1"
                         HorizontalScrollBarVisibility="Disabled"
                         HorizontalScrollMode="Disabled"
                         VerticalScrollBarVisibility="Auto"
                         VerticalScrollMode="Auto">
-                        <ItemsRepeater x:Name="ArtistAlbumGrid" />
+                        <StackPanel>
+                            <!--  The two shapes of the band, one at a time.
+
+                                  Cards: the album grid. List: every track by this artist,
+                                  as rows - the same row the library's own list mode draws,
+                                  so a track looks like a track wherever it appears.
+
+                                  Both are inside the one ScrollViewer: they are the same
+                                  band, and two scrollers would give the page two scroll
+                                  positions that could disagree. -->
+                            <ItemsRepeater x:Name="ArtistAlbumGrid" />
+
+                            <StackPanel
+                                x:Name="ArtistTrackList"
+                                Spacing="{StaticResource MpvSpaceXs}"
+                                Visibility="Collapsed" />
+                        </StackPanel>
                     </ScrollViewer>
                 </Grid>
             </Grid>

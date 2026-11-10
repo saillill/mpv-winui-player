@@ -34,6 +34,21 @@
                 x:Key="MpvShellBarBrush"
                 Color="#EDEDED" />
 
+            <!-- The content block: the framework value already matches the reference in
+                 this theme (#F3F3F3), pinned here so both themes name the same key. -->
+            <SolidColorBrush
+                x:Key="MpvShellContentBrush"
+                Color="#F3F3F3" />
+
+            <!-- See the dark dictionary: the disc is a step away from its card, and the
+                 ring a step from the disc - the same three levels, at light values. -->
+            <SolidColorBrush
+                x:Key="MpvPortraitDiscBrush"
+                Color="#E8E8E8" />
+            <SolidColorBrush
+                x:Key="MpvPortraitRingBrush"
+                Color="#B4B4B4" />
+
             <!-- The same three blocks as VEILS, for when a system backdrop is
                  actually behind the window.
 
@@ -155,10 +170,34 @@
                  SolidBackgroundFillColorBase are what make it three. -->
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
-                Color="#191919" />
+                Color="#1D231A" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
-                Color="#262626" />
+                Color="#2F2E2C" />
+
+            <!-- The CONTENT block, pinned rather than left to the framework.
+
+                 SolidBackgroundFillColorBase is #202020 in Windows own dark
+                 theme, which is a full step below the reference content surface
+                 (#2D2E2C). Overriding it here is what makes the three blocks the
+                 three values the comment above describes: the content is no longer
+                 darker than the bar that sits under it.
+
+                 Scoped to this dictionary, so the light theme keeps the framework
+                 value (#F3F3F3), which already matches the reference.
+            -->
+            <SolidColorBrush
+                x:Key="MpvShellContentBrush"
+                Color="#2D2E2C" />
+
+            <!-- The artist portrait, measured off the reference: a disc darker than its
+                 card, with a ring a step lighter than the disc. -->
+            <SolidColorBrush
+                x:Key="MpvPortraitDiscBrush"
+                Color="#1C1C1C" />
+            <SolidColorBrush
+                x:Key="MpvPortraitRingBrush"
+                Color="#535353" />
 
             <!-- See the light dictionary: the same relationship, veiled. -->
 
@@ -259,6 +298,16 @@
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
                 Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush
+                x:Key="MpvShellContentBrush"
+                Color="{ThemeResource SystemColorWindowColor}" />
+
+            <SolidColorBrush
+                x:Key="MpvPortraitDiscBrush"
+                Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush
+                x:Key="MpvPortraitRingBrush"
+                Color="{ThemeResource SystemColorGrayTextColor}" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
                 Color="{ThemeResource SystemColorWindowColor}" />
@@ -1321,6 +1370,10 @@
     <x:Double x:Key="MpvSectionCardChevronSize">12</x:Double>
     <x:Double x:Key="MpvSectionHeaderIconSize">16</x:Double>
     <x:Double x:Key="MpvInlineIconSize">14</x:Double>
+
+<!-- The pane back key: a square, at the same pitch as the title row toggle so
+     the two read as one cluster. -->
+<x:Double x:Key="MpvNavPaneBackButtonSize">32</x:Double>
     <Thickness x:Key="MpvSectionCardMargin">0,8,0,8</Thickness>
     <!-- The content column's one horizontal inset, and the reason the detail
          area's text, cards, icons and empty state line up.

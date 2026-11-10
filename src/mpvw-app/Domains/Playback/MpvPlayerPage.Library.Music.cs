@@ -12,6 +12,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Infrastructure.Common.View;
+using mpv_winui.Lexicon.Language;
 using mpv_winui.Platform.FileSystem;
 using mpv_winui.Infrastructure.Motion;
 using mpv_winui.Domains.Playlist;
@@ -50,7 +51,8 @@ namespace mpv_winui.Domains.Playback
 
             ToolTipService.SetToolTip(MusicGenreButton, lang.LibraryColumnGenre);
 
-            MusicGenreButton.Content = $"{lang.LibraryColumnGenre}: {CurrentGenreLabel()}";
+            // Full-width colon, same reason as the sort's caption.
+            MusicGenreText.Text = $"{lang.LibraryColumnGenre}\uff1a{CurrentGenreLabel()}";
 
             if (MusicGenreButton.Flyout is not MenuFlyout menu)
             {
@@ -83,6 +85,10 @@ namespace mpv_winui.Domains.Playback
                 Tag = tag,
                 GroupName = "MusicGenre",
                 IsChecked = chosen,
+
+                // The same template the sort menu wears: a chosen genre gets the
+                // accent bar and accent ink, not a tick.
+                Style = (Style)Resources["MpvCheckedMenuFlyoutItemStyle"],
             };
 
             item.Click += MusicGenre_Click;
@@ -455,8 +461,8 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Fills the artist page from <see cref="_openArtist"/>: its words, its albums,
-        /// and where the back button goes.
+        /// Fills the artist page from <see cref="_openArtist"/>: the header card's
+        /// three lines, its three verbs, and the album grid under them.
         ///
         /// Its own method because two callers rebuild this page - opening an artist, and
         /// returning to it from one of their albums - and both must produce the same
@@ -471,14 +477,6 @@ namespace mpv_winui.Domains.Playback
                 : _openArtist;
 
             ArtistDetailName.Text = named;
-
-            // The back button says where it goes. From an album opened FROM this artist
-            // the album page draws its own back button, and that one has to say
-            // "back to artist" rather than "back to music" - see ApplyAlbumChrome.
-            ArtistBackText.Text = lang.LibraryAlbumBack;
-
-            AutomationProperties.SetName(ArtistBackButton, lang.LibraryAlbumBack);
-            ToolTipService.SetToolTip(ArtistBackButton, lang.LibraryAlbumBack);
 
             var tracks = _libraryAll
                 .Where(e => MediaKinds.IsAudio(e.Path))
@@ -503,6 +501,63 @@ namespace mpv_winui.Domains.Playback
                     StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
 
+            // ---- the counts line -------------------------------------------
+            //
+            // "1 album . 1 song . 4 minutes 25 seconds". Three fragments joined by
+            // LibraryArtistStats' own separators, not by one format string: the parts
+            // pluralise, and a single format cannot choose "1 song" over "2 songs".
+            ArtistStats.Text = string.Format(
+                lang.LibraryArtistStats,
+                string.Format(lang.LibraryArtistAlbumCountFormat, albums.Count),
+                string.Format(lang.LibraryArtistTrackCountFormat, tracks.Count),
+                FormatTotalLengthInWords(tracks, lang));
+
+            // ---- the kind / genre line -------------------------------------
+            //
+            // "Artist . Unknown genre". The genre is the artist's DOMINANT one - the
+            // value most of their tracks carry - rather than their first track's: one
+            // mistagged file would otherwise label the whole artist. Ties break on the
+            // culture order so the same library reads the same way on every reload.
+            var genre = tracks
+                .Select(e => e.Genre)
+                .Where(g => !string.IsNullOrWhiteSpace(g))
+                .GroupBy(g => g, StringComparer.CurrentCultureIgnoreCase)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+                .Select(g => g.Key)
+                .FirstOrDefault();
+
+            ArtistKindLine.Text = string.Format(
+                lang.LibraryArtistKindLine,
+                lang.LibraryArtistKind,
+                string.IsNullOrWhiteSpace(genre) ? lang.LibraryUnknownGenre : genre);
+
+            // ---- the heading over the albums --------------------------------
+            ArtistInLibraryHeading.Text = lang.LibraryInLibrary;
+
+            // ---- the three verbs --------------------------------------------
+            ArtistPlayAllText.Text = lang.LibraryPlayAll;
+            ArtistShuffleText.Text = lang.LibraryShufflePlay;
+            ArtistAddToText.Text = lang.LibraryAlbumAddTo;
+
+            // An icon beside a TextBlock leaves the button itself unnamed to UIA, so
+            // each of the three carries its accessible name and tooltip from here - the
+            // same rule the album page's three follow in ApplyAlbumChrome.
+            AutomationProperties.SetName(ArtistPlayAllButton, lang.LibraryPlayAll);
+            AutomationProperties.SetName(ArtistShuffleButton, lang.LibraryShufflePlay);
+            AutomationProperties.SetName(ArtistAddToButton, lang.LibraryAlbumAddTo);
+            ToolTipService.SetToolTip(ArtistPlayAllButton, lang.LibraryPlayAll);
+            ToolTipService.SetToolTip(ArtistShuffleButton, lang.LibraryShufflePlay);
+            ToolTipService.SetToolTip(ArtistAddToButton, lang.LibraryAlbumAddTo);
+
+            // Nothing to play, nothing to press - the album page's own rule.
+            var empty = tracks.Count == 0;
+
+            ArtistPlayAllButton.IsEnabled = !empty;
+            ArtistShuffleButton.IsEnabled = !empty;
+            ArtistAddToButton.IsEnabled = !empty;
+
+            // ---- the grid ----------------------------------------------------
             ArtistAlbumGrid.Layout = AlbumCardLayout();
 
             // The template, without which an ItemsRepeater draws nothing at all and
@@ -515,7 +570,176 @@ namespace mpv_winui.Domains.Playback
 
             ArtistAlbumGrid.ElementPrepared -= ArtistAlbumGrid_ElementPrepared;
             ArtistAlbumGrid.ElementPrepared += ArtistAlbumGrid_ElementPrepared;
+
+            // ---- the same band, as rows -------------------------------------
+            //
+            // The switch above this band asks for one of two shapes. Rows are built by the
+            // SAME builder the library's list mode uses (BuildListRow), so a track looks
+            // like a track on both pages - one row shape, one set of columns.
+            ArtistTrackList.Children.Clear();
+
+            _listRows.Clear();
+
+            var listMode = MusicListMode;
+
+            ArtistTrackList.Visibility = listMode ? Visibility.Visible : Visibility.Collapsed;
+
+            ArtistAlbumGrid.Visibility = listMode ? Visibility.Collapsed : Visibility.Visible;
+
+            if (listMode)
+            {
+                // Album order, then track order inside each album: how the artist's own
+                // records present them, and the order the counts beside the name describe.
+                var ordered = tracks
+                    .OrderBy(
+                        e => string.IsNullOrWhiteSpace(e.Album) ? "\uFFFF" : e.Album,
+                        StringComparer.CurrentCultureIgnoreCase)
+                    .ThenBy(e => e.Title, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+
+                _listRowOrdinal = 0;
+
+                foreach (var track in ordered)
+                {
+                    ArtistTrackList.Children.Add(WrapListRow(BuildListRow(track)));
+                }
+            }
+
         }
+
+        /// <summary>
+        /// "4 minutes 25 seconds" - the running time of everything this artist has.
+        ///
+        /// <para>Spelled out rather than 4:25, because it sits in a sentence about how
+        /// much music there is, not in a table cell a column can align. A zero minute
+        /// part is dropped ("25 seconds"), and so is a zero second part ("4 minutes");
+        /// neither is a rounding, both are simply the true number said out loud.</para>
+        ///
+        /// <para>A file whose length the tag pass skipped contributes nothing rather
+        /// than failing the line: the two counts beside it are still true, so the length
+        /// is the one number that may be short.</para>
+        /// </summary>
+        private static string FormatTotalLengthInWords(IReadOnlyList<LibraryEntry> tracks, AppLang lang)
+        {
+            var known = tracks.Where(t => t.Duration is not null).ToList();
+
+            if (known.Count == 0)
+            {
+                return "--:--";
+            }
+
+            var total = TimeSpan.FromTicks(known.Sum(t => t.Duration!.Value.Ticks));
+
+            var minutes = (int)total.TotalMinutes;
+
+            var seconds = total.Seconds;
+
+            if (minutes == 0)
+            {
+                return Unit(seconds, lang.LibraryDurationSecondUnit, lang.LibraryDurationSecondUnitPlural, lang);
+            }
+
+            if (seconds == 0)
+            {
+                return Unit(minutes, lang.LibraryDurationMinuteUnit, lang.LibraryDurationMinuteUnitPlural, lang);
+            }
+
+            // Both parts: the four-placeholder form, which is where a language's own
+            // spacing between a number and its unit lives ("4 minutes 25 seconds",
+            // "4\u520625\u79d2").
+            return string.Format(
+                lang.LibraryArtistDurationFormat,
+                minutes,
+                minutes == 1 ? lang.LibraryDurationMinuteUnit : lang.LibraryDurationMinuteUnitPlural,
+                seconds,
+                seconds == 1 ? lang.LibraryDurationSecondUnit : lang.LibraryDurationSecondUnitPlural);
+        }
+
+        /// <summary>One "4 minutes" fragment, through the same four-placeholder form.</summary>
+        private static string Unit(int count, string singular, string plural, AppLang lang) => string.Format(
+            lang.LibraryArtistDurationFormat,
+            count,
+            count == 1 ? singular : plural,
+            string.Empty,
+            string.Empty).TrimEnd();
+
+        /// <summary>The artist page's Play all: every track, in album then title order.</summary>
+        private void ArtistPlayAll_Click(object sender, RoutedEventArgs e) => PlayArtist(shuffle: false);
+
+        /// <summary>
+        /// The artist page's Shuffle: the same tracks in another order.
+        ///
+        /// Shuffled here rather than by mpv's shuffle property, for the reason
+        /// <see cref="PlayAlbum"/> gives: this is a one-shot request to hear THIS artist
+        /// in another order, and leaving mpv shuffling afterwards would change what
+        /// "next" means for the rest of the session.
+        /// </summary>
+        private void ArtistShuffle_Click(object sender, RoutedEventArgs e) => PlayArtist(shuffle: true);
+
+        /// <summary>
+        /// The artist page's Add to: appends this artist to whatever is queued.
+        ///
+        /// Append, so <see cref="PlayFiles"/> does NOT ask for the playing page - the
+        /// user is reading the artist, not asking to watch anything.
+        /// </summary>
+        private void ArtistAddTo_Click(object sender, RoutedEventArgs e)
+        {
+            var paths = ArtistTrackPaths();
+
+            if (paths.Count == 0)
+            {
+                return;
+            }
+
+            PlayFiles(paths, OpenMode.Append).FireAndForget(OnException);
+        }
+
+        private void PlayArtist(bool shuffle)
+        {
+            var paths = ArtistTrackPaths();
+
+            if (paths.Count == 0)
+            {
+                return;
+            }
+
+            if (shuffle)
+            {
+                // Fisher-Yates with the shared Random, the same pass PlayAlbum uses:
+                // OrderBy(random) is both slower and biased.
+                for (var i = paths.Count - 1; i > 0; i--)
+                {
+                    var j = Random.Shared.Next(i + 1);
+
+                    (paths[i], paths[j]) = (paths[j], paths[i]);
+                }
+            }
+
+            PlayFiles(paths, OpenMode.Replace).FireAndForget(OnException);
+        }
+
+        /// <summary>
+        /// The open artist's tracks, in album then title order.
+        ///
+        /// Derived from the library rather than cached beside the grid: the three verbs
+        /// must act on exactly what the page describes, and a cache would go stale the
+        /// moment the tag pass replaces the entry objects (which it does on every
+        /// reload). Missing files are left out, so mpv failing on the first loadfile
+        /// does not read as "the button did nothing".
+        /// </summary>
+        private List<string> ArtistTrackPaths() => _libraryAll
+            .Where(e => MediaKinds.IsAudio(e.Path))
+            .Where(e => !e.IsMissing)
+            .Where(e => string.Equals(
+                string.IsNullOrWhiteSpace(e.Artist) ? string.Empty : e.Artist,
+                _openArtist ?? string.Empty,
+                StringComparison.CurrentCultureIgnoreCase))
+            .OrderBy(
+                e => string.IsNullOrWhiteSpace(e.Album) ? "\uFFFF" : e.Album,
+                StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(e => e.Title, StringComparer.CurrentCultureIgnoreCase)
+            .Select(e => e.Path)
+            .ToList();
 
         /// <summary>
         /// Prepares one album card on the artist page.
@@ -1471,6 +1695,470 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
+
+        /// <summary>
+        /// The tick boxes of the rows currently built, so the page can repaint them
+        /// without rebuilding the list.
+        ///
+        /// Keyed by ENTRY rather than held as a list of controls: the entry is what the
+        /// tick is about, and a row element has no stable identity across a rebuild.
+        /// </summary>
+        private readonly Dictionary<LibraryEntry, (Button Box, FontIcon Glyph)> _listRows = [];
+
+        /// <summary>
+        /// Builds the music library in LIST mode.
+        ///
+        /// <para><b>Two shapes, one method.</b> On Songs and Albums a heading is followed by
+        /// its rows. On Artists the unit is an ALBUM, not a person: the album card sits on
+        /// the left and that album's own tracks are the rows on the right - the user's own
+        /// arrangement ("按专辑分段：每张专辑一组（左卡 + 它自己的歌）").</para>
+        ///
+        /// <para>Rows rather than cards because the two answer different questions: a card
+        /// wall asks "which one", a list asks "what exactly is in here". The columns are the
+        /// album page's own (title / artist / genre / length), so a row means the same thing
+        /// wherever it appears.</para>
+        /// </summary>
+        private void BuildMusicListGroups(List<LibraryEntry> entries)
+        {
+            LibraryListGroups.Children.Clear();
+
+            _listRows.Clear();
+
+            if (_musicGrouping == MusicGrouping.Artists)
+            {
+                BuildArtistListBlocks(entries);
+
+                return;
+            }
+
+            // Songs and Albums share the grouped list: the same heading key the cards use,
+            // so switching modes does not reshuffle what the reader was looking at.
+            var albumMode = _musicGrouping == MusicGrouping.Albums;
+
+            var key = GroupKeyFor(EffectiveMusicSort, albumMode);
+
+            var sources = albumMode ? AlbumCarriers(entries) : entries;
+
+            var groups = LibraryGrouper.Group(
+                Enumerable.Range(0, sources.Count).ToList(),
+                key,
+                i => albumMode ? sources[i].Album : sources[i].Title,
+                i => sources[i].Year,
+                i => sources[i].Artist,
+                i => sources[i].AddedAt,
+                ch => PinyinInitial.For(ch.ToString()),
+                descending: EffectiveMusicSort == VideoSortMode.NameDesc);
+
+            foreach (var group in groups)
+            {
+                LibraryListGroups.Children.Add(BuildListHeading(LabelForGroup(group)));
+
+                foreach (var index in group.Items)
+                {
+                    LibraryListGroups.Children.Add(WrapListRow(BuildListRow(sources[index])));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The Artists tab in list mode: one block per album, card left, tracks right.
+        ///
+        /// <para>Albums are grouped across the whole set rather than per person: this tab in
+        /// list mode reads as "everything I have, album by album" - the same set the grid
+        /// shows, unpacked.</para>
+        /// </summary>
+        private void BuildArtistListBlocks(List<LibraryEntry> entries)
+        {
+            // One carrier per album, in album order. Same grouping rule ApplyArtistChrome
+            // uses, so an album means the same thing on both surfaces.
+            var albums = entries
+                .GroupBy(
+                    e => string.IsNullOrWhiteSpace(e.Album) ? "\uFFFF" : e.Album,
+                    StringComparer.CurrentCultureIgnoreCase)
+                .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
+            foreach (var album in albums)
+            {
+                var tracks = album
+                    .OrderBy(e => e.Title, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+
+                var carrier = tracks[0];
+
+                // A Grid rather than a horizontal StackPanel: the rows column has to take
+                // the rest of the width, which a StackPanel cannot express.
+                var block = new Grid
+                {
+                    Margin = new Thickness(0, 0, 0, 24),
+                    ColumnSpacing = 24,
+                };
+
+                block.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                block.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                });
+
+                var card = new LibraryCard
+                {
+                    Width = 160,
+                    Height = 160,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
+
+                card.SetEntry(carrier, ResolveCover(carrier));
+
+                card.IsAlbum = true;
+
+                card.SetAlbumCaption(carrier.AlbumTitle, carrier.AlbumArtistText);
+
+                card.CardTapped -= ArtistListCard_Tapped;
+                card.CardTapped += ArtistListCard_Tapped;
+
+                var rows = new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
+
+                foreach (var track in tracks)
+                {
+                    rows.Children.Add(WrapListRow(BuildListRow(track)));
+                }
+
+                Grid.SetColumn(card, 0);
+                Grid.SetColumn(rows, 1);
+
+                block.Children.Add(card);
+                block.Children.Add(rows);
+
+                LibraryListGroups.Children.Add(block);
+            }
+        }
+
+        /// <summary>A group heading in list mode: the same words, sized for a list.</summary>
+        private TextBlock BuildListHeading(string label)
+        {
+            // Each group starts flush: the first row under a heading belongs to it, so the
+            // alternation restarts rather than carrying on from the previous group.
+            _listRowOrdinal = 0;
+
+            return new()
+            {
+                Text = label,
+            Margin = new Thickness(CardMetrics.HoverFrameInset, 16, 0, 8),
+            FontSize = 22,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = (Brush)Application.Current.Resources["MpvAccentHeadingBrush"],
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+        }
+
+        /// <summary>
+        /// One row: tick box, play disc, title, artist, genre, length.
+        ///
+        /// <para><b>Not a ListView.</b> The card wall is a repeater and these rows hang off
+        /// the same grouping; a ListView would want its own ItemsSource and the two would
+        /// disagree about what is on screen.</para>
+        ///
+        /// <para>Clicking the row follows the card's rule exactly: in selection mode it
+        /// ticks, otherwise it plays or opens (see HandleRowActivation).</para>
+        /// </summary>
+        private Grid BuildListRow(LibraryEntry entry)
+        {
+            var row = new Grid
+            {
+                Height = 44,
+                ColumnSpacing = 12,
+            };
+
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 160 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 56 });
+
+            var tick = new Button
+            {
+                Width = 20,
+                Height = 20,
+                Padding = new Thickness(0),
+                Margin = new Thickness(4, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+
+                // **No MpvCardIconButtonStyle.** That style is declared inside
+                // LibraryCard.xaml own resource dictionary, not in this page, so
+                // Resources[...] threw KeyNotFoundException the moment a row was built -
+                // which is what took the window down when the list mode was first opened.
+                // The tick box sets its own surface anyway (ApplyListRowState), so what it
+                // needs from a style is only the transparent chrome.
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                // Opacity rather than Visibility: the box keeps its slot, so the title
+                // does not jump sideways when the pointer arrives.
+                Opacity = 0,
+
+            };
+
+            var tickGlyph = new FontIcon
+            {
+                FontSize = 12,
+                Glyph = entry.SelectionGlyph,
+            };
+
+            tick.Content = tickGlyph;
+
+            tick.Click += (_, _) =>
+            {
+                ToggleEntryOnCurrentPage(entry);
+
+                UpdateSelectionBar();
+
+                RefreshListRowTicks();
+            };
+
+            AutomationProperties.SetName(tick, AppContext.AppLang.LibraryCardSelect);
+
+            ToolTipService.SetToolTip(tick, AppContext.AppLang.LibraryCardSelect);
+
+            Grid.SetColumn(tick, 0);
+            row.Children.Add(tick);
+
+            var play = new Button
+            {
+                Width = 28,
+                Height = 28,
+                Padding = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+            };
+
+            play.Content = new FontIcon
+            {
+                FontFamily = (FontFamily)Application.Current.Resources["MpvIconFontFamily"],
+                FontSize = 14,
+                // F605: the same play glyph the album page and the card discs use.
+                // E768 is Segoe Fluent Icons own triangle and this font has no such
+                // codepoint - it drew a slash, which is what the first list-mode
+                // screenshot showed.
+                Glyph = "\uF605",
+            };
+
+            play.Click += (_, _) => HandleRowActivation(entry, playOnly: true);
+
+            AutomationProperties.SetName(play, AppContext.AppLang.LibraryCardPlay);
+
+            ToolTipService.SetToolTip(play, AppContext.AppLang.LibraryCardPlay);
+
+            Grid.SetColumn(play, 1);
+            row.Children.Add(play);
+
+            row.Children.Add(ListCell(entry.Title, 2, primary: true, end: false));
+            // Fallbacks, not raw tags: a file whose index entry carries no artist would
+            // leave the column blank, which reads as a rendering bug rather than as a fact
+            // about the file. The same two words the cards and the album page use.
+            var lang = AppContext.AppLang;
+
+            row.Children.Add(ListCell(
+                string.IsNullOrWhiteSpace(entry.Artist) ? lang.LibraryUnknownArtist : entry.Artist,
+                3,
+                primary: false,
+                end: false));
+
+            row.Children.Add(ListCell(
+                string.IsNullOrWhiteSpace(entry.Genre) ? lang.LibraryUnknownGenre : entry.Genre,
+                4,
+                primary: false,
+                end: false));
+            row.Children.Add(ListCell(entry.DurationText, 5, primary: false, end: true));
+
+            // The whole-row target, underneath the two buttons so they keep their presses -
+            // the same z-order arrangement the card uses for its tick box.
+            var hit = new Button
+            {
+                Opacity = 0,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+            };
+
+            Grid.SetColumnSpan(hit, 6);
+
+            hit.Click += (_, _) => HandleRowActivation(entry, playOnly: false);
+
+            Canvas.SetZIndex(hit, -1);
+
+            row.Children.Add(hit);
+
+            // The pointer is the other half of the rule: the box appears while the row is
+            // under the cursor and goes away again when it is not - unless the row is
+            // ticked, in which case the tick is a statement and stays visible.
+            void ShowTick(bool show)
+            {
+                tick.Opacity = show || entry.IsSelected ? 1 : 0;
+            }
+
+            row.PointerEntered += (_, _) => ShowTick(true);
+
+            row.PointerExited += (_, _) => ShowTick(false);
+
+            row.PointerCanceled += (_, _) => ShowTick(false);
+
+            _listRows[entry] = (tick, tickGlyph);
+
+            ApplyListRowState(entry, tick, tickGlyph);
+
+            return row;
+        }
+
+        /// <summary>How many rows this page has emitted, for the alternating surface.</summary>
+        private int _listRowOrdinal;
+
+        /// <summary>
+        /// Wraps a row in the alternating surface and returns the element to add.
+        ///
+        /// <para><b>Every other row, counted from the last heading.</b> The reference reads
+        /// as cards rather than as table rules, so an even row carries a fill and a 6 radius
+        /// while an odd one sits on the page. The counter is reset by
+        /// <see cref="BuildListHeading"/> so each group starts flush - which is what makes
+        /// the first row under a heading read as part of that heading.</para>
+        ///
+        /// <para>The wrapper is a Border rather than a Grid background because the fill has
+        /// to be clipped to the radius, and a corner radius on the row's own Grid would also
+        /// clip the tick box's focus ring.</para>
+        /// </summary>
+        private FrameworkElement WrapListRow(Grid row)
+        {
+            var banded = (_listRowOrdinal++ % 2) == 1;
+
+            if (!banded)
+            {
+                return row;
+            }
+
+            return new Border
+            {
+                Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+                CornerRadius = new CornerRadius(6),
+                Child = row,
+            };
+        }
+
+        /// <summary>One text cell of a row.</summary>
+        private static TextBlock ListCell(string text, int column, bool primary, bool end)
+        {
+            var cell = new TextBlock
+            {
+                Text = text,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+
+            cell.Foreground = (Brush)Application.Current.Resources[
+                end ? "TextFillColorTertiaryBrush"
+                    : primary ? "TextFillColorPrimaryBrush"
+                    : "TextFillColorSecondaryBrush"];
+
+            if (end)
+            {
+                cell.HorizontalAlignment = HorizontalAlignment.Right;
+                cell.Margin = new Thickness(0, 0, 12, 0);
+            }
+
+            Grid.SetColumn(cell, column);
+
+            return cell;
+        }
+
+        /// <summary>
+        /// A row was clicked.
+        ///
+        /// <para><b>In selection mode the row ticks.</b> The user's rule for cards, applied
+        /// to rows so the two cannot disagree: once something is ticked, a click on the body
+        /// of an item is about the selection. The play disc is exempt and still plays - it
+        /// says what it does.</para>
+        /// </summary>
+        private void HandleRowActivation(LibraryEntry entry, bool playOnly)
+        {
+            if (_selectionMode && !playOnly)
+            {
+                ToggleEntryOnCurrentPage(entry);
+
+                UpdateSelectionBar();
+
+                RefreshListRowTicks();
+
+                return;
+            }
+
+            HandleCardActivation(entry);
+        }
+
+        /// <summary>Repaints every row's tick box from the entries.</summary>
+        private void RefreshListRowTicks()
+        {
+            foreach (var (entry, (box, glyph)) in _listRows)
+            {
+                ApplyListRowState(entry, box, glyph);
+            }
+        }
+
+        /// <summary>
+        /// One row's tick box: accent-filled when ticked, hollow otherwise.
+        ///
+        /// The same two brushes the card's tick box reads, so a ticked row and a ticked card
+        /// are the same mark.
+        /// </summary>
+        private static void ApplyListRowState(LibraryEntry entry, Button box, FontIcon glyph)
+        {
+            var ticked = entry.IsSelected;
+
+            glyph.Glyph = entry.SelectionGlyph;
+
+            // A ticked row keeps its box on screen; an unticked one leaves that to the
+            // pointer (see BuildListRow). This is the statement half of the rule.
+            if (ticked)
+            {
+                box.Opacity = 1;
+            }
+
+            // The same two pairs LibraryCard.UpdateSelectionBoxForState uses, so a ticked
+            // row and a ticked card are literally the same mark: accent fill + contrast
+            // ink when ticked, the neutral surface and ring when not.
+            box.Background = (Brush)Application.Current.Resources[
+                ticked ? "AccentFillColorDefaultBrush" : "MpvCardTickBoxFillBrush"];
+
+            box.BorderBrush = (Brush)Application.Current.Resources[
+                ticked ? "AccentFillColorDefaultBrush" : "MpvCardTickBoxRingBrush"];
+
+            glyph.Foreground = (Brush)Application.Current.Resources[
+                ticked ? "TextOnAccentFillColorPrimaryBrush" : "MpvCardTickGlyphBrush"];
+        }
+
+        /// <summary>An album card on the artist list block opens that album.</summary>
+        private void ArtistListCard_Tapped(object? sender, EventArgs e)
+        {
+            if (sender is not LibraryCard { Entry: { } album })
+            {
+                return;
+            }
+
+            OpenAlbum(
+                string.IsNullOrWhiteSpace(album.Album)
+                    ? AppContext.AppLang.LibraryUnknownAlbum
+                    : album.Album,
+                string.IsNullOrWhiteSpace(album.Artist) ? null : album.Artist);
+        }
 
         /// <summary>
         /// Fills in album / artist / length for the music entries, in one batch.

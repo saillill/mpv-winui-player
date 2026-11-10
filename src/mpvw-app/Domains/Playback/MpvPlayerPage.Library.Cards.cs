@@ -428,7 +428,7 @@ namespace mpv_winui.Domains.Playback
             // tick cannot be mistaken for a play request on the Albums tab.
             if (_selectionMode)
             {
-                entry.ToggleSelection();
+                ToggleEntryOnCurrentPage(entry);
 
                 UpdateSelectionBar();
 
@@ -570,7 +570,7 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            entry.ToggleSelection();
+            ToggleEntryOnCurrentPage(entry);
 
             UpdateSelectionBar();
         }

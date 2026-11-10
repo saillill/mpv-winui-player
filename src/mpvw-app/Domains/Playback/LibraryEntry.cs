@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using mpv_winui.Domains.Library;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Infrastructure.Common.View;
@@ -346,6 +347,60 @@ namespace mpv_winui.Domains.Playback
                 Year = Year,
                 AddedAt = AddedAt,
                 Duration = duration,
+                TrackCount = TrackCount,
+            };
+
+            copy._thumbnail = _thumbnail;
+            copy._isSelected = _isSelected;
+            copy._selectionMode = _selectionMode;
+            copy._isNowPlaying = _isNowPlaying;
+
+            return copy;
+        }
+
+        /// <summary>
+        /// A copy carrying the tags that were just written to the file.
+        ///
+        /// <para><b>Why a copy.</b> Every tag on this type is <c>init</c>, deliberately:
+        /// an entry is an immutable description of a file at a moment, and the code that
+        /// rebuilds the library relies on that. Editing a tag therefore replaces the
+        /// description the same way the tag pass already does.</para>
+        ///
+        /// <para><b>The mutable state comes across.</b> The thumbnail, the tick and the
+        /// playing marker belong to the element the user is looking at, not to the file -
+        /// dropping them would make a saved edit also clear the selection and blank the
+        /// cover, which is a defect this class has already had once (see WithDuration).
+        /// </para>
+        ///
+        /// <para>The captions are recomputed from the same two strings the tag pass uses,
+        /// so an album renamed here groups under its new name immediately.</para>
+        /// </summary>
+        internal LibraryEntry WithTags(SongTagEdit tags)
+        {
+            var album = tags.Album ?? Album;
+            var artist = tags.Artist ?? Artist;
+
+            var copy = new LibraryEntry
+            {
+                Path = Path,
+                Title = tags.Title ?? Title,
+                Subtitle = Subtitle,
+                IsVideo = IsVideo,
+                Time = Time,
+                IsMissing = IsMissing,
+                MediaIconPath = MediaIconPath,
+                Album = album,
+                Artist = artist,
+                AlbumTitle = string.IsNullOrWhiteSpace(album)
+                    ? global::mpv_winui.AppContext.AppLang.LibraryUnknownAlbum
+                    : album,
+                AlbumArtistText = string.IsNullOrWhiteSpace(artist)
+                    ? global::mpv_winui.AppContext.AppLang.LibraryUnknownArtist
+                    : artist,
+                Genre = tags.Genre ?? Genre,
+                Year = tags.Year,
+                AddedAt = AddedAt,
+                Duration = Duration,
                 TrackCount = TrackCount,
             };
 

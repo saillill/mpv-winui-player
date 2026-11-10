@@ -586,6 +586,74 @@
                     </CommandBar.Resources>
                 </CommandBar>
 
+                <!--  What is playing, in place of the buttons.
+
+                      Shown when media is loaded but the user is looking at something else.
+                      The buttons underneath are Hidden rather than removed: the overflow
+                      menu offers a control precisely when it is not visible, so hiding them
+                      is what puts 音量 / 静音 / 速度 / 全屏 into the "..." menu - the existing
+                      adaptive machinery, doing what it already does. -->
+                <Border
+                    x:Name="PlayingPeek"
+                    Grid.Column="2"
+                    Padding="12,0"
+                    HorizontalAlignment="Right"
+                    Background="Transparent"
+                    Visibility="Collapsed">
+                    <Button
+                        x:Name="PlayingPeekButton"
+                        Padding="0"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="PlayingPeek_Click">
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource MpvSpaceM}">
+                            <Border
+                                Width="40"
+                                Height="40"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
+                                CornerRadius="4">
+                                <Grid>
+                                    <FontIcon
+                                        x:Name="PlayingPeekFallbackIcon"
+                                        FontSize="{StaticResource MpvInlineIconSize}"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <Image
+                                        x:Name="PlayingPeekArtwork"
+                                        Stretch="UniformToFill"
+                                        Visibility="Collapsed" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel
+                                MaxWidth="260"
+                                VerticalAlignment="Center"
+                                Spacing="{StaticResource MpvSpaceXs}">
+                                <TextBlock
+                                    x:Name="PlayingPeekOverline"
+                                    FontSize="{StaticResource MpvPopupTitleFontSize}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="Collapsed" />
+                                <TextBlock
+                                    x:Name="PlayingPeekTitle"
+                                    FontSize="{StaticResource MpvPopupLabelFontSize}"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    x:Name="PlayingPeekSubtitle"
+                                    FontSize="{StaticResource MpvPopupTitleFontSize}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                </Border>
+
                 <CommandBar
                     x:Name="RightCommandBar"
                     Grid.Column="2"

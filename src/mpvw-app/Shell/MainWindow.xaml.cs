@@ -68,42 +68,44 @@ namespace mpv_winui
             ShellPlayerBar.OnFullWindowRequest += () =>
                 (ShellFrame?.Content as MpvPlayerPage)?.HandleFullWindowRequest() ?? false;
 
-            // The Window-level flag plus SetTitleBar, which is the pairing the
-            // TitleBar control expects. The window used to set the AppWindow
-            // TitleBar's own ExtendsContentIntoTitleBar instead, and that form
-            // is invisible to the control: it extended the client area but
-            // established no drag regions, so the bar could not drag the
-            // window at all - the report that started this change.
-            //
-            // No explicit region is set here. The control refreshes its drag
-            // regions itself (AutoRefreshDragRegions), and it computes them as
-            // "the bar minus its interactive children", which is what keeps the
-            // back button clickable. A hand-written caption rect over the whole
-            // bar would be exactly the blanket that swallows those clicks -
-            // the documented way to carve out interactive content is
-            // NonClientRegionKind.Passthrough, and the framework already does
-            // that division for a XAML title bar element.
-            ExtendsContentIntoTitleBar = true;
-            // The visible title is drawn in the bar's LeftHeader cluster (see
-            // MainWindow.xaml), not by the TitleBar control: the icon, the gap
-            // to the title and the title's font size all have to follow the
-            // navigation pane's own geometry, and the control exposes none of
-            // those (its TitleTextBlockFontSize / TitleBarTitleMargin theme
-            // resources were measured to have no effect at either scope in
-            // tools/mvpw-lab). The control's own Title therefore stays empty;
-            // AppWindow.Title still carries the window-level name for the
-            // taskbar and Alt-Tab.
-            ShellTitleText.Text = PackageHelper.AppName;
-            SetTitleBar(ShellTitleBar);
+            // The status bar peek asks to go back to the picture. The destination is the
+            // shell question, so the bar does not decide it.
+            ShellPlayerBar.PlayingPeekRequested += () =>
+            {
+                if (ShellFrame?.Content is MpvPlayerPage playing)
+                {
+                    playing.ShowPlayingFromShell();
 
-            // The title is ours now, so nothing bounds it the way the
-            // framework's own title was bounded by its column - and the title
-            // carries media file names. Clamp it to the bar's width less the
-            // fixed chrome (the back button + icon + the system caption
-            // buttons) so a long name ellipsizes instead of running under the
-            // window's buttons.
-            ShellTitleBar.SizeChanged += (_, e) =>
-                ShellTitleText.MaxWidth = Math.Max(0, e.NewSize.Width - TitleChromeReserve);
+                    UpdateShellBackButton();
+
+                    UpdateNowPlayingPeek();
+                }
+            };
+
+            // The client area is the whole window, so the row we draw IS the title row.
+            ExtendsContentIntoTitleBar = true;
+
+            // **The drag region is set by hand.** The TitleBar control used to do this
+            // (AutoRefreshDragRegions, computed as "the bar minus its interactive
+            // children"); without the control there is nothing to compute it, and a
+            // client-area window with no drag rectangles cannot be moved by its top edge
+            // at all - the defect that started this whole line of change.
+            //
+            // Called on every resize because a drag rectangle is in physical pixels: the
+            // window's width changes, the buttons' own strip does not, and a stale
+            // rectangle would either stop short of the right edge or reach into the
+            // caption buttons.
+            AppWindow.Changed += (_, args) =>
+            {
+                if (args.DidSizeChange || args.DidPositionChange)
+                {
+                    ApplyTitleBarDragRegion();
+                }
+            };
+
+            ApplyTitleBarDragRegion();
+
+            ShellTitleText.Text = PackageHelper.AppName;
 
             AppWindow.Title = PackageHelper.AppName;
             AppWindow.SetIcon("App.ico");
@@ -367,10 +369,12 @@ namespace mpv_winui
             // The title row's two keys belong to the pane's block: with the pane
             // gone there is nothing to toggle, so the hamburger goes with it and
             // the back arrow stays (it is the way out of the playing page).
-            ShellPaneToggleButton.Visibility = !ShellNav.IsPaneVisible
-                || ShellNav.DisplayMode == NavigationViewDisplayMode.Expanded
-                ? Visibility.Collapsed
-                : Visibility.Visible;
+            // **Always visible now.** It used to hide while the pane was expanded, on the
+            // reasoning that an open pane needs no opener - but the toggle now sits at the
+            // head of the pane column beside the product name, so hiding it left the row's
+            // first slot empty in the state the user is in most of the time. A key that is
+            // always in the same place is also the only kind worth learning.
+            ShellPaneToggleButton.Visibility = Visibility.Visible;
 
             ApplyPaneToggleText();
         }
@@ -681,6 +685,94 @@ namespace mpv_winui
         /// obvious thing to want; the key is now the player's back affordance
         /// too, and the overlay button is gone.
         /// </summary>
+        /// <summary>
+        /// Marks the title row's empty span as the window's drag region.
+        ///
+        /// <para><b>What is deliberately NOT included: the caption buttons' strip.</b> The
+        /// system still draws minimise / maximise / close at the top right, and a drag
+        /// rectangle that reached under them would eat the clicks meant for them - which is
+        /// worse than an un-draggable window because it breaks close.</para>
+        ///
+        /// <para>The right edge is therefore the window's width less the system's own
+        /// reserve, computed from the AppWindow rather than from the XAML row: the row's
+        /// width in DIPs is not the same number as the caption strip in physical pixels
+        /// once scaling is in play, and mixing the two produced a rectangle that stopped
+        /// short of the buttons on a 175% display.</para>
+        ///
+        /// <para>The height is the title row's own, so a drag does not start from the
+        /// library's cards.</para>
+        /// </summary>
+        private void ApplyTitleBarDragRegion()
+        {
+            try
+            {
+                var scale = ShellTitleBar.XamlRoot?.RasterizationScale ?? 1.0;
+
+                var width = AppWindow.Size.Width;
+
+                var height = (int)Math.Round(
+                    (ShellTitleBarRowHeightForDrag() ) * scale);
+
+                if (width <= 0 || height <= 0)
+                {
+                    return;
+                }
+
+                // The caption strip is the system's; leave it alone. Its width is not
+                // published, so it is taken from the non-client area the window reports -
+                // and floored at a button's worth so a failed read cannot produce a drag
+                // region over the buttons.
+                var usable = Math.Max(0, width - CaptionButtonsReserve(scale));
+
+                if (usable <= 0)
+                {
+                    return;
+                }
+
+                AppWindow.TitleBar.SetDragRectangles(
+                    [new Windows.Graphics.RectInt32(0, 0, usable, height)]);
+            }
+            catch
+            {
+                // A drag region is chrome, not function: a failure here must not take the
+                // window down on startup. The window can still be moved by its taskbar
+                // entry and by Alt+Space.
+            }
+        }
+
+        /// <summary>The title row's height in DIP, for the drag rectangle.</summary>
+        private double ShellTitleBarRowHeightForDrag() =>
+            TitleBarRow.ActualHeight > 0 ? TitleBarRow.ActualHeight : 48;
+
+        /// <summary>
+        /// The physical width the system's caption buttons occupy.
+        ///
+        /// <para>Falls back to a generous fixed reserve rather than to zero: too wide only
+        /// shortens the draggable span, while too narrow puts a drag rectangle over the
+        /// close button.</para>
+        /// </summary>
+        private int CaptionButtonsReserve(double scale)
+        {
+            const double fallbackDip = 138;
+
+            try
+            {
+                var left = AppWindow.TitleBar.LeftInset;
+                var right = AppWindow.TitleBar.RightInset;
+
+                if (right > 0)
+                {
+                    return right;
+                }
+            }
+            catch
+            {
+                // Fall through to the fixed reserve.
+            }
+
+            return (int)Math.Round(fallbackDip * scale);
+        }
+
         private void UpdateShellBackButton()
         {
             var state = ActivePlayer?.ShellPageState ?? ShellPage.Library;
@@ -852,6 +944,73 @@ namespace mpv_winui
             PlayerBar.RefreshAdaptiveState();
         }
 
+        /// <summary>
+        /// Hands the status bar what it needs to say what is playing.
+        ///
+        /// <para><b>Browsing is the switch.</b> While the user is on the playing page the
+        /// bar keeps its transport buttons - they are the controls for what they are
+        /// looking at. Once they leave it, the bar shows a thumbnail and a title instead, and
+        /// the buttons move into the "..." overflow through the existing adaptive rule.</para>
+        ///
+        /// <para>Called from every place that already knew "playback state changed", which is
+        /// the same set of places the old floating card refreshed from.</para>
+        /// </summary>
+        private void UpdateNowPlayingPeek()
+        {
+            var page = ActivePlayer;
+
+            if (page is null)
+            {
+                PlayerBar.UpdatePlayingPeek(null, browsing: false, isMusic: false, fallbackTitle: null);
+
+                return;
+            }
+
+            var state = page.ShellPageState;
+
+            var browsing = state == ShellPage.LibraryWhilePlaying;
+
+            PlayerBar.UpdatePlayingPeek(
+                page.CurrentPlayingEntry,
+                browsing,
+                page.IsMusicSection,
+                page.CurrentMediaTitle);
+        }
+
+
+        /// <summary>The card was pressed: back to what is playing.</summary>
+        private void NowPlayingPeek_Click(object sender, RoutedEventArgs e)
+        {
+            var page = ActivePlayer;
+
+            if (page is null)
+            {
+                return;
+            }
+
+            page.ShowPlayingFromShell();
+
+            UpdateShellBackButton();
+
+
+            UpdateNowPlayingPeek();
+        }
+
+        /// <summary>
+        /// The back key: one stack, innermost first.
+        ///
+        /// <para><b>This method must ask the PAGE first.</b> The page is the only thing
+        /// that knows an album is open over an artist over a wall over a section. An
+        /// earlier version of this handler grew its own two-case ladder (video folder,
+        /// then Home) and never called the page at all - so pressing back on an artist
+        /// jumped to Home, the section restored the artist page that had never been
+        /// closed, and the key looked dead.</para>
+        ///
+        /// <para>The order, and why: playing is the outermost place the user can be, so
+        /// leaving it is the first thing back should do; then the page's own stack; then
+        /// the section; then Home, where there is nowhere left and the key does nothing.
+        /// Every step reports whether it moved.</para>
+        /// </summary>
         private void ShellBackButton_Click(object sender, RoutedEventArgs e)
         {
             if (ActivePlayer is not { } page)
@@ -859,39 +1018,45 @@ namespace mpv_winui
                 return;
             }
 
-            // The key stays enabled everywhere (see UpdateShellBackButton), so
-            // "nowhere to go" is decided here. Home is the only such place: the
-            // two playing shapes always have the other leg to move to.
-            // Inside a video folder the shell's back moves one FOLDER up, before any of
-            // the page-level answers below. Checked first because the folder walk is the
-            // innermost thing the user entered: leaving the folder tree entirely on the
-            // first press loses the path they walked down.
-            if (page.TryGoUpOneFolderFromShell())
+            // 1. Playing is a place of its own. Back leaves it for the library that was
+            //    playing - not for Home, and not for wherever the dock was last left.
+            if (page.ShellPageState == ShellPage.Playing)
             {
+                page.ShowLibraryFromShell();
+
+                UpdateShellBackButton();
+
+                UpdateNowPlayingPeek();
+
                 return;
             }
 
-            if (page.ShellPageState is ShellPage.Playing or ShellPage.LibraryWhilePlaying)
+            // 2-4. An album, an artist, a video folder: the page's own stack, innermost
+            //      first. This is the call the old handler was missing.
+            if (page.TryGoBackFromShell())
             {
-                page.ToggleLibraryFromShell();
+                UpdateShellBackButton();
+
+                UpdateNowPlayingPeek();
+
                 return;
             }
 
-            if (!ShellCanGoBack())
+            // 5. A section is one level above everything the page holds.
+            if (ShellCanGoBack())
             {
-                return;
-            }
-
-            // Otherwise "back" means Home: select the Home item and let the
-            // regular selection path do the rest.
-            foreach (var item in ShellNav.MenuItems)
-            {
-                if (item is NavigationViewItem { Tag: "home" })
+                foreach (var item in ShellNav.MenuItems)
                 {
-                    ShellNav.SelectedItem = item;
-                    return;
+                    if (item is NavigationViewItem { Tag: "home" })
+                    {
+                        ShellNav.SelectedItem = item;
+                        return;
+                    }
                 }
             }
+
+            // 6. Home: nowhere to go. The key stays enabled and does nothing, which is
+            //    the documented rule (see UpdateShellBackButton).
         }
 
         /// <summary>
