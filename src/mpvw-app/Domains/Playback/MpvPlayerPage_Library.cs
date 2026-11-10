@@ -747,6 +747,22 @@ namespace mpv_winui.Domains.Playback
         private readonly HashSet<MusicGrouping> _listModeTabs = [];
 
         /// <summary>
+        /// <summary>
+        /// True while the chrome is writing the mode INTO the two tabs.
+        ///
+        /// <para>The tabs are RadioButtons whose Checked handler drives the model, and the
+        /// chrome also writes the model back into them so the tick follows a tab change. A
+        /// write therefore looks exactly like a click, and treating it as one made the two
+        /// cancel: click -> model changes -> chrome writes -> Checked fires -> model changes
+        /// back. The switch could move one way and not the other, which is the reported
+        /// 「点击切换就切不回来了」.</para>
+        ///
+        /// <para>A field rather than detaching the XAML handler: the handler is declared in
+        /// markup, so detaching means naming it and reattaching at every exit path - and a
+        /// missed reattach is this same bug with a longer fuse.</para>
+        /// </summary>
+        private bool _syncingViewTabs;
+
         /// True while the current music tab is showing rows.
         ///
         /// <para><b>The Albums tab is always cards.</b> A list of album covers is not a
@@ -767,18 +783,48 @@ namespace mpv_winui.Domains.Playback
         /// <para>Checked fires on the way in as well, which is why SetMusicView is
         /// idempotent - re-checking the current mode returns without rebuilding the list.</para>
         /// </summary>
-        private void LibraryViewList_Checked(object sender, RoutedEventArgs e) =>
-            SetMusicView(list: true);
+        private void LibraryViewList_Click(object sender, RoutedEventArgs e)
+        {
+            // Guards against the chrome's own writes (see _syncingViewTabs): only a real
+            // press moves the model.
+            if (_syncingViewTabs)
+            {
+                return;
+            }
 
-        private void LibraryViewGrid_Checked(object sender, RoutedEventArgs e) =>
+            SetMusicView(list: true);
+        }
+
+        private void LibraryViewGrid_Click(object sender, RoutedEventArgs e)
+        {
+            if (_syncingViewTabs)
+            {
+                return;
+            }
+
             SetMusicView(list: false);
+        }
 
         /// <summary>The artist page's own pair. Same state, so the two hosts cannot disagree.</summary>
-        private void ArtistViewList_Checked(object sender, RoutedEventArgs e) =>
-            SetMusicView(list: true);
+        private void ArtistViewList_Click(object sender, RoutedEventArgs e)
+        {
+            if (_syncingViewTabs)
+            {
+                return;
+            }
 
-        private void ArtistViewGrid_Checked(object sender, RoutedEventArgs e) =>
+            SetMusicView(list: true);
+        }
+
+        private void ArtistViewGrid_Click(object sender, RoutedEventArgs e)
+        {
+            if (_syncingViewTabs)
+            {
+                return;
+            }
+
             SetMusicView(list: false);
+        }
 
         /// <summary>
         /// Switches the CURRENT tab between cards and rows.
@@ -832,14 +878,21 @@ namespace mpv_winui.Domains.Playback
         {
             var lang = AppContext.AppLang;
 
-            // **The Songs tab only.** The Albums tab is always a cover grid, and the artist
-            // page carries its own pair over the albums - so this one, which drives the
-            // LIBRARY list, has no meaning on either of the other two tabs.
+            // **Music only, and only on the Songs tab.** Two conditions, both needed:
+            //
+            //   * the SECTION, because this switch drives the music library's own list.
+            //     Without it the control also appeared on Home and on the video library,
+            //     where _musicGrouping is still at its default so the grouping test alone
+            //     passed and the switch was drawn over lists it cannot change;
+            //   * the GROUPING, because the Albums tab is always a cover grid and the
+            //     artist page carries its own pair over its albums.
             //
             // It also stays up while the selection bar is up: a view is not an action on
             // the selection.
             LibraryViewSwitch.Visibility =
-                _musicGrouping == MusicGrouping.Songs ? Visibility.Visible : Visibility.Collapsed;
+                _librarySection == LibrarySectionMusic && _musicGrouping == MusicGrouping.Songs
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
 
             var list = MusicListMode;
 
@@ -849,9 +902,19 @@ namespace mpv_winui.Domains.Playback
             // ApplySectionHeader, which can be reached before InitializeComponent finishes.
             if (LibraryViewListButton is not null)
             {
-                LibraryViewListButton.IsChecked = list;
+                // Flagged, because these assignments raise Checked (see _syncingViewTabs).
+                _syncingViewTabs = true;
 
-                LibraryViewGridButton.IsChecked = !list;
+                try
+                {
+                    LibraryViewListButton.IsChecked = list;
+
+                    LibraryViewGridButton.IsChecked = !list;
+                }
+                finally
+                {
+                    _syncingViewTabs = false;
+                }
 
                 // The geometry, from this app's own icon table. Set here rather than in
                 // markup because a PathIcon takes a Geometry, not a path string.
@@ -873,9 +936,20 @@ namespace mpv_winui.Domains.Playback
             // hosts, so neither can be showing a mode the other is not.
             if (ArtistViewListButton is not null)
             {
-                ArtistViewListButton.IsChecked = list;
+                // Flagged for the same reason the library pair is: these assignments raise
+                // Checked, and the artist handlers would treat that as a press.
+                _syncingViewTabs = true;
 
-                ArtistViewGridButton.IsChecked = !list;
+                try
+                {
+                    ArtistViewListButton.IsChecked = list;
+
+                    ArtistViewGridButton.IsChecked = !list;
+                }
+                finally
+                {
+                    _syncingViewTabs = false;
+                }
 
                 ArtistViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Grid);
 

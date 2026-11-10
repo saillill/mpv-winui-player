@@ -1953,9 +1953,8 @@
                             Spacing="{StaticResource MpvSpaceL}">
                             <RadioButton
                                 x:Name="LibraryViewGridButton"
-                                Checked="LibraryViewGrid_Checked"
+                                Click="LibraryViewGrid_Click"
                                 GroupName="LibraryViewMode"
-                                IsChecked="True"
                                 Style="{StaticResource MpvUnderlineIconTabStyle}">
                                 <Viewbox
                                     Width="20"
@@ -1970,7 +1969,7 @@
                             </RadioButton>
                             <RadioButton
                                 x:Name="LibraryViewListButton"
-                                Checked="LibraryViewList_Checked"
+                                Click="LibraryViewList_Click"
                                 GroupName="LibraryViewMode"
                                 Style="{StaticResource MpvUnderlineIconTabStyle}">
                                 <Viewbox
@@ -3026,7 +3025,7 @@
                                 Spacing="{StaticResource MpvSpaceL}">
                                 <RadioButton
                                     x:Name="ArtistViewGridButton"
-                                    Checked="ArtistViewGrid_Checked"
+                                    Click="ArtistViewGrid_Click"
                                     GroupName="ArtistViewMode"
                                     IsChecked="True"
                                     Style="{StaticResource MpvUnderlineIconTabStyle}">
@@ -3043,7 +3042,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     x:Name="ArtistViewListButton"
-                                    Checked="ArtistViewList_Checked"
+                                    Click="ArtistViewList_Click"
                                     GroupName="ArtistViewMode"
                                     Style="{StaticResource MpvUnderlineIconTabStyle}">
 <Viewbox
