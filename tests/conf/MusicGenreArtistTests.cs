@@ -660,36 +660,44 @@ public class MusicGenreArtistTests
     }
 
     /// <summary>
-    /// The back button's word follows where the page was opened from.
+    /// The album page carries no back affordance of its own.
     ///
-    /// <para>A button that says "back to music" and lands on one artist's albums is a
-    /// wrong statement, not a shorthand. Its name and tooltip are written in the same
-    /// two places as its text, and naming it a second time further down the method would
-    /// let the second write undo the first - this file has paid for that before, which is
-    /// why the assertion pins BOTH the branch and the absence of a second writer.</para>
+    /// <para>This used to assert the opposite: that the page's back button said where it
+    /// actually went, and named it in all three writers. That button was right for a page
+    /// that owned its own navigation, and wrong once the window key at the top left began
+    /// walking the whole stack - at which point a second arrow here was the duplication the
+    /// shell key split was meant to end, and it was still reading 「返回艺术家」 after that
+    /// rule was set.</para>
+    ///
+    /// <para>The failure mode outlives the button: navigation stated twice will disagree
+    /// again. So this pins the page as free of it - no such control in the markup, and no
+    /// dead wording left in the chrome that a later round could wire back up.</para>
     /// </summary>
     [Test]
-    public void TheAlbumBackButtonNamesTheArtistItReturnsTo()
+    public void TheAlbumPageHasNoBackAffordanceOfItsOwn()
     {
-        var music = StrippedPageSource(PageMusicCodePath);
-        var chrome = Squashed(MethodBody(music, "private async void ApplyAlbumChrome()"));
+        var music = Squashed(MethodBody(
+            StrippedPageSource(PageMusicCodePath),
+            "private async void ApplyAlbumChrome()"));
+
+        var xaml = File.ReadAllText(Locate(@"src\mpvw-app\Domains\Playback\MpvPlayerPage.xaml"));
 
         Assert.Multiple(() =>
         {
-            // All three writers carry the same branch. The text alone is not enough:
-            // a name or tooltip left unconditional would tell a screen reader and a
-            // hover tooltip a different story from the visible label.
             Assert.That(
-                CountOccurrences(chrome, "backToArtist ? lang.LibraryBackToArtist : lang.LibraryAlbumBack"),
-                Is.EqualTo(3),
-                "the label, the accessible name and the tooltip must all follow where the album was opened from");
+                xaml,
+                Does.Not.Contain("AlbumBackButton"),
+                "the album page must not grow a second back button: the window key already walks album -> artist -> wall -> section -> Home");
 
-            // Squashed collapses the newline between the call and its first argument,
-            // so the needle carries that space.
             Assert.That(
-                chrome.Split("SetName( AlbumBackButton").Length,
-                Is.EqualTo(2),
-                "AlbumBackButton is named exactly once: a second unconditional write would undo the branch");
+                music,
+                Does.Not.Contain("AlbumBackButton"),
+                "the album chrome must not name or tooltip a back button that does not exist");
+
+            Assert.That(
+                music,
+                Does.Not.Contain("LibraryBackToArtist"),
+                "the return-to-artist wording must leave with the button, or a later round wires it back up");
         });
     }
 
@@ -769,18 +777,33 @@ public class MusicGenreArtistTests
             // Both operands must resolve before their order means anything: IndexOf
             // returns -1 for a missing name, and -1 on the right of GreaterThan passes
             // vacuously. Same hole as the SetEntry ordering guard.
-            var artistAt = xaml.IndexOf("ArtistHost", StringComparison.Ordinal);
-            var albumAt = xaml.IndexOf("AlbumBackButton", StringComparison.Ordinal);
+            // Anchored on the two HOSTS and their z-indexes, not on a child's markup.
+            //
+            // This used to find the album layer by looking for AlbumBackButton, which no
+            // longer exists - and IndexOf returning -1 on the right of GreaterThan makes
+            // the assertion pass vacuously, which is the exact hole the comment above warns
+            // about. The requirement never changed: the artist page was unclickable for a
+            // round because it painted UNDER the album host at the default z-index.
+            var artistAt = xaml.IndexOf("x:Name=\"ArtistHost\"", StringComparison.Ordinal);
+            var albumAt = xaml.IndexOf("x:Name=\"AlbumHost\"", StringComparison.Ordinal);
 
             Assert.Multiple(() =>
             {
                 Assert.That(artistAt, Is.GreaterThanOrEqualTo(0), "the artist layer is gone from the markup");
-                Assert.That(albumAt, Is.GreaterThanOrEqualTo(0), "the album header is gone from the markup");
+                Assert.That(albumAt, Is.GreaterThanOrEqualTo(0), "the album layer is gone from the markup");
+
+                var artistZ = ZIndexOf(xaml, "ArtistHost");
+                var albumZ = ZIndexOf(xaml, "AlbumHost");
 
                 Assert.That(
-                    artistAt,
-                    Is.GreaterThan(albumAt),
-                    "the artist layer must come after the album-detail children: later children paint on top, and both carry an opaque background");
+                    artistZ,
+                    Is.GreaterThan(0),
+                    "the artist layer must carry an explicit z-index: the bug was the default 0 losing to every sibling that sets one");
+
+                Assert.That(
+                    artistZ,
+                    Is.GreaterThan(albumZ),
+                    "the artist layer must sit above the album layer: it was unclickable while it sat below, and both carry an opaque background");
             });
         });
     }
@@ -1270,6 +1293,46 @@ public class MusicGenreArtistTests
     /// nothing. Names, operators and the order of the operands still have to match
     /// exactly.</para>
     /// </summary>
+    /// <summary>
+    /// The Canvas.ZIndex a named host carries, or -1 when it declares none.
+    ///
+    /// <para>-1 rather than 0 on purpose: a MISSING z-index and an explicit 0 are different
+    /// findings, and the bug this guards was the first one. A helper that answered 0 for
+    /// both would report the broken markup as healthy.</para>
+    /// </summary>
+    private static int ZIndexOf(string xaml, string hostName)
+    {
+        var at = xaml.IndexOf("x:Name=\"" + hostName + "\"", StringComparison.Ordinal);
+
+        if (at < 0)
+        {
+            return -1;
+        }
+
+        var tagEnd = xaml.IndexOf('>', at);
+
+        if (tagEnd < 0)
+        {
+            return -1;
+        }
+
+        var tag = xaml.Substring(at, tagEnd - at);
+        var marker = "Canvas.ZIndex=\"";
+        var z = tag.IndexOf(marker, StringComparison.Ordinal);
+
+        if (z < 0)
+        {
+            return -1;
+        }
+
+        var open = z + marker.Length;
+        var close = tag.IndexOf('"', open);
+
+        return close < 0 || !int.TryParse(tag.Substring(open, close - open), out var value)
+            ? -1
+            : value;
+    }
+
     private static string Squashed(string text)
         => Regex.Replace(text, @"\s+", " ").Trim();
 

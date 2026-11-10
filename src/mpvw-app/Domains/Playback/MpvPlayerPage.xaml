@@ -2534,29 +2534,6 @@
                     Grid.Row="0"
                     Margin="{StaticResource MpvLibraryHeaderMargin}">
 
-                    <!-- Back to the list. A plain button rather than a breadcrumb
-                         control: the album is one level deep and the reference
-                         player draws the same single chevron here. -->
-                    <Button
-                        x:Name="AlbumBackButton"
-                        Margin="0,0,0,16"
-                        Padding="8,4"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Click="AlbumBack_Click">
-                        <StackPanel
-                            Orientation="Horizontal"
-                            Spacing="{StaticResource MpvSpaceS}">
-                            <FontIcon
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                FontSize="14"
-                                Glyph="&#xE72B;" />
-                            <TextBlock
-                                x:Name="AlbumBackText"
-                                VerticalAlignment="Center"
-                                Style="{StaticResource CaptionTextBlockStyle}" />
-                        </StackPanel>
-                    </Button>
 
                     <!-- The album card: cover on the left, identity and actions on
                          the right, as one rounded surface. -->
@@ -2720,63 +2697,16 @@
                             TextWrapping="Wrap"
                             Visibility="Collapsed" />
 
-                        <ListView
+                        <!--  The album tracks, as the library rows the songs tab uses.
+                        
+                              The same component rather than a table of this page own: the two
+                              are the same kind of object, and a second rendering of "a track" is
+                              what let this page drift into a text grid while the songs tab drew
+                              cards. BuildListRow fills it, so a track looks like a track
+                              wherever it appears. -->
+                        <StackPanel
                             x:Name="AlbumTrackList"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            IsItemClickEnabled="True"
-                            ItemClick="AlbumTrackList_ItemClick"
-                            SelectionMode="None">
-                            <ListView.ItemContainerStyle>
-                                <Style
-                                    BasedOn="{StaticResource DefaultListViewItemStyle}"
-                                    TargetType="ListViewItem">
-                                    <Setter Property="Margin" Value="0" />
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="MinHeight" Value="0" />
-                                </Style>
-                            </ListView.ItemContainerStyle>
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="local:LibraryEntry">
-                                    <Grid
-                                        Height="44"
-                                        ColumnSpacing="{StaticResource MpvSpaceL}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" MinWidth="160" />
-                                            <ColumnDefinition Width="2*" MinWidth="120" />
-                                            <ColumnDefinition Width="2*" MinWidth="120" />
-                                            <ColumnDefinition Width="Auto" MinWidth="56" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock
-                                            Grid.Column="0"
-                                            Margin="12,0,0,0"
-                                            VerticalAlignment="Center"
-                                            Text="{x:Bind Title, Mode=OneWay}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            VerticalAlignment="Center"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            Text="{x:Bind Artist, Mode=OneWay}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <TextBlock
-                                            Grid.Column="2"
-                                            VerticalAlignment="Center"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            Text="{x:Bind Genre, Mode=OneWay}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <TextBlock
-                                            Grid.Column="3"
-                                            Margin="0,0,12,0"
-                                            VerticalAlignment="Center"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                            Text="{x:Bind DurationText, Mode=OneWay}"
-                                            Visibility="{x:Bind DurationVisibility, Mode=OneWay}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
+                            Spacing="{StaticResource MpvSpaceXs}" />
                     </StackPanel>
                 </ScrollViewer>
                 <!--  The artist page: the album page's other state, in the same host.
@@ -2798,9 +2728,18 @@
                       surface, no counts, no genre, no actions, and an in-page
                       "Back to music" button. The reference puts all of that inside one
                       rounded card and drops the in-page arrow, which is what this is. -->
+                <!--  Canvas.ZIndex is load-bearing. Without it this host sits at the
+                      default 0 while AlbumHost is 3 - so the artist page was painted
+                      UNDER the album page, and every click meant for the pane or for
+                      the artist page landed on the album host instead. Reported as
+                      从艺术家点进某个人物后无法点击其他页面、也无法退出.
+
+                      Above AlbumHost (3) and MusicHost (2): an artist page is drawn over the
+                      library wall, and an album opened from it is drawn over the artist. -->
                 <Grid
                     x:Name="ArtistHost"
                     Grid.RowSpan="2"
+                    Canvas.ZIndex="4"
                     Padding="{StaticResource MpvLibraryHostPadding}"
                     Background="{ThemeResource MpvShellContentBrush}"
                     Visibility="Collapsed">

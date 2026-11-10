@@ -255,15 +255,6 @@ namespace mpv_winui.Domains.Playback
             PlayFiles(paths, OpenMode.Append).FireAndForget(OnException);
         }
 
-        /// <summary>Clicking a row in the album table plays it.</summary>
-        private void AlbumTrackList_ItemClick(object sender, ItemClickEventArgs e)
-        {
-            if (e.ClickedItem is LibraryEntry entry)
-            {
-                PlayLibraryEntry(entry);
-            }
-        }
-
         /// <summary>
         /// The album currently shown, and the artist it was opened from.
         ///
@@ -825,24 +816,10 @@ namespace mpv_winui.Domains.Playback
         {
             var lang = AppContext.AppLang;
 
-            // The back button says where it actually goes. Opened from an artist, one
-            // step out is that artist's albums, not the whole library - and a button
-            // labelled "back to music" that lands on one artist is a wrong statement
-            // rather than a shorthand.
-            var backToArtist = _openAlbum.Artist is not null;
+            // There is no back button on this page any more: the window key at the top left
+            // walks the same stack (album -> artist -> wall -> section -> Home), so a second
+            // arrow here was the duplication the shell key split was meant to end.
 
-            AlbumBackText.Text = backToArtist ? lang.LibraryBackToArtist : lang.LibraryAlbumBack;
-
-            AutomationProperties.SetName(
-                AlbumBackButton, backToArtist ? lang.LibraryBackToArtist : lang.LibraryAlbumBack);
-
-            ToolTipService.SetToolTip(
-                AlbumBackButton, backToArtist ? lang.LibraryBackToArtist : lang.LibraryAlbumBack);
-
-            AlbumColumnTitle.Text = lang.LibraryColumnTitle;
-            AlbumColumnArtist.Text = lang.LibraryColumnArtist;
-            AlbumColumnGenre.Text = lang.LibraryColumnGenre;
-            AlbumColumnLength.Text = lang.LibraryColumnLength;
 
             AlbumPlayAllText.Text = lang.LibraryPlayAll;
             AlbumShuffleText.Text = lang.LibraryShufflePlay;
@@ -877,7 +854,20 @@ namespace mpv_winui.Domains.Playback
                 _albumTracks.Count,
                 FormatTotalLength(_albumTracks));
 
-            AlbumTrackList.ItemsSource = _albumTracks;
+            // Rows, not an ItemsSource: this page draws the same row the songs tab does,
+            // which is built in code (BuildListRow) rather than bound through a template.
+            // Two renderings of "a track" is what let this page drift into a text grid while
+            // the songs tab drew cards.
+            AlbumTrackList.Children.Clear();
+
+            _listRows.Clear();
+
+            _listRowOrdinal = 0;
+
+            foreach (var track in _albumTracks)
+            {
+                AlbumTrackList.Children.Add(WrapListRow(BuildListRow(track)));
+            }
 
             var empty = _albumTracks.Count == 0;
 
@@ -924,21 +914,91 @@ namespace mpv_winui.Domains.Playback
         /// the music page uses - the player is told which path to read, so this
         /// does not depend on the album's own file being the one playing.
         /// </summary>
+        /// <summary>
+        /// The cover for one of the open album's tracks.
+        ///
+        /// <para><b>The cache FIRST, and this is the whole fix.</b> Covers are decoded once
+        /// while the library loads and kept in _libraryThumbnails; the cards read them
+        /// through ResolveCover for exactly that reason. The album page used to skip that
+        /// cache and ask the getter again, which for these files answers nothing - measured
+        /// in the log as three tracks, a live player, and three nulls. The entry on screen
+        /// and the album page therefore disagreed about whether the same album has a
+        /// sleeve.</para>
+        ///
+        /// <para>Order: the entry's own picture, then the cache, then a fresh decode - the
+        /// same three steps ResolveCover takes, with the decode added because this page can
+        /// be reached before the wall has ever shown these tracks.</para>
+        /// </summary>
+        private async Task<ImageSource?> ResolveAlbumCoverAsync(LibraryEntry entry)
+        {
+            if (entry.Thumbnail is { } own)
+            {
+                return own;
+            }
+
+            if (_libraryThumbnails.TryGetValue(entry.Path, out var cached))
+            {
+                return cached;
+            }
+
+            if (_libraryWithoutThumbnail.Contains(entry.Path))
+            {
+                return null;
+            }
+
+            var decoded = await TryLoadEmbeddedCoverAsync(entry);
+
+            if (decoded is not null)
+            {
+                _libraryThumbnails[entry.Path] = decoded;
+            }
+
+            return decoded;
+        }
+
         private async Task ApplyAlbumArtworkAsync()
         {
             AlbumArtwork.Visibility = Visibility.Collapsed;
             AlbumArtworkFallbackIcon.Visibility = Visibility.Visible;
 
-            if (_albumTracks.Count == 0 || _mediaPlayer is null)
+            if (_albumTracks.Count == 0)
+            {
+                return;
+            }
+
+            // ---- the embedded cover, from the getter the cards use -----------
+            //
+            // NOT entry.Thumbnail: that field is filled by LoadThumbnailsAsync, which
+            // walks the library WALL visible entries. Opening an album never runs it,
+            // so the field is null here however long the page stays up - which is why
+            // the artist page shows a sleeve for this album and this page showed grey.
+            //
+            // TryLoadEmbeddedCoverAsync is the same getter that fills those thumbnails,
+            // so both views get the identical picture from the identical source.
+            foreach (var track in _albumTracks)
+            {
+                if (await ResolveAlbumCoverAsync(track) is not { } cover)
+                {
+                    continue;
+                }
+
+                AlbumArtwork.Source = cover;
+
+                AlbumArtwork.Visibility = Visibility.Visible;
+
+                AlbumArtworkFallbackIcon.Visibility = Visibility.Collapsed;
+
+                return;
+            }
+
+            if (_mediaPlayer is null)
             {
                 return;
             }
 
             try
             {
-                // Try each track until one carries art: an album ripped as one
-                // file per track usually tags only the first, and a compilation
-                // may tag only some.
+                // The player as a fallback, for a file the tag getter cannot read.
                 foreach (var track in _albumTracks)
                 {
                     if (!_mediaPlayer.TryGetCoverArtForPath(track.Path, out var stream) || stream is null)
