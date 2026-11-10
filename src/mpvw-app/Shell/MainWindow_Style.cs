@@ -83,8 +83,11 @@ private void MainWindow_SettingChanged(string key, object? value)
             }
             else if (key == nameof(AppContext.AppSetting.ControlBarLayout))
             {
-                // The centered layout needs a wider minimum; re-apply so the
-                // window cannot be squeezed below the bar's comfortable width.
+                // The floor no longer depends on the layout (see
+                // MainWindow_Size.GetMinLogicalWidth), but the bar's own height
+                // does, and a layout switch re-measures the shell. Re-applying is
+                // one call and keeps this subscription honest rather than leaving
+                // a handler that exists only to do nothing.
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     this.SetWindowMinSize(GetMinLogicalWidth(), MIN_LOGICAL_HEIGHT);
