@@ -2572,7 +2572,9 @@
                         <StackPanel
                             Grid.Column="1"
                             VerticalAlignment="Center"
-                            Spacing="{StaticResource MpvSpaceS}">
+                            Spacing="{StaticResource MpvSpaceS}"
+                            x:Name="AlbumActionColumn"
+                            SizeChanged="AlbumActionColumn_SizeChanged">
                             <TextBlock
                                 x:Name="AlbumDetailTitle"
                                 FontSize="{StaticResource MpvHeroTitleFontSizeWide}"
@@ -2592,8 +2594,15 @@
                                 FontSize="{StaticResource MpvHeroThirdLineFontSize}"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
 
+                            <!--  HorizontalAlignment="Stretch" is load-bearing: a
+                                  horizontal StackPanel measures its children's sum, so
+                                  left to itself its own width is however wide the buttons
+                                  happen to be. Stretched, its width IS the column's, which
+                                  is the number the fold decision needs. -->
                             <StackPanel
+                                x:Name="AlbumActionRow"
                                 Margin="0,12,0,0"
+                                HorizontalAlignment="Stretch"
                                 Orientation="Horizontal"
                                 Spacing="{StaticResource MpvSpaceS}">
                                 <Button
@@ -2659,6 +2668,30 @@
                                             x:Name="AlbumAddToText"
                                             VerticalAlignment="Center" />
                                     </StackPanel>
+                                </Button>
+
+                                <!--  The overflow. Its whole job is to exist; the row's code decides whether it
+                                      is on screen, from the width the row actually has. Play all is never folded
+                                      into it - the primary action does not disappear because the window is small.
+
+                                      Geometry rather than E712, for the reason recorded on the card's own more
+                                      button: E712 is Segoe's three-dot and this app's icon font has no such
+                                      codepoint. -->
+                                <Button
+                                    x:Name="AlbumOverflowButton"
+                                    Padding="{StaticResource MpvActionButtonPadding}"
+                                    Visibility="Collapsed">
+                                    <Viewbox
+                                        Width="{StaticResource MpvInlineIconSize}"
+                                        Height="{StaticResource MpvInlineIconSize}">
+                                        <PathIcon
+                                            Width="24"
+                                            Height="24"
+                                            Data="F1 M12 5C11.1716 5 10.5 5.67157 10.5 6.5C10.5 7.32843 11.1716 8 12 8C12.8284 8 13.5 7.32843 13.5 6.5C13.5 5.67157 12.8284 5 12 5ZM12 10.5C11.1716 10.5 10.5 11.1716 10.5 12.5C10.5 13.3284 11.1716 14 12 14C12.8284 14 13.5 13.3284 13.5 12.5C13.5 11.1716 12.8284 10.5 12 10.5ZM10.5 18.5C10.5 17.6716 11.1716 17 12 17C12.8284 17 13.5 17.6716 13.5 18.5C13.5 19.3284 12.8284 20 12 20C11.1716 20 10.5 19.3284 10.5 18.5Z" />
+                                    </Viewbox>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedLeft" />
+                                    </Button.Flyout>
                                 </Button>
                             </StackPanel>
                         </StackPanel>
@@ -2822,7 +2855,9 @@
                             <StackPanel
                                 Grid.Column="1"
                                 VerticalAlignment="Center"
-                                Spacing="{StaticResource MpvSpaceS}">
+                                Spacing="{StaticResource MpvSpaceS}"
+                                x:Name="ArtistActionColumn"
+                                SizeChanged="ArtistActionColumn_SizeChanged">
                                 <TextBlock
                                     x:Name="ArtistDetailName"
                                     FontSize="{StaticResource MpvHeroTitleFontSizeWide}"
@@ -2860,8 +2895,12 @@
                                       no first track; an artist's page does - it is their
                                       albums in order. That is the same rule the album page
                                       already applies one level down. -->
+                                <!--  See the album page's action row: Stretch is what
+                                      makes its own width the column's width. -->
                                 <StackPanel
+                                    x:Name="ArtistActionRow"
                                     Margin="0,12,0,0"
+                                    HorizontalAlignment="Stretch"
                                     Orientation="Horizontal"
                                     Spacing="{StaticResource MpvSpaceS}">
                                     <Button
@@ -2921,6 +2960,24 @@
                                                 x:Name="ArtistAddToText"
                                                 VerticalAlignment="Center" />
                                         </StackPanel>
+                                    </Button>
+
+                                    <!--  See the album page's overflow button. -->
+                                    <Button
+                                        x:Name="ArtistOverflowButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Visibility="Collapsed">
+                                        <Viewbox
+                                            Width="{StaticResource MpvInlineIconSize}"
+                                            Height="{StaticResource MpvInlineIconSize}">
+                                            <PathIcon
+                                                Width="24"
+                                                Height="24"
+                                                Data="F1 M12 5C11.1716 5 10.5 5.67157 10.5 6.5C10.5 7.32843 11.1716 8 12 8C12.8284 8 13.5 7.32843 13.5 6.5C13.5 5.67157 12.8284 5 12 5ZM12 10.5C11.1716 10.5 10.5 11.1716 10.5 12.5C10.5 13.3284 11.1716 14 12 14C12.8284 14 13.5 13.3284 13.5 12.5C13.5 11.1716 12.8284 10.5 12 10.5ZM10.5 18.5C10.5 17.6716 11.1716 17 12 17C12.8284 17 13.5 17.6716 13.5 18.5C13.5 19.3284 12.8284 20 12 20C11.1716 20 10.5 19.3284 10.5 18.5Z" />
+                                        </Viewbox>
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedLeft" />
+                                        </Button.Flyout>
                                     </Button>
 
                                 </StackPanel>

@@ -548,6 +548,10 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(ArtistShuffleButton, lang.LibraryShufflePlay);
             ToolTipService.SetToolTip(ArtistAddToButton, lang.LibraryAlbumAddTo);
 
+            // See the album page's overflow: a bare glyph needs a name and a tooltip.
+            AutomationProperties.SetName(ArtistOverflowButton, lang.LibraryCardMore);
+            ToolTipService.SetToolTip(ArtistOverflowButton, lang.LibraryCardMore);
+
             // Nothing to play, nothing to press - the album page's own rule.
             var empty = tracks.Count == 0;
 
@@ -603,6 +607,212 @@ namespace mpv_winui.Domains.Playback
                 }
             }
 
+        }
+
+        /// <summary>
+        /// Whether the two action rows are currently drawn in full. Latched like
+        /// <see cref="_heroWide"/>, and for the same reason: the decision is made inside a
+        /// SizeChanged, where assigning Visibility re-triggers layout.
+        /// </summary>
+        private bool? _albumRowFull;
+
+        private bool? _artistRowFull;
+
+        /// <summary>
+        /// The width the album action row needs when it is whole.
+        ///
+        /// <para><b>A horizontal StackPanel is never squeezed.</b> Given less room than its
+        /// children need it keeps its children at full width and overflows the parent -
+        /// which is why the row could be seen spilling past the hero card with a button
+        /// clipped at its edge. So the row's OWN width, while it is whole, IS the width it
+        /// needs; that is the number worth remembering, and it survives folding whereas the
+        /// children's widths do not.</para>
+        /// </summary>
+        private double _albumRowFullWidth;
+
+        private double _artistRowFullWidth;
+
+        /// <summary>
+        /// Folds a hero action row's secondary commands into the overflow when the row will
+        /// not fit, and unfolds them when it will.
+        ///
+        /// <para><b>Measured, not a breakpoint.</b> A breakpoint would be a number that goes
+        /// stale the first time a translation lengthens one label, and this app carries
+        /// nine languages. So the question is asked of the controls themselves.</para>
+        ///
+        /// <para><b>"Play all" is never folded.</b> A small window is a reason to put the
+        /// two secondary commands away, not the command the page exists for.</para>
+        ///
+        /// <para><b>The comparison is against the column, not against the row.</b> The row
+        /// is the thing that overflows, so measuring it and comparing with itself always
+        /// reports "fits" - the first version of this method did exactly that and never
+        /// folded. The remembered whole-row width is compared with the room the row's
+        /// container actually provides.</para>
+        ///
+        /// <para><b>Two thresholds.</b> Unfolding requires the full row to fit with the
+        /// width that folding gives back to spare, so a row sitting on the boundary cannot
+        /// flip on every layout pass.</para>
+        /// </summary>
+        private void ApplyActionRowFold(
+            StackPanel row,
+            double columnWidth,
+            ref bool? latched,
+            ref double rememberedFullWidth,
+            Button playAll,
+            Button firstSecondary,
+            Button secondSecondary,
+            Button overflow)
+        {
+            var room = columnWidth;
+
+            if (room <= 0 || row.ActualWidth <= 0)
+            {
+                return;
+            }
+
+            var gap = row.Spacing;
+
+            // While the row is whole its own width is the truth about what it needs.
+            if (firstSecondary.Visibility == Visibility.Visible)
+            {
+                rememberedFullWidth = row.ActualWidth;
+            }
+
+            var needFull = rememberedFullWidth > 0
+                ? rememberedFullWidth
+                : playAll.ActualWidth
+                    + firstSecondary.ActualWidth
+                    + secondSecondary.ActualWidth
+                    + (gap * 2);
+
+            // What folding gives back: the two secondary buttons in place of one disc.
+            var needFolded = playAll.ActualWidth + overflow.ActualWidth + gap;
+
+            var full = latched == false
+                ? room >= needFull + (needFull - needFolded)
+                : room >= needFull;
+
+            if (latched == full)
+            {
+                return;
+            }
+
+            latched = full;
+
+            var secondaryVisibility = full ? Visibility.Visible : Visibility.Collapsed;
+
+            firstSecondary.Visibility = secondaryVisibility;
+            secondSecondary.Visibility = secondaryVisibility;
+
+            overflow.Visibility = full ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Keeps an overflow menu listing exactly the commands its row is currently
+        /// standing in for.
+        ///
+        /// <para>Item text and handler both come from the live buttons, so the menu cannot
+        /// describe a command differently from the button that would have run it - which is
+        /// the failure mode of copying strings and handlers into markup. Called from the
+        /// same pass that re-folds the row, so the text follows a language change.</para>
+        /// </summary>
+        private void RebuildOverflowMenu(Button overflow, params Button[] commands)
+        {
+            if (overflow.Flyout is not MenuFlyout menu)
+            {
+                return;
+            }
+
+            menu.Items.Clear();
+
+            foreach (var source in commands)
+            {
+                // A menu is a list of what is hidden. Anything still on the row is already
+                // in front of the pointer, and repeating it here would read as a duplicate.
+                if (source.Visibility == Visibility.Visible)
+                {
+                    continue;
+                }
+
+                var item = new MenuFlyoutItem
+                {
+                    Text = AutomationProperties.GetName(source),
+                };
+
+                // Routed through one dispatcher rather than copied, so the menu and the
+                // button cannot start disagreeing about what a command means.
+                item.Click += (_, _) => InvokeRowCommand(source);
+
+                menu.Items.Add(item);
+            }
+        }
+
+        /// <summary>Runs the command a row button carries, for a menu item standing in.</summary>
+        private void InvokeRowCommand(Button source)
+        {
+            var args = new RoutedEventArgs();
+
+            if (source == AlbumPlayAllButton)
+            {
+                AlbumPlayAll_Click(source, args);
+            }
+            else if (source == AlbumShuffleButton)
+            {
+                AlbumShuffle_Click(source, args);
+            }
+            else if (source == AlbumAddToButton)
+            {
+                AlbumAddTo_Click(source, args);
+            }
+            else if (source == ArtistPlayAllButton)
+            {
+                ArtistPlayAll_Click(source, args);
+            }
+            else if (source == ArtistShuffleButton)
+            {
+                ArtistShuffle_Click(source, args);
+            }
+            else if (source == ArtistAddToButton)
+            {
+                ArtistAddTo_Click(source, args);
+            }
+        }
+
+        /// <summary>
+        /// Re-folds whichever action row changed size.
+        ///
+        /// <para>The sender is the COLUMN that holds the row, not the row: a horizontal
+        /// StackPanel's own width follows its children, so it does not change when the
+        /// window does. The column's width is the room the row has to fit into.</para>
+        /// </summary>
+        private void AlbumActionColumn_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ApplyActionRowFold(
+                AlbumActionRow,
+                e.NewSize.Width,
+                ref _albumRowFull,
+                ref _albumRowFullWidth,
+                AlbumPlayAllButton,
+                AlbumShuffleButton,
+                AlbumAddToButton,
+                AlbumOverflowButton);
+
+            RebuildOverflowMenu(AlbumOverflowButton, AlbumShuffleButton, AlbumAddToButton);
+        }
+
+        private void ArtistActionColumn_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ApplyActionRowFold(
+                ArtistActionRow,
+                e.NewSize.Width,
+                ref _artistRowFull,
+                ref _artistRowFullWidth,
+                ArtistPlayAllButton,
+                ArtistShuffleButton,
+                ArtistAddToButton,
+                ArtistOverflowButton);
+
+            RebuildOverflowMenu(ArtistOverflowButton, ArtistShuffleButton, ArtistAddToButton);
         }
 
         /// <summary>Which size tier the hero blocks are drawn at right now.</summary>
@@ -912,6 +1122,11 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(AlbumPlayAllButton, lang.LibraryPlayAll);
             ToolTipService.SetToolTip(AlbumShuffleButton, lang.LibraryShufflePlay);
             ToolTipService.SetToolTip(AlbumAddToButton, lang.LibraryAlbumAddTo);
+
+            // The overflow is a bare three-dot glyph, so it has neither a name nor a
+            // tooltip unless one is set here. Same passing as the three it stands in for.
+            AutomationProperties.SetName(AlbumOverflowButton, lang.LibraryCardMore);
+            ToolTipService.SetToolTip(AlbumOverflowButton, lang.LibraryCardMore);
 
             AlbumDetailTitle.Text = _openAlbum.Album;
 
