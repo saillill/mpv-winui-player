@@ -247,10 +247,10 @@
                              rather than as the window's own deeper end.
 
                              Solid rather than acrylic on purpose: the content
-                             behind it is opaque (Body paints the pane brush and
-                             the content grid paints the base brush on top), so
-                             an in-app acrylic has almost nothing to blur and
-                             only ever contributes a tint. -->
+                             behind it is opaque (Body and the content grid both
+                             paint the content brush), so an in-app acrylic has
+                             almost nothing to blur and only ever contributes a
+                             tint. -->
                         <ResourceDictionary x:Key="Default">
                             <StaticResource
                                 x:Key="NavigationViewDefaultPaneBackground"
