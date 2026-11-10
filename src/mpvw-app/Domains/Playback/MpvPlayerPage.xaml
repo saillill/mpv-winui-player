@@ -272,16 +272,16 @@
              Only Foreground and Opacity are driven from a state, so
              check-visual-state-layout stays quiet: no negative margins and no
              alignment overrides in any setter. -->
-        <!--  The chosen item in the library's two drop-down menus.
+        <!--                Reference: the checked row wears all three of its marks at once - a soft fill,
+              the label in the accent colour, and a short accent bar on its leading edge.
 
-              Reference (图三): the checked row carries a soft fill and keeps the ordinary
-              dark label; nothing in the menu is accent-coloured, and there is no vertical
-              bar - not beside the label and not at the edge of the row.
+              The bar lives HERE and not on the button: the button shows the current value in
+              accent ink and carries no rule of its own, which is the reading that fits the
+              references once the button and the open menu are looked at separately.
 
-              So the whole mark is the row's own Background, switched by CheckStates. It is
-              a Grid with a CornerRadius rather than a Border so the fill can be inset from
-              the menu's edges by the template's own padding, which is what makes the tint
-              read as a row rather than as a band across the popup. -->
+              The fill is the row's own Background, switched by CheckStates; the Grid's
+              CornerRadius is what insets it from the menu edges, so the tint reads as a row
+              rather than as a band across the popup. -->
         <Style x:Key="MpvCheckedMenuFlyoutItemStyle" TargetType="RadioMenuFlyoutItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="32" />
@@ -295,13 +295,29 @@
                             CornerRadius="4"
                             ColumnSpacing="{StaticResource MpvSpaceS}">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
+                            <!--  The bar, drawn in BOTH states and only faded in and out: adding
+                                  and removing an element would re-measure the row every time the
+                                  choice moved, and the labels would shift with it. -->
+                            <Border
+                                x:Name="ChoiceBar"
+                                Grid.Column="0"
+                                Width="3"
+                                Height="16"
+                                Margin="-12,0,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                CornerRadius="1.5"
+                                Opacity="0" />
+
                             <TextBlock
                                 x:Name="Label"
-                                Grid.Column="0"
+                                Grid.Column="1"
                                 VerticalAlignment="Center"
                                 Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                 Text="{TemplateBinding Text}"
@@ -309,7 +325,7 @@
 
                             <TextBlock
                                 x:Name="Gesture"
-                                Grid.Column="1"
+                                Grid.Column="2"
                                 Margin="12,0,0,0"
                                 VerticalAlignment="Center"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
@@ -323,11 +339,15 @@
                                     <VisualState x:Name="Checked">
                                         <VisualState.Setters>
                                             <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            <Setter Target="ChoiceBar.Opacity" Value="1" />
+                                            <Setter Target="Label.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Unchecked">
                                         <VisualState.Setters>
                                             <Setter Target="Root.Background" Value="Transparent" />
+                                            <Setter Target="ChoiceBar.Opacity" Value="0" />
+                                            <Setter Target="Label.Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
@@ -350,6 +370,7 @@
                                         <VisualState.Setters>
                                             <Setter Target="Label.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
                                             <Setter Target="Root.Background" Value="Transparent" />
+                                            <Setter Target="ChoiceBar.Opacity" Value="0" />
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
@@ -1474,18 +1495,14 @@
                                 <StackPanel
                                     Orientation="Horizontal"
                                     Spacing="{StaticResource MpvSpaceS}">
-                                    <!--  The accent bar the reference puts on the leading edge, and
-                                          then the caption in TWO inks: the label in ordinary text,
-                                          the value in the accent colour. A single TextBlock cannot
-                                          do that - it has one Foreground - so the label and the
-                                          value are separate runs and the code that used to format
-                                          one string now only fills them. -->
-                                    <Border
-                                        Width="2"
-                                        Height="16"
-                                        VerticalAlignment="Center"
-                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                        CornerRadius="1" />
+                                    <!--  The caption in TWO inks: the label in ordinary text, the
+                                          value in the accent colour. A single TextBlock cannot do
+                                          that - it has one Foreground - so the label and the value
+                                          are separate runs and the code that used to format one
+                                          string now only fills them.
+
+                                          No accent bar here: the bar belongs to the chosen row
+                                          inside the menu (see MpvCheckedMenuFlyoutItemStyle). -->
                                     <TextBlock
                                         x:Name="VideoSortLabel"
                                         VerticalAlignment="Center"
@@ -1581,12 +1598,6 @@
                                 <StackPanel
                                     Orientation="Horizontal"
                                     Spacing="{StaticResource MpvSpaceS}">
-                                    <Border
-                                        Width="2"
-                                        Height="16"
-                                        VerticalAlignment="Center"
-                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                        CornerRadius="1" />
                                     <TextBlock
                                         x:Name="MusicGenreLabel"
                                         VerticalAlignment="Center"
