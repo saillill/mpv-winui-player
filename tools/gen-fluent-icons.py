@@ -37,6 +37,12 @@ ICONS = [
     ("Music", "Music Note 2", "ic_fluent_music_note_2_24_regular.svg"),
     ("History", "History", "ic_fluent_history_24_regular.svg"),
     ("List", "Apps List", "ic_fluent_apps_list_24_regular.svg"),
+
+    # The music library two view modes. Grid is a 2x2 of rounded cells, which is
+    # what a card view means at 20px; List above is its row counterpart. Both are
+    # needed as GEOMETRY rather than as codepoints: the icon font this app carries
+    # is FluentSystemIcons, whose numbers are not Segoe is.
+    ("Grid", "Grid", "ic_fluent_grid_24_regular.svg"),
     # Transport. Filled, not outline: these sit on the bar at 20-24px where a
     # 1px outline reads as a hairline, which is why Microsoft's own player draws
     # its transport glyphs solid.

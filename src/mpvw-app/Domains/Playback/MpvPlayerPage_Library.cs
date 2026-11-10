@@ -856,11 +856,15 @@ namespace mpv_winui.Domains.Playback
                 // The geometry, from this app's own icon table. Set here rather than in
                 // markup because a PathIcon takes a Geometry, not a path string.
                 //
-                // Grid is a 2x2 of cells; the table's "Filmstrip" is the closest square
-                // tile with rows in it, and "List" is the row stack. Both are
-                // FluentIcons constants, so neither can be a codepoint that this font
-                // does not carry - which is what E80A and EA37 were.
-                LibraryViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Filmstrip);
+                // "Grid" is a 2x2 of rounded cells - a card view at 20px - and "List" is
+                // the row stack. Both are FluentIcons GEOMETRY, not codepoints: the icon
+                // font here is FluentSystemIcons, whose numbers are not Segoe's, which is
+                // what made the first version of this pair draw unrelated shapes.
+                //
+                // Grid was added to tools/gen-fluent-icons.py for this: Filmstrip was the
+                // closest thing the table already had, and its square-with-a-square-cut
+                // outline read as a clipped icon at this size.
+                LibraryViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Grid);
 
                 LibraryViewListIcon.Data = FluentIcons.Geometry(FluentIcons.List);
             }
@@ -873,7 +877,7 @@ namespace mpv_winui.Domains.Playback
 
                 ArtistViewGridButton.IsChecked = !list;
 
-                ArtistViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Filmstrip);
+                ArtistViewGridIcon.Data = FluentIcons.Geometry(FluentIcons.Grid);
 
                 ArtistViewListIcon.Data = FluentIcons.Geometry(FluentIcons.List);
             }
