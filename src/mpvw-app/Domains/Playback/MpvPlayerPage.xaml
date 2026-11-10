@@ -1944,8 +1944,15 @@
                               clipped rather than scaled - which is why these two were the only
                               glyphs on the page that looked cropped, and why they looked
                               off-centre as well. -->
+                        <!--  Canvas.ZIndex is what makes it clickable, not decoration.
+                              It is the FIRST child of this Grid, so without a z-order it
+                              paints under LibraryGrid and LibraryListGroups - which then
+                              take every press meant for the tabs. Reported as 按钮正常了，
+                              but 点击不了: the glyphs rendered, and the hit test never
+                              reached them. -->
                         <StackPanel
                             x:Name="LibraryViewSwitch"
+                            Canvas.ZIndex="10"
                             Margin="{StaticResource MpvLibraryGroupHeaderMargin}"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
