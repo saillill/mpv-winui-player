@@ -1527,7 +1527,7 @@
   "LibraryAlbumAddTo": "Hinzufügen zu",
   "LibraryAlbumBack": "Zurück zur Musik",
   "LibraryBackToArtist": "Zurück zum Künstler",
-  "LibraryAlbumSummary": "{0} Titel · {1}",
+  "LibraryAlbumSummary": "{0} • {1} {2}",
   "LibraryColumnTitle": "Titel",
   "LibraryColumnArtist": "Interpret",
   "LibraryColumnGenre": "Genre",
@@ -1590,7 +1590,7 @@
   "OsdLoopOff": "Wiederholen aus",
   "OsdShuffleOn": "Zufallswiedergabe an",
   "OsdShuffleOff": "Zufallswiedergabe aus",
-  "LibraryArtistStats": "{0} · {1} · {2}",
+  "LibraryArtistStats": "{0} • {1} • {2}",
   "LibraryArtistAlbumCountFormat": "{0} Alben",
   "LibraryArtistTrackCountFormat": "{0} Titel",
   "LibraryArtistDurationFormat": "{0} {1} {2} {3}",
@@ -1598,7 +1598,7 @@
   "LibraryDurationMinuteUnitPlural": "Minuten",
   "LibraryDurationSecondUnit": "Sekunde",
   "LibraryDurationSecondUnitPlural": "Sekunden",
-  "LibraryArtistKindLine": "{0} · {1}",
+  "LibraryArtistKindLine": "{0} • {1}",
   "LibraryArtistKind": "Interpret",
   "LibraryInLibrary": "In der Bibliothek",
   "LibrarySelectionShowAlbum": "Album anzeigen",
@@ -1629,5 +1629,6 @@
   "TagEditArtistRequired": "Mindestens ein Interpret ist erforderlich.",
   "TagEditAlbumRequired": "Ein Album ist erforderlich.",
   "TagEditAlbumArtistRequired": "Ein Album-Interpret ist erforderlich.",
-  "TagEditNumberInvalid": "Titelnummer und Jahr müssen ganze Zahlen sein."
+  "TagEditNumberInvalid": "Titelnummer und Jahr müssen ganze Zahlen sein.",
+  "LibraryAlbumLengthCaption": "Länge"
 }

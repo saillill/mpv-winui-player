@@ -112,11 +112,21 @@ namespace mpv_winui.Lexicon.Language
         public string LibraryBackToArtist { get; set; } = "Back to artist";
 
         /// <summary>
-        /// "{0} songs, {1}" - the count and total length under the album title.
-        /// The separator is a middle dot in Latin languages, which is what the
-        /// reference player uses; a translator can drop it for their language.
+        /// "{0} songs \u00b7 12:59 length" - the count, the running time, and what
+        /// that number means.
+        ///
+        /// <para><b>Three parts, not two.</b> It used to be "{0} songs, {1}" with the
+        /// duration bare; the reference puts a word after the clock, because a
+        /// number alone beside a count reads as a second count.</para>
+        ///
+        /// <para>The caption is its own key (<see cref="LibraryAlbumLengthCaption"/>)
+        /// rather than baked in here, so a translator can inflect it freely without
+        /// having to rebuild the whole format.</para>
         /// </summary>
-        public string LibraryAlbumSummary { get; set; } = "{0} songs \u00b7 {1}";
+        public string LibraryAlbumSummary { get; set; } = "{0} \u2022 {1} {2}";
+
+        /// <summary>What the number in <see cref="LibraryAlbumSummary"/> counts.</summary>
+        public string LibraryAlbumLengthCaption { get; set; } = "length";
 
         /// <summary>The track table's column headings.</summary>
         public string LibraryColumnTitle { get; set; } = "Title";
@@ -309,12 +319,17 @@ namespace mpv_winui.Lexicon.Language
         /// "1 album / 2 songs / 4 minutes 25 seconds" - the line under an artist's
         /// name on their own page.
         ///
-        /// Three placeholders and two separators, because the middle dot is what
-        /// the reference player puts between these fragments and a translator may
-        /// want a different mark. The three fragments are built by the caller, so
-        /// pluralisation stays outside this string.
+        /// Three placeholders and two separators: a translator may want a different
+        /// mark. The three fragments are built by the caller, so pluralisation stays
+        /// outside this string.
+        ///
+        /// <para>The mark is a BULLET (U+2022), not the middle dot (U+00B7) this used
+        /// to hold. Measured off the reference: at the wide tier the separator is 10x9
+        /// physical px inside a 34 px line, which is a bullet's body; a middle dot is
+        /// under half that. A middle dot has no bold face, so "make the separator
+        /// heavier" can only be answered by the glyph.</para>
         /// </summary>
-        public string LibraryArtistStats { get; set; } = "{0} \u00b7 {1} \u00b7 {2}";
+        public string LibraryArtistStats { get; set; } = "{0} \u2022 {1} \u2022 {2}";
 
         /// <summary>"{0} albums" - the first fragment of <see cref="LibraryArtistStats"/>.</summary>
         public string LibraryArtistAlbumCountFormat { get; set; } = "{0} albums";
@@ -342,8 +357,12 @@ namespace mpv_winui.Lexicon.Language
         /// <summary>See <see cref="LibraryDurationMinuteUnit"/>.</summary>
         public string LibraryDurationSecondUnitPlural { get; set; } = "seconds";
 
-        /// <summary>"Artist \u00b7 Unknown genre" - the third line of the artist header card.</summary>
-        public string LibraryArtistKindLine { get; set; } = "{0} \u00b7 {1}";
+        /// <summary>
+        /// "Artist \u2022 Unknown genre" - the third line of the artist header card.
+        /// The separator is a bullet for the reason given on
+        /// <see cref="LibraryArtistStats"/>.
+        /// </summary>
+        public string LibraryArtistKindLine { get; set; } = "{0} \u2022 {1}";
 
         /// <summary>The word before the genre on the artist page.</summary>
         public string LibraryArtistKind { get; set; } = "Artist";

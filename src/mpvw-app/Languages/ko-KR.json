@@ -1527,7 +1527,7 @@
   "LibraryAlbumAddTo": "추가 대상",
   "LibraryAlbumBack": "음악으로 돌아가기",
   "LibraryBackToArtist": "아티스트로 돌아가기",
-  "LibraryAlbumSummary": "{0}곡 · {1}",
+  "LibraryAlbumSummary": "{0} • {1} {2}",
   "LibraryColumnTitle": "제목",
   "LibraryColumnArtist": "아티스트",
   "LibraryColumnGenre": "장르",
@@ -1590,7 +1590,7 @@
   "OsdLoopOff": "반복 끔",
   "OsdShuffleOn": "셔플 켬",
   "OsdShuffleOff": "셔플 끔",
-  "LibraryArtistStats": "{0} · {1} · {2}",
+  "LibraryArtistStats": "{0} • {1} • {2}",
   "LibraryArtistAlbumCountFormat": "앨범 {0}개",
   "LibraryArtistTrackCountFormat": "곡 {0}개",
   "LibraryArtistDurationFormat": "{0}{1} {2}{3}",
@@ -1598,7 +1598,7 @@
   "LibraryDurationMinuteUnitPlural": "분",
   "LibraryDurationSecondUnit": "초",
   "LibraryDurationSecondUnitPlural": "초",
-  "LibraryArtistKindLine": "{0} · {1}",
+  "LibraryArtistKindLine": "{0} • {1}",
   "LibraryArtistKind": "아티스트",
   "LibraryInLibrary": "라이브러리",
   "LibrarySelectionShowAlbum": "앨범 표시",
@@ -1629,5 +1629,6 @@
   "TagEditArtistRequired": "아티스트가 하나 이상 필요합니다.",
   "TagEditAlbumRequired": "앨범은 필수입니다.",
   "TagEditAlbumArtistRequired": "앨범 아티스트는 필수입니다.",
-  "TagEditNumberInvalid": "트랙과 연도는 정수여야 합니다."
+  "TagEditNumberInvalid": "트랙과 연도는 정수여야 합니다.",
+  "LibraryAlbumLengthCaption": "길이"
 }

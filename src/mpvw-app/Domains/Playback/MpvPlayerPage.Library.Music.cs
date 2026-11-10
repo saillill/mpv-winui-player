@@ -849,10 +849,13 @@ namespace mpv_winui.Domains.Playback
 
             AlbumArtist.Text = artist;
 
+            // Three parts: the count, the clock, and the word that says the clock is a
+            // length. The caption is its own key so a translator can inflect it.
             AlbumSummary.Text = string.Format(
                 lang.LibraryAlbumSummary,
-                _albumTracks.Count,
-                FormatTotalLength(_albumTracks));
+                string.Format(lang.LibraryArtistTrackCountFormat, _albumTracks.Count),
+                FormatTotalLength(_albumTracks),
+                lang.LibraryAlbumLengthCaption);
 
             // Rows, not an ItemsSource: this page draws the same row the songs tab does,
             // which is built in code (BuildListRow) rather than bound through a template.

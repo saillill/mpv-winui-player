@@ -1503,7 +1503,7 @@
   "LibraryAlbumAddTo": "Add to",
   "LibraryAlbumBack": "Back to music",
   "LibraryBackToArtist": "Back to artist",
-  "LibraryAlbumSummary": "{0} songs · {1}",
+  "LibraryAlbumSummary": "{0} • {1} {2}",
   "LibraryColumnTitle": "Title",
   "LibraryColumnArtist": "Artist",
   "LibraryColumnGenre": "Genre",
@@ -1590,7 +1590,7 @@
   "OsdLoopOff": "Repeat off",
   "OsdShuffleOn": "Shuffle on",
   "OsdShuffleOff": "Shuffle off",
-  "LibraryArtistStats": "{0} · {1} · {2}",
+  "LibraryArtistStats": "{0} • {1} • {2}",
   "LibraryArtistAlbumCountFormat": "{0} albums",
   "LibraryArtistTrackCountFormat": "{0} songs",
   "LibraryArtistDurationFormat": "{0} {1} {2} {3}",
@@ -1598,7 +1598,7 @@
   "LibraryDurationMinuteUnitPlural": "minutes",
   "LibraryDurationSecondUnit": "second",
   "LibraryDurationSecondUnitPlural": "seconds",
-  "LibraryArtistKindLine": "{0} · {1}",
+  "LibraryArtistKindLine": "{0} • {1}",
   "LibraryArtistKind": "Artist",
   "LibraryInLibrary": "In library",
   "LibrarySelectionShowAlbum": "Show album",
@@ -1629,5 +1629,6 @@
   "TagEditArtistRequired": "At least one artist is required.",
   "TagEditAlbumRequired": "An album is required.",
   "TagEditAlbumArtistRequired": "An album artist is required.",
-  "TagEditNumberInvalid": "Track and year must be whole numbers."
+  "TagEditNumberInvalid": "Track and year must be whole numbers.",
+  "LibraryAlbumLengthCaption": "length"
 }

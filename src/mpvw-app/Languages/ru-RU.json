@@ -1527,7 +1527,7 @@
   "LibraryAlbumAddTo": "Добавить в",
   "LibraryAlbumBack": "Назад к музыке",
   "LibraryBackToArtist": "Назад к исполнителю",
-  "LibraryAlbumSummary": "{0} треков · {1}",
+  "LibraryAlbumSummary": "{0} • {1} {2}",
   "LibraryColumnTitle": "Название",
   "LibraryColumnArtist": "Исполнитель",
   "LibraryColumnGenre": "Жанр",
@@ -1590,7 +1590,7 @@
   "OsdLoopOff": "Повтор выключен",
   "OsdShuffleOn": "Перемешивание включено",
   "OsdShuffleOff": "Перемешивание выключено",
-  "LibraryArtistStats": "{0} · {1} · {2}",
+  "LibraryArtistStats": "{0} • {1} • {2}",
   "LibraryArtistAlbumCountFormat": "альбомов: {0}",
   "LibraryArtistTrackCountFormat": "треков: {0}",
   "LibraryArtistDurationFormat": "{0} {1} {2} {3}",
@@ -1598,7 +1598,7 @@
   "LibraryDurationMinuteUnitPlural": "минут",
   "LibraryDurationSecondUnit": "секунда",
   "LibraryDurationSecondUnitPlural": "секунд",
-  "LibraryArtistKindLine": "{0} · {1}",
+  "LibraryArtistKindLine": "{0} • {1}",
   "LibraryArtistKind": "Исполнитель",
   "LibraryInLibrary": "В библиотеке",
   "LibrarySelectionShowAlbum": "Показать альбом",
@@ -1629,5 +1629,6 @@
   "TagEditArtistRequired": "Требуется хотя бы один исполнитель.",
   "TagEditAlbumRequired": "Требуется альбом.",
   "TagEditAlbumArtistRequired": "Требуется исполнитель альбома.",
-  "TagEditNumberInvalid": "Номер и год должны быть целыми числами."
+  "TagEditNumberInvalid": "Номер и год должны быть целыми числами.",
+  "LibraryAlbumLengthCaption": "длительность"
 }
