@@ -274,18 +274,14 @@
              alignment overrides in any setter. -->
         <!--  The chosen item in the library's two drop-down menus.
 
-              Reference: a short accent bar on the leading edge, and the label in the
-              accent colour. WinUI's RadioMenuFlyoutItem draws a tick instead and keeps
-              the text at normal ink, so the mark has to be a template.
+              Reference (图三): the checked row carries a soft fill and keeps the ordinary
+              dark label; nothing in the menu is accent-coloured, and there is no vertical
+              bar - not beside the label and not at the edge of the row.
 
-              The bar is 3x16 with a 1.5 radius - the same proportion the navigation pane
-              uses for its selected item, so "chosen" looks the same in the pane and in a
-              menu. It is drawn in BOTH states and only its Opacity changes: adding and
-              removing an element would re-measure the row as the choice moves.
-
-              The glyph column is kept (as an empty 16px box) so an unchecked row and a
-              checked one start their text on the same x - without it the label jumps left
-              whenever the choice moves to another line. -->
+              So the whole mark is the row's own Background, switched by CheckStates. It is
+              a Grid with a CornerRadius rather than a Border so the fill can be inset from
+              the menu's edges by the template's own padding, which is what makes the tint
+              read as a row rather than as a band across the popup. -->
         <Style x:Key="MpvCheckedMenuFlyoutItemStyle" TargetType="RadioMenuFlyoutItem">
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="32" />
@@ -299,34 +295,13 @@
                             CornerRadius="4"
                             ColumnSpacing="{StaticResource MpvSpaceS}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <!--  Reserved for the framework's own glyph. Kept empty and
-                                  unfilled on purpose: this menu marks its choice with the
-                                  bar, not with a tick. -->
-                            <Border
-                                Grid.Column="0"
-                                Width="16"
-                                Height="16" />
-
-                            <Border
-                                x:Name="ChoiceBar"
-                                Grid.Column="0"
-                                Width="3"
-                                Height="16"
-                                Margin="-12,0,0,0"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"
-                                Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                CornerRadius="1.5"
-                                Opacity="0" />
-
                             <TextBlock
                                 x:Name="Label"
-                                Grid.Column="1"
+                                Grid.Column="0"
                                 VerticalAlignment="Center"
                                 Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                 Text="{TemplateBinding Text}"
@@ -334,39 +309,36 @@
 
                             <TextBlock
                                 x:Name="Gesture"
-                                Grid.Column="2"
+                                Grid.Column="1"
                                 Margin="12,0,0,0"
                                 VerticalAlignment="Center"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                 Text="{TemplateBinding KeyboardAcceleratorTextOverride}" />
 
                             <VisualStateManager.VisualStateGroups>
+                                <!--  The mark. Chosen is one step of fill; hover and press go
+                                      one step further so the pointer still reads on top of a
+                                      row that is already tinted. -->
                                 <VisualStateGroup x:Name="CheckStates">
                                     <VisualState x:Name="Checked">
                                         <VisualState.Setters>
-                                            <Setter Target="ChoiceBar.Opacity" Value="1" />
-                                            <Setter Target="Label.Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                            <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Unchecked">
                                         <VisualState.Setters>
-                                            <Setter Target="ChoiceBar.Opacity" Value="0" />
-                                            <Setter Target="Label.Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                </VisualStateGroup>
-                                <!--  Hover tints the ROW only. The bar and the label belong to
-                                      CheckStates; a second group writing them would let a
-                                      hovered item drop its accent. -->
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal">
-                                        <VisualState.Setters>
                                             <Setter Target="Root.Background" Value="Transparent" />
                                         </VisualState.Setters>
                                     </VisualState>
+                                </VisualStateGroup>
+                                <!--  Hover is its own group so it can override the fill a
+                                      checked row already has, without either group writing
+                                      the other's target. -->
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
                                     <VisualState x:Name="PointerOver">
                                         <VisualState.Setters>
-                                            <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            <Setter Target="Root.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Pressed">
@@ -377,7 +349,7 @@
                                     <VisualState x:Name="Disabled">
                                         <VisualState.Setters>
                                             <Setter Target="Label.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
-                                            <Setter Target="ChoiceBar.Opacity" Value="0" />
+                                            <Setter Target="Root.Background" Value="Transparent" />
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
@@ -387,6 +359,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
 
         <Style x:Key="MpvUnderlineTabStyle" TargetType="RadioButton">
             <Setter Property="Margin" Value="0" />
@@ -1501,6 +1474,12 @@
                                 <StackPanel
                                     Orientation="Horizontal"
                                     Spacing="{StaticResource MpvSpaceS}">
+                                    <!--  The accent bar the reference puts on the leading edge, and
+                                          then the caption in TWO inks: the label in ordinary text,
+                                          the value in the accent colour. A single TextBlock cannot
+                                          do that - it has one Foreground - so the label and the
+                                          value are separate runs and the code that used to format
+                                          one string now only fills them. -->
                                     <Border
                                         Width="2"
                                         Height="16"
@@ -1508,8 +1487,13 @@
                                         Background="{ThemeResource AccentFillColorDefaultBrush}"
                                         CornerRadius="1" />
                                     <TextBlock
+                                        x:Name="VideoSortLabel"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock
                                         x:Name="VideoSortText"
-                                        VerticalAlignment="Center" />
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                 </StackPanel>
                                 <DropDownButton.Flyout>
                                     <!-- Placement=Bottom: 「应该向下弹出」. Without it
@@ -1604,8 +1588,13 @@
                                         Background="{ThemeResource AccentFillColorDefaultBrush}"
                                         CornerRadius="1" />
                                     <TextBlock
+                                        x:Name="MusicGenreLabel"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock
                                         x:Name="MusicGenreText"
-                                        VerticalAlignment="Center" />
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                 </StackPanel>
                                 <DropDownButton.Flyout>
                                     <!--  Rebuilt on OPENING, not when the page is built. The

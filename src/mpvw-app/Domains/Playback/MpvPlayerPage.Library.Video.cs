@@ -188,13 +188,21 @@ namespace mpv_winui.Domains.Playback
 
             // Full-width colon: the caption is Chinese chrome, and the half-width one
             // read as punctuation belonging to the value rather than to the label.
-            VideoSortText.Text = $"{lang.LibrarySortBy}\uff1a{caption}";
+            // Two runs, two inks: the label in ordinary text, the value in the accent
+            // colour (the reference's own treatment). The full-width colon belongs to the
+            // label, so the break reads as 「排序方式：」 / 「A-Z」.
+            VideoSortLabel.Text = $"{lang.LibrarySortBy}\uff1a";
 
-            // The caption is a child TextBlock now, and UIA does not fold a child's text
-            // into the parent button, so the name and tooltip are set from the same words.
-            AutomationProperties.SetName(VideoSortButton, VideoSortText.Text);
+            VideoSortText.Text = caption;
 
-            ToolTipService.SetToolTip(VideoSortButton, VideoSortText.Text);
+            // The caption is two child TextBlocks now, and UIA does not fold a child's text
+            // into the parent button, so the name and tooltip are the two runs joined - the
+            // same words a reader sees, in the same order.
+            var spoken = VideoSortLabel.Text + VideoSortText.Text;
+
+            AutomationProperties.SetName(VideoSortButton, spoken);
+
+            ToolTipService.SetToolTip(VideoSortButton, spoken);
 
             SortByNameAsc.IsChecked = current == VideoSortMode.NameAsc;
             SortByNameDesc.IsChecked = current == VideoSortMode.NameDesc;

@@ -441,17 +441,24 @@ public class MusicGenreArtistTests
             Does.Contain("var caption = current switch"),
             "the caption must be derived from that same value, or the button narrates an order the list is not in");
 
+        // The caption is two runs: the label carries the words and the full-width colon,
+        // the value carries the order. Both still have to come from `current`.
         Assert.That(
             body,
-            Does.Contain("VideoSortText.Text = $\"{lang.LibrarySortBy}\\uff1a{caption}\";"),
-            "the button's caption must print the words derived from current, with the full-width "
+            Does.Contain("VideoSortLabel.Text = $\"{lang.LibrarySortBy}\\uff1a\";"),
+            "the label must carry the section's own word for the field, with the full-width "
             + "colon the Chinese chrome uses");
 
         Assert.That(
             body,
-            Does.Contain("AutomationProperties.SetName(VideoSortButton, VideoSortText.Text)"),
-            "the caption moved into a child TextBlock, which UIA does not fold into the button, "
-            + "so the accessible name has to be set from it");
+            Does.Contain("VideoSortText.Text = caption;"),
+            "the value run must print the words derived from current");
+
+        Assert.That(
+            body,
+            Does.Contain("AutomationProperties.SetName(VideoSortButton, spoken)"),
+            "the caption is two child TextBlocks, which UIA does not fold into the button, "
+            + "so the accessible name has to be set from both of them");
 
         Assert.Multiple(() =>
         {

@@ -51,8 +51,12 @@ namespace mpv_winui.Domains.Playback
 
             ToolTipService.SetToolTip(MusicGenreButton, lang.LibraryColumnGenre);
 
-            // Full-width colon, same reason as the sort's caption.
-            MusicGenreText.Text = $"{lang.LibraryColumnGenre}\uff1a{CurrentGenreLabel()}";
+            // Two runs, two inks - same rule as the sort's caption: the label in ordinary
+            // text, the chosen value in the accent colour, with the full-width colon closing
+            // the label.
+            MusicGenreLabel.Text = $"{lang.LibraryColumnGenre}\uff1a";
+
+            MusicGenreText.Text = CurrentGenreLabel();
 
             if (MusicGenreButton.Flyout is not MenuFlyout menu)
             {
