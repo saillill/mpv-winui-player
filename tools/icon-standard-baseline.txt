@@ -14,9 +14,9 @@ src/mpvw-app/Domains/Playback/PiPWindow.xaml:53:RAW-SIZE
 src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2437:RAW-SIZE
 src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2443:RAW-SIZE
 src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2550:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3374:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3416:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3422:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3378:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3420:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3426:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:71:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:97:RAW-SIZE
 src/mpvw-app/Domains/Playlist/WatchHistoryControl.xaml:63:RAW-SIZE

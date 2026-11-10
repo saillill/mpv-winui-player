@@ -1816,6 +1816,38 @@
     <Thickness x:Key="MpvShellAppIconMargin">10,0,0,0</Thickness>
     <x:Double x:Key="MpvShellTitleFontSize">16</x:Double>
     <Thickness x:Key="MpvShellTitleMargin">11,0,0,0</Thickness>
+
+    <!-- The hero block's two tiers: the album page's cover + title + subtitle, and the
+         artist page's portrait + name + stats line.
+
+         THE VALUES ARE MEASURED, NOT CHOSEN. The reference screenshots are one
+         application at two window widths; the identity block is smaller at the narrow
+         one and larger at the wide one, while its action buttons and third line are
+         identical at both. So the tiers are "grows when wide", not "shrinks when
+         narrow" - and this app had been sitting at a mixture: a 200 cover (near the
+         wide value) under a 30 title (the narrow one), which is the mechanical reason
+         the name read as too small beside its portrait.
+
+         Glyph heights were measured off the screenshots at 175% DPI: a CJK title
+         occupies about 0.93 em and a Latin cap about 0.70 em, which turns the measured
+         66 px CJK title (wide) into 40 DIP and the 46 px one (narrow) into 28.
+
+         MpvHeroTierThreshold is a CONTENT width, not a window width: the pane opens and
+         closes at a fixed window size, so the content column changes without the window
+         doing anything. 640 sits between the two reference widths (813 and 495) and is
+         the number the shell already treats as the content floor. -->
+    <x:Double x:Key="MpvHeroTierThreshold">640</x:Double>
+    <x:Double x:Key="MpvHeroTitleFontSizeWide">40</x:Double>
+    <x:Double x:Key="MpvHeroTitleFontSizeNarrow">28</x:Double>
+    <x:Double x:Key="MpvHeroSubtitleFontSizeWide">20</x:Double>
+    <x:Double x:Key="MpvHeroSubtitleFontSizeNarrow">14</x:Double>
+
+    <!-- The third line is 16 at BOTH widths - the reference does not resize it. It wore
+         CaptionTextBlockStyle's 12, which is smaller than the reference at either width;
+         that is a plain defect rather than a tier. -->
+    <x:Double x:Key="MpvHeroThirdLineFontSize">16</x:Double>
+    <x:Double x:Key="MpvHeroArtSizeWide">206</x:Double>
+    <x:Double x:Key="MpvHeroArtSizeNarrow">134</x:Double>
     <Thickness x:Key="MpvNavPaneFooterIconMargin">8,0,0,0</Thickness>
 
     <!-- The browse row's geometry, split in two.

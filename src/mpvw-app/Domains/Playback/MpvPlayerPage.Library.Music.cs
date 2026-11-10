@@ -605,6 +605,73 @@ namespace mpv_winui.Domains.Playback
 
         }
 
+        /// <summary>Which size tier the hero blocks are drawn at right now.</summary>
+        private bool? _heroWide;
+
+        /// <summary>
+        /// Switches both heroes between their two size tiers.
+        ///
+        /// <para><b>Driven by the CONTENT width, not the window's.</b> The pane opens and
+        /// closes at an unchanged window size, so the column these blocks sit in changes
+        /// while the window does not - a window-width test would resize the title and
+        /// leave the space around it alone.</para>
+        ///
+        /// <para><b>The tier is latched.</b> Assigning a FontSize inside SizeChanged
+        /// re-triggers layout; doing it on every pass is the shape of loop this file has
+        /// lost time to before. The method returns immediately unless the answer actually
+        /// changed, which also makes it safe to call from anywhere.</para>
+        ///
+        /// <para>Both heroes are switched together even though only one is on screen: they
+        /// are the same block on two pages, and letting them disagree would make the
+        /// tier depend on which page you had visited.</para>
+        /// </summary>
+        private void ApplyHeroTier(double contentWidth)
+        {
+            var threshold = (double)Application.Current.Resources["MpvHeroTierThreshold"];
+
+            var wide = contentWidth >= threshold;
+
+            if (_heroWide == wide)
+            {
+                return;
+            }
+
+            _heroWide = wide;
+
+            var title = (double)Application.Current.Resources[
+                wide ? "MpvHeroTitleFontSizeWide" : "MpvHeroTitleFontSizeNarrow"];
+
+            var subtitle = (double)Application.Current.Resources[
+                wide ? "MpvHeroSubtitleFontSizeWide" : "MpvHeroSubtitleFontSizeNarrow"];
+
+            var art = (double)Application.Current.Resources[
+                wide ? "MpvHeroArtSizeWide" : "MpvHeroArtSizeNarrow"];
+
+            AlbumDetailTitle.FontSize = title;
+            ArtistDetailName.FontSize = title;
+
+            AlbumArtist.FontSize = subtitle;
+            ArtistStats.FontSize = subtitle;
+
+            // The cover is a Grid whose child image fills it, so the slot's size is what
+            // moves the picture; the portrait is a single Border.
+            AlbumArtworkSlot.Width = art;
+            AlbumArtworkSlot.Height = art;
+
+            ArtistPortraitDisc.Width = art;
+            ArtistPortraitDisc.Height = art;
+
+            // The portrait is a disc: its radius has to stay half its size or it turns
+            // into a rounded square the moment the tier changes.
+            ArtistPortraitDisc.CornerRadius = new CornerRadius(art / 2);
+        }
+
+        /// <summary>Re-applies the tier from whichever host changed size.</summary>
+        private void Hero_HostSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            ApplyHeroTier(e.NewSize.Width);
+        }
+
         /// <summary>
         /// "4 minutes 25 seconds" - the running time of everything this artist has.
         ///

@@ -2522,6 +2522,7 @@
             <Grid
                 x:Name="AlbumHost"
                 Canvas.ZIndex="3"
+                SizeChanged="Hero_HostSizeChanged"
                 Background="{ThemeResource MpvShellContentBrush}"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
@@ -2548,9 +2549,10 @@
                         </Grid.ColumnDefinitions>
 
                         <Grid
+                            x:Name="AlbumArtworkSlot"
                             Grid.Column="0"
-                            Width="200"
-                            Height="200">
+                            Width="{StaticResource MpvHeroArtSizeWide}"
+                            Height="{StaticResource MpvHeroArtSizeWide}">
                             <Border
                                 Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
                                 CornerRadius="8">
@@ -2573,7 +2575,7 @@
                             Spacing="{StaticResource MpvSpaceS}">
                             <TextBlock
                                 x:Name="AlbumDetailTitle"
-                                FontSize="30"
+                                FontSize="{StaticResource MpvHeroTitleFontSizeWide}"
                                 FontWeight="SemiBold"
                                 MaxLines="2"
                                 TextTrimming="CharacterEllipsis"
@@ -2581,14 +2583,14 @@
 
                             <TextBlock
                                 x:Name="AlbumArtist"
-                                FontSize="{StaticResource MpvShellTitleFontSize}"
+                                FontSize="{StaticResource MpvHeroSubtitleFontSizeWide}"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextTrimming="CharacterEllipsis" />
 
                             <TextBlock
                                 x:Name="AlbumSummary"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}" />
+                                FontSize="{StaticResource MpvHeroThirdLineFontSize}"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
 
                             <StackPanel
                                 Margin="0,12,0,0"
@@ -2721,6 +2723,7 @@
                 <Grid
                     x:Name="ArtistHost"
                     Grid.RowSpan="2"
+                    SizeChanged="Hero_HostSizeChanged"
                     Canvas.ZIndex="4"
                     Padding="{StaticResource MpvLibraryHostPadding}"
                     Background="{ThemeResource MpvShellContentBrush}"
@@ -2801,9 +2804,10 @@
                                   fill. Both come from MpvPortrait* brushes so the light
                                   theme can invert them without touching this markup. -->
                             <Border
+                                x:Name="ArtistPortraitDisc"
                                 Grid.Column="0"
-                                Width="200"
-                                Height="200"
+                                Width="{StaticResource MpvHeroArtSizeWide}"
+                                Height="{StaticResource MpvHeroArtSizeWide}"
                                 Background="{ThemeResource MpvPortraitDiscBrush}"
                                 BorderBrush="{ThemeResource MpvPortraitRingBrush}"
                                 BorderThickness="1"
@@ -2821,7 +2825,7 @@
                                 Spacing="{StaticResource MpvSpaceS}">
                                 <TextBlock
                                     x:Name="ArtistDetailName"
-                                    FontSize="30"
+                                    FontSize="{StaticResource MpvHeroTitleFontSizeWide}"
                                     FontWeight="SemiBold"
                                     MaxLines="2"
                                     TextTrimming="CharacterEllipsis"
@@ -2833,7 +2837,7 @@
                                       something a format string can carry. -->
                                 <TextBlock
                                     x:Name="ArtistStats"
-                                    FontSize="{StaticResource MpvShellTitleFontSize}"
+                                    FontSize="{StaticResource MpvHeroSubtitleFontSizeWide}"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     TextTrimming="CharacterEllipsis" />
 
@@ -2841,8 +2845,8 @@
                                       genre, which is the one most of their tracks carry. -->
                                 <TextBlock
                                     x:Name="ArtistKindLine"
+                                    FontSize="{StaticResource MpvHeroThirdLineFontSize}"
                                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
                                     TextTrimming="CharacterEllipsis" />
 
                                 <!--  The action row: the same three verbs, in the same
