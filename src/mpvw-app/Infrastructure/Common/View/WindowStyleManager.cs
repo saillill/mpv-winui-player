@@ -4,6 +4,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Infrastructure.Common;
+using mpv_winui.Platform.Win32;
 using mpv_winui.Infrastructure.Common.Utils;
 using System;
 using Windows.UI.ViewManagement;
@@ -162,6 +163,36 @@ public sealed class WindowStyleManager : IDisposable
     private void SetContentTheme(ElementTheme theme)
     {
         _contentRoot.RequestedTheme = theme;
+
+        ApplyResizeBackground();
+    }
+
+    /// <summary>
+    /// Gives the window class a background in the content colour.
+    ///
+    /// <para>This is the mitigation for the WinUI 3 resize flicker
+    /// (microsoft/microsoft-ui-xaml#5148), not a cure. The app renders through
+    /// DirectComposition, and during a live resize the compositor can present a frame that is
+    /// bigger or smaller than the content it holds; the gap it exposes is the WINDOW's
+    /// background, which defaults to black. In the dark theme the app is itself dark, so a
+    /// black flash is indistinguishable from the app having died.</para>
+    ///
+    /// <para>Painting the class background in the content colour means the exposed frame is
+    /// the colour of the page instead of a void. The extra frame still happens.</para>
+    ///
+    /// <para>The colour is read from the shell's own brush rather than hard-coded, so the two
+    /// cannot drift; Win32 wants 0x00BBGGRR, hence the channel swap.</para>
+    /// </summary>
+    private void ApplyResizeBackground()
+    {
+        if (Application.Current.Resources["MpvShellContentBrush"] is not SolidColorBrush fill)
+        {
+            return;
+        }
+
+        var c = fill.Color;
+
+        Win32WindowHelper.SetClassBackground(_window, (uint)((c.B << 16) | (c.G << 8) | c.R));
     }
 
     private void UpdateTitleBarColors(ElementTheme theme)

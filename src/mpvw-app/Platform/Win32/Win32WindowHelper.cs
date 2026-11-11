@@ -11,6 +11,42 @@ namespace mpv_winui.Infrastructure.Common.Utils
     {
         public static nint GetHwnd(Window window) => WinRT.Interop.WindowNative.GetWindowHandle(window);
 
+        /// <summary>
+        /// Paints the window class background, which is what shows in the gap while the
+        /// window is being resized.
+        ///
+        /// <para><b>The flicker.</b> WinUI 3 renders through DirectComposition, and during a
+        /// live resize the compositor can present a frame that is larger or smaller than the
+        /// content it has. What is exposed in that gap is not the XAML root - it is the
+        /// window's own background, which the window class defaults to black. In the light
+        /// theme a black flash is merely ugly; in the dark theme it is indistinguishable
+        /// from a crash, because the app is dark and the gap is pure black. This is the
+        /// long-standing framework issue microsoft/microsoft-ui-xaml#5148 rather than a
+        /// defect in this app's XAML.</para>
+        ///
+        /// <para><b>The mitigation</b> is the one suggested in that issue: give the window
+        /// class a background brush in the content colour, so the frame the compositor
+        /// exposes during the resize is content-coloured instead of black. It cannot remove
+        /// the extra frame; it makes that frame stop reading as a fault.</para>
+        ///
+        /// <para>The brush is owned by the window class and must outlive this call, so it is
+        /// deliberately never deleted - the class holds it for the process's lifetime. The
+        /// colour is passed in because this helper does not know the theme.</para>
+        /// </summary>
+        /// <param name="window">The window whose class background changes.</param>
+        /// <param name="rgb">0x00BBGGRR, the order Win32 expects.</param>
+        public static unsafe void SetClassBackground(Window window, uint rgb)
+        {
+            var brush = PInvoke.CreateSolidBrush(new COLORREF(rgb));
+
+            if (brush.IsNull)
+            {
+                return;
+            }
+
+            PInvoke.SetClassLongPtr(new HWND(GetHwnd(window)), GET_CLASS_LONG_INDEX.GCLP_HBRBACKGROUND, (nint)brush.Value);
+        }
+
         public static void SetForegroundWindow(Window window)
         {
             PInvoke.SetForegroundWindow(new HWND(GetHwnd(window)));

@@ -49,3 +49,10 @@ LocalFree
 CompareStringEx
 CSTR_LESS_THAN
 CSTR_EQUAL
+
+SetClassLongPtr
+CreateSolidBrush
+DeleteObject
+GCLP_HBRBACKGROUND
+HBRUSH
+GetClassLongPtr
