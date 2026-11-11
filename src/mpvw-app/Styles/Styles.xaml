@@ -24,21 +24,26 @@
                  The relationship is the one the official player uses in its
                  dark theme, mirrored: the navigation pane is the darkest of the
                  three, the content is the lightest, and the status bar sits
-                 between them. Values are relative to the content's own
-                 SolidBackgroundFillColorBase (#F3F3F3): the pane is two steps
-                 darker, the bar one step darker. -->
+                 between them.
+
+                 All three moved up one step: the light theme read as grey rather than
+                 white, which was the "everything should be whiter" report. The ORDER is
+                 what carries the design - pane darkest, bar between, content lightest -
+                 so the relationship is preserved and only the floor moved. The seam came
+                 with it: a line tuned for #E4E4E4 against #F3F3F3 is heavier against the
+                 new #F2F2F2 against #FAFAFA, so it lightens too. -->
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
-                Color="#E4E4E4" />
+                Color="#F2F2F2" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
-                Color="#EDEDED" />
+                Color="#F7F7F7" />
 
             <!-- The content block: the framework value already matches the reference in
                  this theme (#F3F3F3), pinned here so both themes name the same key. -->
             <SolidColorBrush
                 x:Key="MpvShellContentBrush"
-                Color="#F3F3F3" />
+                Color="#FAFAFA" />
 
             <!-- The pane's right edge. See the dark dictionary for why it exists and
                  why it is its own key rather than a borrowed card brush.
@@ -48,7 +53,7 @@
                  a border between two panels rather than as the pane's own edge. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
-                Color="#1A000000" />
+                Color="#14000000" />
 
             <!-- The resting edge of a banded library row.
 

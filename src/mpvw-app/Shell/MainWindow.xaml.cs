@@ -287,6 +287,8 @@ namespace mpv_winui
             // pane state, which UpdateShellPaneChrome owns; that method calls
             // this one at startup and on every language change, and calls
             // ApplyPaneToggleText for the state half.
+            HookPaneLayout();
+
             ApplyPaneToggleText();
 
             BuildShellOpenMenu();
@@ -300,7 +302,73 @@ namespace mpv_winui
             UpdateShellPaneChrome();
         }
 
-        private void ShellNav_PaneOpened(NavigationView sender, object args) => UpdateShellPaneChrome();
+        /// <summary>
+        /// True once the pane element's LayoutUpdated has been hooked.
+        /// </summary>
+        private bool _paneLayoutHooked;
+
+        /// <summary>
+        /// Keeps the shell's own pane overlays in step with the framework's animation.
+        ///
+        /// <para><b>Why a layout hook rather than more events.</b> PaneOpening/Closing/Opened/
+        /// Closed fire at the START and END of the NavigationView's animation, and the two
+        /// ends are all a step function can represent. The overlays are separate elements -
+        /// the surface behind the title row, the seam on the pane's edge, the patch over its
+        /// corner - so following the pane means being told about every frame. PaneRoot's
+        /// LayoutUpdated is that notification, and it fires exactly while the clip is
+        /// changing.</para>
+        ///
+        /// <para>Hooked lazily because the template has not produced PaneRoot when the
+        /// constructor runs, and unhooked never: the element lives as long as the window.</para>
+        /// </summary>
+        private void HookPaneLayout()
+        {
+            if (_paneLayoutHooked)
+            {
+                return;
+            }
+
+            if (FindByName(ShellNav, "PaneContentGrid") is not FrameworkElement pane)
+            {
+                return;
+            }
+
+            _paneLayoutHooked = true;
+
+            // CompositionTarget.Rendering, not PaneRoot.LayoutUpdated.
+            //
+            // LayoutUpdated looked like the right notification and is not: measured, the
+            // pane's width went 320 -> 48 with the hook installed and SyncPaneOverlays
+            // never ran, so the overlays kept the old edge. Rendering fires once per
+            // composed frame whether or not anything re-laid-out, which is exactly the
+            // guarantee this needs - the NavigationView's pane transition is a COMPOSITION
+            // animation (it moves Clip, not layout), so no layout pass happens during it.
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += (_, _) => SyncPaneOverlays();
+        }
+
+        /// <summary>Re-applies the pane's rendered width to the three overlays.</summary>
+        private void SyncPaneOverlays()
+        {
+            var width = MeasurePaneWidth();
+
+            ShellNavPaneSurface.Width = width;
+
+            ShellNavSeam.Margin = new Thickness(width, 0, 0, 0);
+            ShellNavSeam.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            ShellNavColumn.Width = width;
+            ShellNavColumn.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            ShellNavCornerPatch.Margin = new Thickness(width, 0, 0, 0);
+            ShellNavCornerPatch.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ShellNav_PaneOpened(NavigationView sender, object args)
+        {
+            UpdateShellPaneChrome();
+
+            HookPaneLayout();
+        }
 
         private void ShellNav_PaneClosed(NavigationView sender, object args) => UpdateShellPaneChrome();
 
@@ -332,6 +400,71 @@ namespace mpv_winui
         /// anything to toggle, which is "not while the pane is expanded" - the
         /// requested "no collapse button while the pane is open".
         /// </summary>
+        /// <summary>
+        /// How wide the navigation pane is right now, in DIP, read from the element.
+        ///
+        /// <para>Falls back to the state variables when the pane has not been realised yet
+        /// (the first call runs before the template has produced a PaneRoot), which is the
+        /// one moment where no rendered width exists to read.</para>
+        /// </summary>
+        private double MeasurePaneWidth()
+        {
+            if (!ShellNav.IsPaneVisible)
+            {
+                return 0;
+            }
+
+            // The visible width of the pane during a transition, which is its CLIP.
+            //
+            // PaneContentGrid reports its destination width immediately (48 -> 320 on the
+            // first frame of the animation), because the framework animates the pane by
+            // clipping PaneRoot rather than by laying anything out: measured, PaneRoot sat
+            // at ActualWidth 0 with Clip=-272,0,320,592 for the whole transition. So the
+            // clip is the only number that describes what is on screen while it moves -
+            // and it is what makes the seam glide with the pane instead of jumping to the
+            // destination on frame one, which is the reported half-beat lag.
+            if (FindByName(ShellNav, "PaneContentGrid") is FrameworkElement pane && pane.ActualWidth > 0)
+            {
+                var clip = FindByName(ShellNav, "PaneRoot") as FrameworkElement;
+
+                var clipRight = clip?.Clip is { } c ? c.Rect.Right : double.MaxValue;
+
+                var visible = Math.Min(pane.ActualWidth, Math.Max(0, clipRight));
+
+                return visible > 0 ? visible : pane.ActualWidth;
+            }
+
+            return ShellNav.IsPaneOpen
+                ? ShellNav.OpenPaneLength
+                : ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
+                    ? 0
+                    : ShellNav.CompactPaneLength;
+        }
+
+        private static object? FindByName(Microsoft.UI.Xaml.DependencyObject root, string name)
+        {
+            var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+
+            for (var i = 0; i < count; i++)
+            {
+                var kid = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+
+                if ((kid as FrameworkElement)?.Name == name)
+                {
+                    return kid;
+                }
+
+                var hit = FindByName(kid, name);
+
+                if (hit is not null)
+                {
+                    return hit;
+                }
+            }
+
+            return null;
+        }
+
         private void UpdateShellPaneChrome()
         {
             var expanded = ShellNav.IsPaneOpen || ShellNav.DisplayMode == NavigationViewDisplayMode.Expanded;
@@ -365,13 +498,18 @@ namespace mpv_winui
             // the 48 rail. That was invisible for as long as this strip only had
             // to match a brush that was also everywhere else; it became a line
             // hanging in the content area the moment the seam sat on its edge.
-            var paneWidth = !ShellNav.IsPaneVisible
-                ? 0
-                : ShellNav.IsPaneOpen
-                    ? ShellNav.OpenPaneLength
-                    : ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
-                        ? 0
-                        : ShellNav.CompactPaneLength;
+            // The pane's width AS RENDERED, sampled from the element itself.
+            //
+            // Every version before this one assigned from a state variable - IsPaneOpen,
+            // DisplayMode, OpenPaneLength - and all of those change in STEPS while the
+            // NavigationView animates its pane by CLIPPING it: measured, PaneRoot reported
+            // ActualWidth 0 with Clip=-272,0,320,592 for the whole transition, then 320
+            // once it settled. So the state said "open" from the first frame while the
+            // pixels arrived at the end, and these overlays jumped to the destination
+            // immediately - the reported half-beat lag on the title row, and the seam that
+            // sometimes failed to retract at all after repeated toggles, because a step
+            // function has no way to land on an intermediate value.
+            var paneWidth = MeasurePaneWidth();
 
             ShellNavPaneSurface.Width = paneWidth;
 
@@ -395,6 +533,12 @@ namespace mpv_winui
             ShellNavColumn.Width = paneWidth;
 
             ShellNavColumn.Visibility = paneWidth > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            ShellNavCornerPatch.Margin = new Thickness(paneWidth, 0, 0, 0);
+
+            ShellNavCornerPatch.Visibility = paneWidth > 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 

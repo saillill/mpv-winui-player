@@ -687,6 +687,30 @@
             Background="{ThemeResource MpvShellSeamBrush}"
             IsHitTestVisible="False" />
 
+        <!--  A CONTENT-coloured patch over the pane/content junction, on the content side.
+
+              NavigationView rounds the corner where its pane meets the content, and that
+              curve is antialiased against the BACKDROP: measured, four pixels stepping
+              from (326,49) to (322,52) at values 155 to 199 against the pane's #E4E4E4
+              and the content's #F3F3F3 - a visible dark arc hanging in a place where the
+              two blocks are meant to meet in a straight line.
+
+              Zeroing the framework's corner-radius resources does nothing (that name is
+              not reachable from here), and a backing UNDER the pane cannot help because
+              the arc is drawn ON TOP of it. So the corner is covered instead: a patch of
+              pane colour, pane width, tall enough to swallow the curve, painted above the
+              NavigationView and below the seam. IsHitTestVisible is false, so the pane's
+              own controls keep their presses. -->
+        <Border
+            x:Name="ShellNavCornerPatch"
+            Grid.Row="1"
+            Width="24"
+            Height="20"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Background="{ThemeResource MpvShellContentBrush}"
+            IsHitTestVisible="False" />
+
         <!--  The bar's own top edge, across the whole window.
 
               A horizontal rule is what separates the bar from the content above it;
