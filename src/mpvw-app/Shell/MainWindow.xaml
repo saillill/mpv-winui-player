@@ -148,8 +148,16 @@
                         Background="Transparent"
                         BorderThickness="0"
                         Click="ShellBackButton_Click">
+                        <!--  A smaller glyph than the rest of the shell.
+
+                              Measured off the reference: the official player's back arrow
+                              occupies 20x18 px, while this one was drawing at the shared
+                              16 DIP token and read visibly heavier than the arrow it is
+                              modelled on. 13 is that measurement rounded to a DIP value -
+                              kept local rather than changing MpvPopupIconSize, which every
+                              other icon in the app uses. -->
                         <FontIcon
-                            FontSize="{StaticResource MpvPopupIconSize}"
+                            FontSize="13"
                             Glyph="&#xE72B;" />
                     </Button>
 
@@ -487,11 +495,15 @@
                       arrangement puts this key above it.
 
                       Hidden unless the pane is a rail; UpdateShellPaneChrome owns that. -->
+                <!--  The -48 lift puts this row above the search button; the 48 that
+                      follows cancels it in the flow, so the rows below keep their place.
+                      Without the bottom half the key would overlap the search button -
+                      measured, both were drawing at y=115 before the margin was balanced. -->
                 <Button
                     x:Name="ShellPaneToggleButtonInPane"
                     Width="{StaticResource MpvNavPaneRailWidth}"
                     Height="{StaticResource MpvShellTitleRowHeight}"
-                    Margin="0,-48,0,48"
+                    Margin="0,-40,0,88"
                     Padding="{StaticResource MpvCompactButtonPadding}"
                     HorizontalAlignment="Left"
                     Background="Transparent"

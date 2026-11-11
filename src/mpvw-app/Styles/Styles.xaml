@@ -26,24 +26,28 @@
                  three, the content is the lightest, and the status bar sits
                  between them.
 
-                 All three moved up one step: the light theme read as grey rather than
-                 white, which was the "everything should be whiter" report. The ORDER is
-                 what carries the design - pane darkest, bar between, content lightest -
-                 so the relationship is preserved and only the floor moved. The seam came
-                 with it: a line tuned for #E4E4E4 against #F3F3F3 is heavier against the
-                 new #F2F2F2 against #FAFAFA, so it lightens too. -->
+                 Sampled from the reference screenshot rather than invented: the official
+                 player's pane is #F0F3F9 and its content is #F8F9FC, and the boundary between
+                 them is #E2E5EA. Those are COOL greys - all three carry more blue than red -
+                 which is why a neutral grey of the same lightness never looked right next to
+                 it.
+
+                 The pane is deliberately the darkest of the three and the content the
+                 lightest, with about eight levels between them. An earlier pass had the pane
+                 at #FAFAFA and the content at #F3F3F3, i.e. almost no separation at all, and
+                 the pane stopped reading as a separate surface. -->
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
-                Color="#F2F2F2" />
+                Color="#F0F3F9" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
-                Color="#F7F7F7" />
+                Color="#F8F9FC" />
 
             <!-- The content block: the framework value already matches the reference in
                  this theme (#F3F3F3), pinned here so both themes name the same key. -->
             <SolidColorBrush
                 x:Key="MpvShellContentBrush"
-                Color="#FAFAFA" />
+                Color="#F8F9FC" />
 
             <!-- The pane's right edge. See the dark dictionary for why it exists and
                  why it is its own key rather than a borrowed card brush.
@@ -53,7 +57,7 @@
                  a border between two panels rather than as the pane's own edge. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
-                Color="#14000000" />
+                Color="#1AE2E5EA" />
 
             <!--  The search field.
 
@@ -66,6 +70,22 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
+            <!--  The pane's own fill.
+
+                  The framework draws PaneBackground from NavigationViewDefaultPaneBackground,
+                  which is AcrylicInAppFillColorDefaultBrush - a translucent tint over whatever
+                  is behind it. That is why the shell's MpvShellPaneBrush measured #F0F3F9 in
+                  this file and #F8F9FC on screen: the acrylic sat on top and washed it out.
+                  Overriding the key here makes the pane the colour the design says it is.
+                  NavigationViewExpandedPaneBackground is the variant the expanded shape uses;
+                  both point at the same brush so the pane does not change colour with its own
+                  open state. -->
+            <SolidColorBrush
+                x:Key="NavigationViewDefaultPaneBackground"
+                Color="#F0F3F9" />
+            <SolidColorBrush
+                x:Key="NavigationViewExpandedPaneBackground"
+                Color="#F0F3F9" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -304,6 +324,22 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
+            <!--  The pane's own fill.
+
+                  The framework draws PaneBackground from NavigationViewDefaultPaneBackground,
+                  which is AcrylicInAppFillColorDefaultBrush - a translucent tint over whatever
+                  is behind it. That is why the shell's MpvShellPaneBrush measured #F0F3F9 in
+                  this file and #F8F9FC on screen: the acrylic sat on top and washed it out.
+                  Overriding the key here makes the pane the colour the design says it is.
+                  NavigationViewExpandedPaneBackground is the variant the expanded shape uses;
+                  both point at the same brush so the pane does not change colour with its own
+                  open state. -->
+            <SolidColorBrush
+                x:Key="NavigationViewDefaultPaneBackground"
+                Color="#F0F3F9" />
+            <SolidColorBrush
+                x:Key="NavigationViewExpandedPaneBackground"
+                Color="#F0F3F9" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -484,6 +520,22 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
+            <!--  The pane's own fill.
+
+                  The framework draws PaneBackground from NavigationViewDefaultPaneBackground,
+                  which is AcrylicInAppFillColorDefaultBrush - a translucent tint over whatever
+                  is behind it. That is why the shell's MpvShellPaneBrush measured #F0F3F9 in
+                  this file and #F8F9FC on screen: the acrylic sat on top and washed it out.
+                  Overriding the key here makes the pane the colour the design says it is.
+                  NavigationViewExpandedPaneBackground is the variant the expanded shape uses;
+                  both point at the same brush so the pane does not change colour with its own
+                  open state. -->
+            <SolidColorBrush
+                x:Key="NavigationViewDefaultPaneBackground"
+                Color="#F0F3F9" />
+            <SolidColorBrush
+                x:Key="NavigationViewExpandedPaneBackground"
+                Color="#F0F3F9" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did

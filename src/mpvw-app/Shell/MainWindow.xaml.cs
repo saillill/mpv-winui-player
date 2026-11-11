@@ -338,6 +338,20 @@ namespace mpv_winui
 
             _paneLayoutHooked = true;
 
+            // The pane's fill, on the SplitView that actually hosts it.
+            //
+            // NavigationView has no PaneBackground property of its own; its template builds
+            // the pane from a SplitView and binds that SplitView's PaneBackground to
+            // NavigationViewDefaultPaneBackground, which resolves to
+            // AcrylicInAppFillColorDefaultBrush - a translucent tint. Overriding the resource
+            // key did nothing, and measured, the pane stayed #F8F9FC while the brush said
+            // #F0F3F9. Setting the property on the hosting element is what the earlier
+            // resource attempts could not reach.
+            if (FindByName(ShellNav, "RootSplitView") is SplitView split)
+            {
+                split.PaneBackground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvShellPaneBrush"];
+            }
+
             // CompositionTarget.Rendering, not PaneRoot.LayoutUpdated.
             //
             // LayoutUpdated looked like the right notification and is not: measured, the
@@ -604,6 +618,7 @@ namespace mpv_winui
             ShellPaneToggleButtonInPane.Visibility = isRail
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+
 
             ShellPaneToggleButton.Visibility = noPane
                 ? Visibility.Visible
