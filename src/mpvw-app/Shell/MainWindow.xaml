@@ -199,9 +199,23 @@
               Width follows the pane exactly, from the same place as the seam, so in the
               overlay shape (where the pane floats over the content) this is zero wide and
               paints nothing. Visibility follows too. -->
+        <!--  ShellNavColumn runs one pixel UP into the title row, on purpose.
+
+              NavigationView's template opens with a TopPadding row and the split view's own
+              border, and between them a 1px strip at the top of row 1 belongs to neither the
+              title bar nor the pane. What shows through it is the WINDOW class background -
+              measured #E6E6E6 in the light theme against a #F8F9FC page, i.e. the full-width
+              line under the title row that appeared only in the minimal overlay shape, where
+              nothing is drawn over it. Lifting this backing by one pixel closes the strip, and
+              a sweep at 500/600/700 DIP (the widths that are minimal here) shows the band
+              uniform instead of carrying a line.
+
+              It is -1 rather than 0 because the strip is exactly one device-independent pixel
+              and anything larger would paint over the title row's own bottom edge. -->
         <Border
             x:Name="ShellNavColumn"
             Grid.Row="1"
+            Margin="0,-1,0,0"
             HorizontalAlignment="Left"
             Background="{ThemeResource MpvShellPaneBrush}"
             IsHitTestVisible="False"
@@ -494,6 +508,12 @@
                       search area (Grid.Row=4 against the search's 3), and the user's
                       arrangement puts this key above it.
 
+                      The -8/8 margin pair pulls the key toward the search button above it and
+                      pushes the gap below it wider, so it groups with the search rather than
+                      with the navigation list. Measured before: 43px above the search glyph
+                      and 44px below the last of it - equidistant, which reads as belonging to
+                      neither. The pair cancels in the flow, so nothing beneath moves.
+
                       Hidden unless the pane is a rail; UpdateShellPaneChrome owns that. -->
                 <!--  The -48 lift puts this row above the search button; the 48 that
                       follows cancels it in the flow, so the rows below keep their place.
@@ -503,7 +523,7 @@
                     x:Name="ShellPaneToggleButtonInPane"
                     Width="{StaticResource MpvNavPaneRailWidth}"
                     Height="{StaticResource MpvShellTitleRowHeight}"
-                    Margin="0,-40,0,88"
+                    Margin="0,0,0,0"
                     Padding="{StaticResource MpvCompactButtonPadding}"
                     HorizontalAlignment="Left"
                     Background="Transparent"

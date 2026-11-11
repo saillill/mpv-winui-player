@@ -361,6 +361,10 @@ namespace mpv_winui
             // guarantee this needs - the NavigationView's pane transition is a COMPOSITION
             // animation (it moves Clip, not layout), so no layout pass happens during it.
             Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += (_, _) => SyncPaneOverlays();
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+            });
         }
 
         private void SyncPaneOverlays()
