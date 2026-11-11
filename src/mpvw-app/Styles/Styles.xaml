@@ -66,6 +66,21 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
+            <!--  The navigation view's own edges, at APPLICATION scope.
+
+                  These were declared inside the NavigationView's resources first, and did
+                  nothing - the same reachability problem the search field had. The result is
+                  the framework's default NavigationViewContentGridBorderThickness of
+                  1,1,0,0: a LEFT edge and a TOP edge. The left one is why the pane's rule
+                  looked doubled (the shell draws its own on the same x), and the top one is
+                  the free-floating horizontal line under the title row that appears only in
+                  the minimal overlay shape, where nothing else covers it.
+
+                  Both are zero here so no display mode can reintroduce either. -->
+            <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+            <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0</Thickness>
+            <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
+            <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="Transparent" />
             <!--  The pane's search field, in the shape the reference gives it: a white
                   pill with a coloured rule under it.
 
@@ -289,6 +304,21 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
+            <!--  The navigation view's own edges, at APPLICATION scope.
+
+                  These were declared inside the NavigationView's resources first, and did
+                  nothing - the same reachability problem the search field had. The result is
+                  the framework's default NavigationViewContentGridBorderThickness of
+                  1,1,0,0: a LEFT edge and a TOP edge. The left one is why the pane's rule
+                  looked doubled (the shell draws its own on the same x), and the top one is
+                  the free-floating horizontal line under the title row that appears only in
+                  the minimal overlay shape, where nothing else covers it.
+
+                  Both are zero here so no display mode can reintroduce either. -->
+            <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+            <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0</Thickness>
+            <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
+            <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="Transparent" />
             <!--  See the Light dictionary. Same keys, same reason. -->
             <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
@@ -454,6 +484,21 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
+            <!--  The navigation view's own edges, at APPLICATION scope.
+
+                  These were declared inside the NavigationView's resources first, and did
+                  nothing - the same reachability problem the search field had. The result is
+                  the framework's default NavigationViewContentGridBorderThickness of
+                  1,1,0,0: a LEFT edge and a TOP edge. The left one is why the pane's rule
+                  looked doubled (the shell draws its own on the same x), and the top one is
+                  the free-floating horizontal line under the title row that appears only in
+                  the minimal overlay shape, where nothing else covers it.
+
+                  Both are zero here so no display mode can reintroduce either. -->
+            <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+            <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0</Thickness>
+            <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
+            <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="Transparent" />
             <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
             <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />

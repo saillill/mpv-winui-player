@@ -215,7 +215,8 @@
             PaneDisplayMode="Auto"
             PaneOpened="ShellNav_PaneOpened"
             PaneOpening="ShellNav_PaneOpening"
-            SelectionChanged="ShellNav_SelectionChanged">
+            SelectionChanged="ShellNav_SelectionChanged"
+            BorderThickness="0">
             <!--
               PaneDisplayMode is Auto: the full pane at normal widths, the 48px
               icon rail on a narrower window, and the overlay pane below it. The
@@ -393,7 +394,40 @@
                           than the horizontal one above the bar. It keeps only the BRUSH so
                           the framework's own edge uses the same colour if it is ever
                           painted, and gives up the width. -->
+                    <!--  BOTH thickness keys, and neither was the whole story.
+
+                          The framework's template draws its ContentGrid with
+                          NavigationViewContentGridBorderThickness, whose default is
+                          1,1,0,0 - a LEFT edge and a TOP edge. Between them they produced
+                          two defects that looked unrelated: the doubled vertical rule, and
+                          the full-width horizontal line under the title row that appeared
+                          once the pane was hidden. Zeroing the first fixed the vertical one
+                          and left the horizontal one, because the top edge is the same
+                          Thickness value. Both are zero here, and the top-navigation variant
+                          is zeroed too so no display mode reintroduces it. -->
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
+                    <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0</Thickness>
+                    <Thickness x:Key="NavigationViewContentGridBorderThemeThickness">0</Thickness>
+
+                    <!--  The pane content grid draws NavigationViewItemSeparatorForeground
+                          as a BorderBrush on the ORIGINAL template. Neutralised. -->
+                    <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="Transparent" />
+                    <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
+                    <Thickness x:Key="NavigationViewPaneContentGridMargin">0,0,0,0</Thickness>
+
+                    <!--  Keep the pane header visible in the rail.
+
+                          The template's ListSizeCompact state collapses
+                          PaneHeaderContentBorder, which is the row ABOVE the search slot -
+                          exactly where the rail's own hamburger has to sit. A blank Style
+                          for that ContentControl restores the default Visibility, so the
+                          state setter no longer wins over it and the header renders in the
+                          rail as well as when expanded. -->
+                    <Style
+                        x:Key="NavigationViewPaneHeaderContentControlStyle"
+                        TargetType="ContentControl">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </Style>
                 </ResourceDictionary>
             </NavigationView.Resources>
 
@@ -439,6 +473,33 @@
                   pane's own width rather than collapsed - collapsing it would change the
                   pane's measured size and make the label lag the animation, the defect
                   the Settings footer key already documents. -->
+
+            <NavigationView.PaneCustomContent>
+                <!--  The rail's hamburger, ABOVE the search slot.
+
+                      PaneHeader would be the natural slot - the template lays it one row
+                      above the search area - but its compact state collapses it, and the
+                      style override that was supposed to restore it did not reach the
+                      template (same reachability problem the search field had). So the key
+                      goes in PaneCustomContent, which survives the rail, and is lifted one
+                      row with a negative bottom margin: PaneCustomContent sits BELOW the
+                      search area (Grid.Row=4 against the search's 3), and the user's
+                      arrangement puts this key above it.
+
+                      Hidden unless the pane is a rail; UpdateShellPaneChrome owns that. -->
+                <Button
+                    x:Name="ShellPaneToggleButtonInPane"
+                    Width="{StaticResource MpvNavPaneRailWidth}"
+                    Height="{StaticResource MpvShellTitleRowHeight}"
+                    Margin="0,-48,0,48"
+                    Padding="{StaticResource MpvCompactButtonPadding}"
+                    HorizontalAlignment="Left"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="ShellPaneToggleButton_Click">
+                    <FontIcon FontSize="{StaticResource MpvPopupIconSize}" Glyph="&#xE700;" />
+                </Button>
+            </NavigationView.PaneCustomContent>
 
             <NavigationView.AutoSuggestBox>
                 <AutoSuggestBox

@@ -349,7 +349,6 @@ namespace mpv_winui
             Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += (_, _) => SyncPaneOverlays();
         }
 
-        /// <summary>Re-applies the pane's rendered width to the three overlays.</summary>
         private void SyncPaneOverlays()
         {
             var width = MeasurePaneWidth();
@@ -581,7 +580,34 @@ namespace mpv_winui
             // head of the pane column beside the product name, so hiding it left the row's
             // first slot empty in the state the user is in most of the time. A key that is
             // always in the same place is also the only kind worth learning.
-            ShellPaneToggleButton.Visibility = Visibility.Visible;
+            // ONE key, TWO places: on the pane while the pane is there, in the title row
+            // once it is not.
+            //
+            // Both run ShellPaneToggleButton_Click, so this is purely placement. The split
+            // is not cosmetic - with the pane on screen a hamburger in the title row sits
+            // outside the block it controls and reads as a separate, unexplained key, while
+            // the pane's own header is where the search field and every navigation item
+            // already live. When the pane is gone (the Minimal overlay shape closed) there
+            // is nothing to put it on, so it returns to the title row.
+            // Three states, three answers.
+            //
+            //   rail (collapsed to CompactPaneLength) - the key sits ON the rail, above the
+            //   search box, because that is the block it opens and it is where the user
+            //   looks for it;
+            //   expanded - NO hamburger at all: the pane is already open, so a key whose only
+            //   job was to open it is an affordance for something that has happened;
+            //   no pane (Minimal overlay closed) - back to the title row, the only place left.
+            var isRail = paneWidth > 0 && !ShellNav.IsPaneOpen;
+
+            var noPane = paneWidth <= 0;
+
+            ShellPaneToggleButtonInPane.Visibility = isRail
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            ShellPaneToggleButton.Visibility = noPane
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             ApplyPaneToggleText();
         }
@@ -599,8 +625,15 @@ namespace mpv_winui
         {
             var lang = AppContext.AppLang;
             var label = ShellNav.IsPaneOpen ? lang.Collapse : lang.Expand;
+            // Both copies: they are one key in two places, so they must not drift apart in
+            // either their label or their tooltip. The pane copy's meaning is fixed by its
+            // position - while the pane is a rail it only ever opens - but the label is
+            // applied to both so a future state cannot leave one of them unnamed.
             AutomationProperties.SetName(ShellPaneToggleButton, label);
             ToolTipService.SetToolTip(ShellPaneToggleButton, label);
+
+            AutomationProperties.SetName(ShellPaneToggleButtonInPane, label);
+            ToolTipService.SetToolTip(ShellPaneToggleButtonInPane, label);
         }
 
         /// <summary>
