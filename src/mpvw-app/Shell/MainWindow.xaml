@@ -523,13 +523,13 @@
                     x:Name="ShellPaneToggleButtonInPane"
                     Width="{StaticResource MpvNavPaneRailWidth}"
                     Height="{StaticResource MpvShellTitleRowHeight}"
-                    Margin="0,0,0,0"
                     Padding="{StaticResource MpvCompactButtonPadding}"
                     HorizontalAlignment="Left"
                     Background="Transparent"
                     BorderThickness="0"
                     Click="ShellPaneToggleButton_Click">
                     <FontIcon FontSize="{StaticResource MpvPopupIconSize}" Glyph="&#xE700;" />
+
                 </Button>
             </NavigationView.PaneCustomContent>
 
@@ -761,6 +761,29 @@
                 NextTrackButtonVisibility="Visible"
                 PreviousTrackButtonVisibility="Visible" />
         </Grid>
+
+        <!--  The strip under the title row, covered across the WHOLE width.
+
+              The title row and the NavigationView are two siblings and neither owns the
+              boundary between them: the row is a fixed 48 DIP and the view starts where it
+              starts, and on a 175% display the two do not land on the same physical pixel
+              line. The leftover strip shows the WINDOW class background.
+
+              Measured in the reported screenshot: 2px tall, full width, (66,67,66) against a
+              (45,46,44) page - the light grey line under the bar in the dark theme. It is
+              most obvious once the pane is hidden, because a pane column paints over its own
+              half of that strip; ShellNavColumn's own -1 margin only ever covered the pane's
+              side, which is why the line survived a fix that looked correct.
+
+              Content-coloured, one row tall, painted above the NavigationView and below the
+              seam so the pane's edge still draws through it. -->
+        <Border
+            x:Name="ShellTitleRowSeam"
+            Grid.Row="1"
+            Height="2"
+            VerticalAlignment="Top"
+            Background="{ThemeResource MpvShellContentBrush}"
+            IsHitTestVisible="False" />
 
         <!--  The pane's right edge, from the window's top to its bottom.
 
