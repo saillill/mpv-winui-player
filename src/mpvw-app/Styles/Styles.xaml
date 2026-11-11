@@ -55,6 +55,55 @@
                 x:Key="MpvShellSeamBrush"
                 Color="#14000000" />
 
+            <!--  The search field.
+
+                  A white fill and a 2px accent rule beneath it, as the reference shows.
+                  The fill is pinned rather than borrowed from a framework key: this is the
+                  one control in the pane that sits ON the pane rather than being it, and
+                  the distinction is exactly the fill. -->
+            <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="#FFFFFF" />
+            <!-- The system accent, which is what the reference's rule is drawn in. -->
+            <SolidColorBrush
+                x:Key="MpvSearchUnderlineBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <!--  The pane's search field, in the shape the reference gives it: a white
+                  pill with a coloured rule under it.
+
+                  The keys are the framework's own. AutoSuggestBox draws no surface of its
+                  own - its template hosts a TextBox styled by AutoSuggestBoxTextBoxStyle,
+                  which sets Background from TextControlBackground and the underline from
+                  TextControlElevationBorderFocusedBrush (both verified in Microsoft.WinUI's
+                  generic.xaml). They are defined HERE, at application scope, because the
+                  box lives inside a NavigationView: the same keys declared in that
+                  NavigationView's own resources never reached the template and the field
+                  stayed fully transparent. -->
+            <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+
+            <!--  No box border: the reference's field is bounded by its fill, not by an
+                  outline. The rule underneath is the only edge it has. -->
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+
+            <!--  The rule. The framework draws it 2px along the bottom edge, in the
+                  focused state, from these two brushes - so giving them the accent makes
+                  the rule part of the field's resting appearance. -->
+            <SolidColorBrush
+                x:Key="TextControlElevationBorderFocusedBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <SolidColorBrush
+                x:Key="TextControlElevationBorderBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+
+            <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="Transparent" />
+            <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">0</Thickness>
+
             <!-- The resting edge of a banded library row.
 
                  Measured off the reference rather than borrowed: its band's outline is
@@ -233,6 +282,33 @@
                 x:Key="MpvShellSeamBrush"
                 Color="#1AFFFFFF" />
 
+            <!--  See the Light dictionary. Raised one step from the pane rather than pure
+                  white, so the field reads as part of a dark window. -->
+            <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="#3A3C3A" />
+            <!-- The system accent, which is what the reference's rule is drawn in. -->
+            <SolidColorBrush
+                x:Key="MpvSearchUnderlineBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <!--  See the Light dictionary. Same keys, same reason. -->
+            <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+            <SolidColorBrush
+                x:Key="TextControlElevationBorderFocusedBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <SolidColorBrush
+                x:Key="TextControlElevationBorderBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+            <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="Transparent" />
+            <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">0</Thickness>
+
             <!-- A tenth of BLACK, not of white, and that is a measurement rather than a
                  preference.
 
@@ -372,6 +448,31 @@
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
                 Color="{ThemeResource SystemColorWindowTextColor}" />
+
+            <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <!-- The system accent, which is what the reference's rule is drawn in. -->
+            <SolidColorBrush
+                x:Key="MpvSearchUnderlineBrush"
+                Color="{ThemeResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+
+            <!--  High contrast keeps the framework's own borders rather than removing
+                  them: a box outline is a system accessibility affordance there, and
+                  Transparent would erase it. The three dictionaries are required to
+                  declare the same keys, so they are present and neutral. -->
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+            <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">1</Thickness>
 
             <!-- A contrast theme has one text colour and one surface; an edge drawn at a
                  tenth of anything would be invisible. The row's outline is WindowText, the

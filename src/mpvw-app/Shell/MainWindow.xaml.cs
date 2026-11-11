@@ -3,6 +3,7 @@ using Microsoft.UI.Windowing;
 using Windows.Graphics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
@@ -277,6 +278,8 @@ namespace mpv_winui
             // - so this one string labels both shapes.
             ShellLibrarySearch.PlaceholderText = lang.ShellSearchPlaceholder;
             AutomationProperties.SetName(ShellLibrarySearch, lang.ShellSearchPlaceholder);
+
+            ApplySearchFieldSurface();
             ShellOpenFileText.Text = lang.LibraryOpenFile;
             // A DropDownButton whose Content is an icon + label: no text for
             // WinUI to derive a name from, so it is set from the same string.
@@ -414,6 +417,21 @@ namespace mpv_winui
                 return 0;
             }
 
+            // NOTHING when the pane is the overlay shape and is closed.
+            //
+            // In Minimal display mode the pane floats OVER the content instead of taking a
+            // column, so a closed pane leaves no column behind - but IsPaneVisible stays
+            // true for an overlay that can still be opened. That is why the title-row
+            // strip, the seam and the corner patch all survived a hidden pane in the
+            // screenshot: they were being told to draw for a pane that was not on screen.
+            //
+            // Minimal + closed is the one combination that means "no pane, no edge"; the
+            // expanded and compact shapes both keep a column, so they are unaffected.
+            if (ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal && !ShellNav.IsPaneOpen)
+            {
+                return 0;
+            }
+
             // The visible width of the pane during a transition, which is its CLIP.
             //
             // PaneContentGrid reports its destination width immediately (48 -> 320 on the
@@ -425,11 +443,24 @@ namespace mpv_winui
             // destination on frame one, which is the reported half-beat lag.
             if (FindByName(ShellNav, "PaneContentGrid") is FrameworkElement pane && pane.ActualWidth > 0)
             {
-                var clip = FindByName(ShellNav, "PaneRoot") as FrameworkElement;
+                var root = FindByName(ShellNav, "PaneRoot") as FrameworkElement;
 
-                var clipRight = clip?.Clip is { } c ? c.Rect.Right : double.MaxValue;
+                // Three numbers describe a pane in motion, and the visible width is the
+                // smallest of them:
+                //   pane.ActualWidth  - the destination width
+                //   clip.Rect.Width   - the animated window onto it
+                //   clip.Rect.Right   - where that window ends
+                // During COLLAPSE the clip shrinks away from a full-width pane, so Right
+                // alone answered. During EXPAND the framework sets the destination first
+                // and plays the clip back in from the left, so both Right and Width read
+                // 320 on frame one and the seam jumped - the asymmetry that was reported
+                // as "collapsing syncs now, expanding still does not".
+                var visible = pane.ActualWidth;
 
-                var visible = Math.Min(pane.ActualWidth, Math.Max(0, clipRight));
+                if (root?.Clip is { } c)
+                {
+                    visible = Math.Min(visible, Math.Max(0, Math.Min(c.Rect.Width, c.Rect.Right)));
+                }
 
                 return visible > 0 ? visible : pane.ActualWidth;
             }
@@ -580,6 +611,70 @@ namespace mpv_winui
         /// changes - and treating one of those as a search would filter the
         /// grid on text the user never typed.
         /// </summary>
+        /// <summary>
+        /// Paints the pane's search field.
+        ///
+        /// <para><b>Why this is code and not markup.</b> Everything declarative was tried and
+        /// measured: AutoSuggestBox.Background, the TextControl* keys the framework's own
+        /// AutoSuggestBoxTextBoxStyle reads (declared both locally and at application scope),
+        /// and a self-drawn Border wrapped around the box. The first two changed nothing, and
+        /// the third rendered zero pixels - the AutoSuggestBox slot takes the CONTROL out of
+        /// what it is given and lays it out itself, so nothing beside it survives.</para>
+        ///
+        /// <para>Setting the property here wins because it is assigned after the template has
+        /// been applied: a local value outranks a Style setter, which is exactly the contest
+        /// the theme keys were losing.</para>
+        /// </summary>
+        private void ApplySearchFieldSurface()
+        {
+            var fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvSearchBoxFillBrush"];
+            var rule = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvSearchUnderlineBrush"];
+
+            ShellLibrarySearch.Background = fill;
+            ShellLibrarySearch.BorderBrush = rule;
+            ShellLibrarySearch.BorderThickness = new Thickness(0, 0, 0, 2);
+            ShellLibrarySearch.CornerRadius = new CornerRadius(4);
+
+            // The AutoSuggestBox's OWN surface is a template part, not the control. Its
+            // template hosts a TextBox, and THAT is what draws. Reaching it by type is the
+            // one route that does not depend on guessing a resource key or a part name.
+            var inner = FindDescendant<TextBox>(ShellLibrarySearch);
+
+            if (inner is not null)
+            {
+                inner.Background = fill;
+                inner.BorderBrush = rule;
+                inner.BorderThickness = new Thickness(0, 0, 0, 2);
+                inner.CornerRadius = new CornerRadius(4);
+            }
+        }
+
+        /// <summary>First descendant of the given type, or null.</summary>
+        private static T? FindDescendant<T>(Microsoft.UI.Xaml.DependencyObject root)
+            where T : Microsoft.UI.Xaml.DependencyObject
+        {
+            var count = VisualTreeHelper.GetChildrenCount(root);
+
+            for (var i = 0; i < count; i++)
+            {
+                var kid = VisualTreeHelper.GetChild(root, i);
+
+                if (kid is T hit)
+                {
+                    return hit;
+                }
+
+                var deeper = FindDescendant<T>(kid);
+
+                if (deeper is not null)
+                {
+                    return deeper;
+                }
+            }
+
+            return null;
+        }
+
         private void ShellLibrarySearch_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)

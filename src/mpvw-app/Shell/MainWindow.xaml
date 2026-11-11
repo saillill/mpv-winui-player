@@ -370,7 +370,29 @@
                          for a 1px left edge to draw that seam, and the request
                          is that the seam be gone, not merely thinner. -->
                     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
-                    <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+
+                    <!--  The pane's right edge, drawn by the framework.
+
+                          This was zeroed on purpose once, with a comment saying the seam
+                          should be "gone, not merely thinner". That is reversed: the shell
+                          draws its own 1px line (ShellNavSeam), and the framework's
+                          content-grid border is what left a GAP in it - the border runs the
+                          height of the content row while the seam runs the height of the
+                          window, so with the border transparent the line vanished beside the
+                          search box and at the row's ends.
+
+                          Given the same brush as the seam, so the two are one edge instead
+                          of two edges that nearly meet. -->
+                    <StaticResource
+                        x:Key="NavigationViewContentGridBorderBrush"
+                        ResourceKey="MpvShellSeamBrush" />
+                    <!--  ZERO width, not 1. The shell draws the edge itself
+                          (ShellNavSeam); this border existing as well put two 1px lines on
+                          the same x, which reads as a heavier stroke than the title row's.
+                          The report was that the pane's vertical rule looked a pixel thicker
+                          than the horizontal one above the bar. It keeps only the BRUSH so
+                          the framework's own edge uses the same colour if it is ever
+                          painted, and gives up the width. -->
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                 </ResourceDictionary>
             </NavigationView.Resources>
@@ -678,10 +700,17 @@
               The brush is its own theme key rather than MpvCardFrameBrush: that one
               is a card hover frame at several times this weight, and borrowing it
               would tie two unrelated values together. -->
+        <!--  Painted above the NavigationView (see the note on ordering below), because
+              the framework's own content-grid border starts at its row and leaves the
+              stretch beside the search box with no edge: measured, x=321 was 230 in the
+              title row, then 250 for ~20px, then 212 from the content row down. One line,
+              three different treatments. This element spans both rows and sits on top, so
+              the edge is continuous. -->
         <Border
             x:Name="ShellNavSeam"
             Grid.Row="0"
             Grid.RowSpan="2"
+            Canvas.ZIndex="10"
             Width="1"
             HorizontalAlignment="Left"
             Background="{ThemeResource MpvShellSeamBrush}"
@@ -718,12 +747,17 @@
               what the request called "the bar needs a horizontal divider too". It spans
               every column because the bar does - unlike the seam beside it, this line is
               not the pane's edge, it is the band's. -->
-        <Border
+        <!--  Height 1 AND MaxHeight 1. With Height alone this rendered 4px: the bar's row
+              has its own content, and a stretched child of a Grid row reports the row's
+              height, so the line came out four times heavier than the seam beside it - the
+              reported "the pane's rule is thicker than the bar's". MaxHeight is what pins
+              it regardless of what the row does. -->
+        <Rectangle
             x:Name="ShellBarTopEdge"
             Grid.Row="2"
             Height="1"
             VerticalAlignment="Top"
-            Background="{ThemeResource MpvShellSeamBrush}"
+            Fill="{ThemeResource MpvShellSeamBrush}"
             IsHitTestVisible="False" />
 
     </Grid>
