@@ -381,6 +381,13 @@ namespace mpv_winui
 
             ShellNavCornerPatch.Margin = new Thickness(width, 0, 0, 0);
             ShellNavCornerPatch.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Driven from here as well as from UpdateShellPaneChrome, because this runs
+            // once per composed frame and is therefore guaranteed to land AFTER the
+            // framework has applied its own visual state. Firing only on the state-change
+            // event lost the race: measured, the row stayed 0 tall and the key never
+            // rendered, because ListSizeCompact had not been applied when the event ran.
+            KeepPaneHeaderVisible(width > 0);
         }
 
         private void ShellNav_PaneOpened(NavigationView sender, object args)
@@ -590,45 +597,92 @@ namespace mpv_winui
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-            // The title row's two keys belong to the pane's block: with the pane
-            // gone there is nothing to toggle, so the hamburger goes with it and
-            // the back arrow stays (it is the way out of the playing page).
-            // **Always visible now.** It used to hide while the pane was expanded, on the
-            // reasoning that an open pane needs no opener - but the toggle now sits at the
-            // head of the pane column beside the product name, so hiding it left the row's
-            // first slot empty in the state the user is in most of the time. A key that is
-            // always in the same place is also the only kind worth learning.
-            // ONE key, TWO places: on the pane while the pane is there, in the title row
-            // once it is not.
+            // ONE key, TWO places. Which place is decided by the pane's display mode,
+            // not by whether the pane happens to be open.
             //
-            // Both run ShellPaneToggleButton_Click, so this is purely placement. The split
-            // is not cosmetic - with the pane on screen a hamburger in the title row sits
-            // outside the block it controls and reads as a separate, unexplained key, while
-            // the pane's own header is where the search field and every navigation item
-            // already live. When the pane is gone (the Minimal overlay shape closed) there
-            // is nothing to put it on, so it returns to the title row.
-            // Three states, three answers.
+            // The distinction matters because opening the pane means two different
+            // things in two different modes. In Compact the pane is a COLUMN that
+            // widens from 48 to 320 - so the key stays on the column, above the search
+            // field, where it is the control for the block it just widened and where
+            // the official player draws it. In Minimal the pane is a FLY-OUT over the
+            // content that leaves no column behind - so the key stays in the title row
+            // even while the fly-out is open, which is again where the official player
+            // keeps it. Reading IsPaneOpen instead of DisplayMode collapsed both
+            // hamburgers the moment the pane opened, leaving the pane with no way back
+            // except the same toggle twelve inches away in the other mode's position.
             //
-            //   rail (collapsed to CompactPaneLength) - the key sits ON the rail, above the
-            //   search box, because that is the block it opens and it is where the user
-            //   looks for it;
-            //   expanded - NO hamburger at all: the pane is already open, so a key whose only
-            //   job was to open it is an affordance for something that has happened;
-            //   no pane (Minimal overlay closed) - back to the title row, the only place left.
-            var isRail = paneWidth > 0 && !ShellNav.IsPaneOpen;
+            // Measured against the official player at 900 DIP: with the pane open as a
+            // column its header key sits at y=105..122, the search glyph at 172..195 and
+            // the first item at 254..281 - identical to the rail's numbers, because the
+            // header row and the search slot are the same in both shapes.
+            var mode = ShellNav.DisplayMode;
 
+            // No column at all: the playing page puts the pane away, and a closed Minimal
+            // fly-out leaves nothing behind either (MeasurePaneWidth answers 0 for both).
             var noPane = paneWidth <= 0;
 
-            ShellPaneToggleButtonInPane.Visibility = isRail
+            // A pane that is not on screen at all has no column to carry a key, so the
+            // title row is the only place left.
+            var inPane = !noPane && mode == NavigationViewDisplayMode.Compact;
+
+            var inTitleRow = noPane || mode == NavigationViewDisplayMode.Minimal;
+
+            // Expanded is the third answer: the pane is always open at its full width, so
+            // a key whose only job was to open it would be an affordance for something
+            // that has always already happened.
+
+            ShellPaneToggleButtonInPane.Visibility = inPane
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-
-            ShellPaneToggleButton.Visibility = noPane
+            ShellPaneToggleButton.Visibility = inTitleRow
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
             ApplyPaneToggleText();
+        }
+
+        /// <summary>
+        /// Re-opens the pane's header slot after the framework has emptied it.
+        ///
+        /// <para><b>Why this cannot be XAML.</b> The NavigationView template's
+        /// <c>ListSizeCompact</c> visual state carries
+        /// <c>Setter Target="PaneHeaderContentBorder.Visibility" Value="Collapsed"</c>
+        /// (measured in the framework's generic.xaml, line 17435 of the version this app
+        /// ships). That state is what makes the rail a rail, so in the rail the header slot
+        /// is always empty - and the rail is the one shape this key is drawn in. A
+        /// visual-state setter outranks a local value; the style resource that used to hold
+        /// <c>Visibility=Visible</c> therefore never had a chance, and in fact the template
+        /// does not read that resource key at all, so it was inert rather than losing a
+        /// precedence contest.</para>
+        ///
+        /// <para>Assigning the property after the state has been applied does win, because
+        /// a local value is written over the state's value. The state is re-applied on
+        /// every display-mode change, which is why this is called from
+        /// UpdateShellPaneChrome - the one method that already runs for each of those.</para>
+        ///
+        /// <para>The slot is hidden when the pane is, rather than forced visible: with no
+        /// column on screen there is nothing to put in it.</para>
+        /// </summary>
+        private void KeepPaneHeaderVisible(bool paneIsOnScreen)
+        {
+            if (FindByName(ShellNav, "PaneHeaderContentBorder") is not FrameworkElement header)
+            {
+                // The template has not been applied yet. This runs again on the next pane
+                // change, and the slot is not on screen until then either.
+                return;
+            }
+
+            var wanted = paneIsOnScreen
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            // Idempotent on purpose: the caller runs once per frame, and assigning a
+            // different value each time would invalidate layout every frame.
+            if (header.Visibility != wanted)
+            {
+                header.Visibility = wanted;
+            }
         }
 
         /// <summary>

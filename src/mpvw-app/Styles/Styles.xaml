@@ -1984,6 +1984,19 @@
          official's y. -->
     <x:Double x:Key="MpvShellTitleRowHeight">48</x:Double>
 
+    <!-- The pane header row's height, which is the rail's hamburger box.
+
+         This number is a vertical GAP, not a decoration: the header row is Auto, so
+         this is the whole distance between the pane's top edge and the search slot
+         below it. Measured against the official player (900 DIP, 175% scaling) the
+         hamburger glyph wants the search glyph 49px under it; at 48 this box left
+         58px, because the row was 8 DIP taller than the row the key is drawn in.
+
+         Changed here rather than with a Margin on the key: a margin moves the key
+         inside this row and leaves the row - and therefore the search slot, and
+         therefore every navigation item below it - exactly where it was. -->
+    <x:Double x:Key="MpvNavPaneHeaderRowHeight">36</x:Double>
+
     <!-- The same height in the type a RowDefinition takes; see
          MpvShellBarRowLength for why both exist. -->
     <GridLength x:Key="MpvShellTitleRowLength">48</GridLength>

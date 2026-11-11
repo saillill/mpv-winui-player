@@ -437,19 +437,6 @@
                     <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewPaneContentGridMargin">0,0,0,0</Thickness>
 
-                    <!--  Keep the pane header visible in the rail.
-
-                          The template's ListSizeCompact state collapses
-                          PaneHeaderContentBorder, which is the row ABOVE the search slot -
-                          exactly where the rail's own hamburger has to sit. A blank Style
-                          for that ContentControl restores the default Visibility, so the
-                          state setter no longer wins over it and the header renders in the
-                          rail as well as when expanded. -->
-                    <Style
-                        x:Key="NavigationViewPaneHeaderContentControlStyle"
-                        TargetType="ContentControl">
-                        <Setter Property="Visibility" Value="Visible" />
-                    </Style>
                 </ResourceDictionary>
             </NavigationView.Resources>
 
@@ -496,42 +483,53 @@
                   pane's measured size and make the label lag the animation, the defect
                   the Settings footer key already documents. -->
 
-            <NavigationView.PaneCustomContent>
-                <!--  The rail's hamburger, ABOVE the search slot.
+            <NavigationView.PaneHeader>
+                <!--  The pane's hamburger, in the header row ABOVE the search slot.
 
-                      PaneHeader would be the natural slot - the template lays it one row
-                      above the search area - but its compact state collapses it, and the
-                      style override that was supposed to restore it did not reach the
-                      template (same reachability problem the search field had). So the key
-                      goes in PaneCustomContent, which survives the rail, and is lifted one
-                      row with a negative bottom margin: PaneCustomContent sits BELOW the
-                      search area (Grid.Row=4 against the search's 3), and the user's
-                      arrangement puts this key above it.
+                      This is the framework's own PaneHeader (PaneContentGrid row 2), one
+                      row above the search area (row 3, the AutoSuggestBox slot). The
+                      official player puts the key in exactly that row, and the order it
+                      produces - hamburger, then search, then the sections - is the thing
+                      being copied. A key BELOW the search box reads as a sibling of the
+                      navigation items instead, which is what this one did.
 
-                      The -8/8 margin pair pulls the key toward the search button above it and
-                      pushes the gap below it wider, so it groups with the search rather than
-                      with the navigation list. Measured before: 43px above the search glyph
-                      and 44px below the last of it - equidistant, which reads as belonging to
-                      neither. The pair cancels in the flow, so nothing beneath moves.
+                      It used to live in PaneCustomContent, which is row 4 - below the
+                      search. A negative margin lifted it into the header's row, and that
+                      is why changing the gap with Margin only ever translated the key
+                      inside its own row: the row itself sat on the right side of the
+                      search by accident, not by layout.
 
-                      Hidden unless the pane is a rail; UpdateShellPaneChrome owns that. -->
-                <!--  The -48 lift puts this row above the search button; the 48 that
-                      follows cancels it in the flow, so the rows below keep their place.
-                      Without the bottom half the key would overlap the search button -
-                      measured, both were drawing at y=115 before the margin was balanced. -->
+                      The obstacle is PaneHeaderContentBorder, which the template's
+                      ListSizeCompact state sets to Collapsed - emptying this slot in
+                      exactly the state the key exists for. It is re-asserted at runtime by
+                      KeepPaneHeaderVisible. The style override this markup used to carry
+                      could never do that job: measured, the framework template never reads
+                      that resource key, so it was a no-op and its failure was recorded as
+                      "PaneHeader cannot be used in the rail" - which was wrong.
+
+                      Width is the rail's, so this key's box matches the search button's
+                      box directly below it and the two form one column.
+
+                      The padding is written out instead of taking MpvCompactButtonPadding
+                      (8,4) because the bottom is 6: the glyph sits two pixels too low
+                      against the reference otherwise, and an asymmetric padding is the
+                      only lever that moves the glyph INSIDE the box. A margin moves the
+                      box, and the box's height IS the row height here - so any vertical
+                      margin would drag the search slot and every navigation item with it.
+
+                      Hidden unless the pane is a column; UpdateShellPaneChrome owns it. -->
                 <Button
                     x:Name="ShellPaneToggleButtonInPane"
                     Width="{StaticResource MpvNavPaneRailWidth}"
-                    Height="{StaticResource MpvShellTitleRowHeight}"
-                    Padding="{StaticResource MpvCompactButtonPadding}"
+                    Height="{StaticResource MpvNavPaneHeaderRowHeight}"
+                    Padding="8,4,8,6"
                     HorizontalAlignment="Left"
                     Background="Transparent"
                     BorderThickness="0"
                     Click="ShellPaneToggleButton_Click">
                     <FontIcon FontSize="{StaticResource MpvPopupIconSize}" Glyph="&#xE700;" />
-
                 </Button>
-            </NavigationView.PaneCustomContent>
+            </NavigationView.PaneHeader>
 
             <NavigationView.AutoSuggestBox>
                 <AutoSuggestBox
