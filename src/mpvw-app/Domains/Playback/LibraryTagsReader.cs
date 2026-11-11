@@ -2,6 +2,7 @@ namespace mpv_winui.Domains.Playback
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Windows.Storage;
@@ -58,10 +59,38 @@ namespace mpv_winui.Domains.Playback
 
                 var properties = await file.Properties.GetMusicPropertiesAsync().AsTask().ConfigureAwait(false);
 
+                var shellArtist = MusicTagText.FirstArtist(properties.Artist);
+
+                var shellAlbumArtist = MusicTagText.FirstArtist(properties.AlbumArtist);
+
+                // The property store does not always answer for ARTIST. Measured on this
+                // machine: a FLAC whose performer frames are present and correct - TagLib
+                // reads them, the album editor displays them, Explorer lists them -
+                // comes back from GetMusicPropertiesAsync with Artist null while Album
+                // from the same call is right. Every track then showed "unknown artist"
+                // even though nothing was wrong with the file.
+                //
+                // So when the store has no opinion the file itself is asked. TagLib is
+                // not the bulk reader here - it opens and parses - which is why this runs
+                // only for the files the store could not answer for.
+                var (tagArtist, tagAlbumArtist) = shellArtist.Length == 0 || shellAlbumArtist.Length == 0
+                    ? ReadArtistsFromFile(path)
+                    : (string.Empty, string.Empty);
+
+                if (shellArtist.Length == 0)
+                {
+                    shellArtist = tagArtist;
+                }
+
+                if (shellAlbumArtist.Length == 0)
+                {
+                    shellAlbumArtist = tagAlbumArtist;
+                }
+
                 return new MusicTags(
                     properties.Album ?? string.Empty,
-                    properties.Artist ?? string.Empty,
-                    properties.AlbumArtist ?? string.Empty,
+                    shellArtist,
+                    shellAlbumArtist,
                     properties.Genre is { Count: > 0 } genres
                         ? string.Join(", ", genres)
                         : string.Empty,
@@ -82,6 +111,39 @@ namespace mpv_winui.Domains.Playback
                 // Missing file, no property handler for the container, a drive
                 // that went away mid-scan: all of them mean "no tags".
                 return MusicTags.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Performer and album-artist straight out of the file, for the files the
+        /// property store will not answer for.
+        ///
+        /// <para>Returns empty strings rather than throwing: this is a fallback, and a
+        /// container TagLib cannot parse must simply leave the caller with whatever the
+        /// store said. Performer frames are joined with the same " / " the tag writer
+        /// uses, and then reduced to one name by <see cref="MusicTagText.FirstArtist"/>
+        /// so both sources are shaped identically.</para>
+        /// </summary>
+        private static (string Artist, string AlbumArtist) ReadArtistsFromFile(string path)
+        {
+            try
+            {
+                using var file = TagLib.File.Create(path);
+
+                var performer = string.Join(
+                    " / ",
+                    file.Tag.Performers.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+                var albumArtist = file.Tag.FirstAlbumArtist ?? string.Empty;
+
+                return (
+                    MusicTagText.FirstArtist(performer),
+                    MusicTagText.FirstArtist(albumArtist));
+            }
+            catch (Exception)
+            {
+                // Unreadable container: the store's answer, possibly empty, stands.
+                return (string.Empty, string.Empty);
             }
         }
 

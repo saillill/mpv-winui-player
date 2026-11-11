@@ -179,6 +179,26 @@
             </TitleBar.LeftHeader>
         </TitleBar>
 
+        <!--  The pane's column, painted UNDER the NavigationView.
+
+              The framework gives its pane root a rounded top corner, and against a pane
+              that runs to the window's top edge that curve lets the backdrop through as a
+              dark notch. Zeroing the framework's radius did nothing - the resource name it
+              reads is not one this app can see - so the notch is closed from underneath
+              instead: with pane colour behind the corner, a rounded corner is
+              indistinguishable from a square one.
+
+              Width follows the pane exactly, from the same place as the seam, so in the
+              overlay shape (where the pane floats over the content) this is zero wide and
+              paints nothing. Visibility follows too. -->
+        <Border
+            x:Name="ShellNavColumn"
+            Grid.Row="1"
+            HorizontalAlignment="Left"
+            Background="{ThemeResource MpvShellPaneBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
         <NavigationView
             x:Name="ShellNav"
             Grid.Row="1"
@@ -258,6 +278,40 @@
                             <StaticResource
                                 x:Key="NavigationViewExpandedPaneBackground"
                                 ResourceKey="MpvShellPaneBrush" />
+
+                            <!--  See the Light dictionary: square pane corners, and a
+                                  search box that is the pane's surface rather than a white
+                                  field floating in it. -->
+                            <!--  The pane's top corners.
+
+                                  NavigationView gives its pane root a rounded top-left and
+                                  top-right corner. Against a pane that now runs to the
+                                  window's top edge those corners showed as dark slivers
+                                  wherever the curve cut inside the surface - the residue
+                                  the request called "the old L-shaped split's rounded
+                                  corners are still there". The pane is a rectangle here,
+                                  so the radius is zero. -->
+                            <CornerRadius x:Key="NavigationViewPaneRootCornerRadius">0</CornerRadius>
+                            <CornerRadius x:Key="SplitViewPaneRootCornerRadius">0</CornerRadius>
+
+                            <!--  The search box is the pane's slot, not a card sitting in
+                                  it. The framework draws an AutoSuggestBox as a filled
+                                  rounded field with a border and a focus underline, which
+                                  inside this pane reads as a rounded white box with a white
+                                  line under it - the "search box still has a leftover
+                                  rounded frame and a white divider" report. It becomes the
+                                  pane's own surface: no fill, no border, no underline. -->
+                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                            <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="Transparent" />
+                            <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">0</Thickness>
+                            <SolidColorBrush x:Key="NavigationViewPaneSearchButtonBackground" Color="Transparent" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Light">
                             <StaticResource
@@ -266,6 +320,37 @@
                             <StaticResource
                                 x:Key="NavigationViewExpandedPaneBackground"
                                 ResourceKey="MpvShellPaneBrush" />
+
+                            <!--  The pane's top corners.
+
+                                  NavigationView gives its pane root a rounded top-left and
+                                  top-right corner. Against a pane that now runs to the
+                                  window's top edge those corners showed as dark slivers
+                                  wherever the curve cut inside the surface - the residue
+                                  the request called "the old L-shaped split's rounded
+                                  corners are still there". The pane is a rectangle here,
+                                  so the radius is zero. -->
+                            <CornerRadius x:Key="NavigationViewPaneRootCornerRadius">0</CornerRadius>
+                            <CornerRadius x:Key="SplitViewPaneRootCornerRadius">0</CornerRadius>
+
+                            <!--  The search box is the pane's slot, not a card sitting in
+                                  it. The framework draws an AutoSuggestBox as a filled
+                                  rounded field with a border and a focus underline, which
+                                  inside this pane reads as a rounded white box with a white
+                                  line under it - the "search box still has a leftover
+                                  rounded frame and a white divider" report. It becomes the
+                                  pane's own surface: no fill, no border, no underline. -->
+                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                            <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="Transparent" />
+                            <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">0</Thickness>
+                            <SolidColorBrush x:Key="NavigationViewPaneSearchButtonBackground" Color="Transparent" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="HighContrast">
                             <StaticResource
@@ -583,9 +668,12 @@
                   anywhere below it: the NavigationView painted over it. Same shape
                   as the card hover frame that used to sit behind its thumbnail -
                   in the tree, reporting Visible, no pixels on screen.
-                * Grid.RowSpan spans all three rows, so the edge is the whole
-                  window's, not one row's decoration. Its Visibility follows the
-                  pane, because behind the player bar the line would cross the video.
+                * Grid.RowSpan covers the title row and the content row, NOT the
+                  bar. The bar is a separate band with its own fill, and a vertical
+                  divider cutting through it reads as a layout mistake - measured:
+                  the request was that the pane's edge stop where the bar starts.
+                * Its Visibility follows the pane, so a closed or overlay pane has
+                  no edge drawn for it.
 
               The brush is its own theme key rather than MpvCardFrameBrush: that one
               is a card hover frame at several times this weight, and borrowing it
@@ -593,9 +681,24 @@
         <Border
             x:Name="ShellNavSeam"
             Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="2"
             Width="1"
             HorizontalAlignment="Left"
+            Background="{ThemeResource MpvShellSeamBrush}"
+            IsHitTestVisible="False" />
+
+        <!--  The bar's own top edge, across the whole window.
+
+              A horizontal rule is what separates the bar from the content above it;
+              without one the bar's slightly different fill is the only clue, which is
+              what the request called "the bar needs a horizontal divider too". It spans
+              every column because the bar does - unlike the seam beside it, this line is
+              not the pane's edge, it is the band's. -->
+        <Border
+            x:Name="ShellBarTopEdge"
+            Grid.Row="2"
+            Height="1"
+            VerticalAlignment="Top"
             Background="{ThemeResource MpvShellSeamBrush}"
             IsHitTestVisible="False" />
 

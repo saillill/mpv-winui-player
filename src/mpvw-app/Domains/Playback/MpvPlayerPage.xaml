@@ -12,7 +12,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:pc="using:mpv_winui.Domains.Playback"
     xmlns:preview="using:mpv_winui.Domains.Playback.BuiltInPreview"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    SizeChanged="Page_SizeChanged">
 
     <Page.Resources>
         <MenuFlyout x:Key="PlaylistContextMenu">
@@ -2522,7 +2523,6 @@
             <Grid
                 x:Name="AlbumHost"
                 Canvas.ZIndex="3"
-                SizeChanged="Hero_HostSizeChanged"
                 Background="{ThemeResource MpvShellContentBrush}"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
@@ -2776,7 +2776,6 @@
                 <Grid
                     x:Name="ArtistHost"
                     Grid.RowSpan="2"
-                    SizeChanged="Hero_HostSizeChanged"
                     Canvas.ZIndex="4"
                     Padding="{StaticResource MpvLibraryHostPadding}"
                     Background="{ThemeResource MpvShellContentBrush}"

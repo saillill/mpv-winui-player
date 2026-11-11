@@ -27,6 +27,7 @@
 
     <ItemGroup>
         <Compile Include="..\..\src\mpvw-app\Platform\FileSystem\FileService.cs" Link="FileSystem\FileService.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Playback\MusicTagText.cs" Link="Player\MusicTagText.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\SongTagEdit.cs" Link="Library\SongTagEdit.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\SongTagWriter.cs" Link="Library\SongTagWriter.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\AlbumTagWriter.cs" Link="Library\AlbumTagWriter.cs" />

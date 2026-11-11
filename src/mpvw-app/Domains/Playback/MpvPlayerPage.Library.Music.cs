@@ -1081,47 +1081,70 @@ namespace mpv_winui.Domains.Playback
             RebuildOverflowMenu(ArtistOverflowButton, ArtistShuffleButton, ArtistAddToButton);
         }
 
-        /// <summary>Which size tier the hero blocks are drawn at right now.</summary>
-        private bool? _heroWide;
+        /// <summary>The hero's last applied top scale, for the sub-pixel guard.</summary>
+        private double _heroScale = 1;
 
         /// <summary>
-        /// Switches both heroes between their two size tiers.
+        /// Scales both heroes continuously with the window, instead of snapping between
+        /// two sizes.
         ///
-        /// <para><b>Driven by the CONTENT width, not the window's.</b> The pane opens and
-        /// closes at an unchanged window size, so the column these blocks sit in changes
-        /// while the window does not - a window-width test would resize the title and
-        /// leave the space around it alone.</para>
+        /// <para><b>The endpoints are the two reference widths.</b> 813 is where the wide
+        /// sizes were measured, 495 where the narrow ones were, and both still render at
+        /// exactly those measured sizes. A window in between gets a proportional block
+        /// rather than a jump.</para>
         ///
-        /// <para><b>The tier is latched.</b> Assigning a FontSize inside SizeChanged
-        /// re-triggers layout; doing it on every pass is the shape of loop this file has
-        /// lost time to before. The method returns immediately unless the answer actually
-        /// changed, which also makes it safe to call from anywhere.</para>
+        /// <para><b>The width comes from the WINDOW, not from this page.</b> The page is
+        /// not width-constrained by its parent: measured at a 700 DIP window it reported
+        /// an ActualWidth of 1021, because the action row (which refuses to shrink) holds
+        /// it wider than the visible area. Scaling from that number means scaling from a
+        /// figure the content itself inflates - and it is why an earlier attempt appeared
+        /// to react and then snap back: the page's own width changed again once the row
+        /// had folded, which is a consequence of the size rather than the size.
+        /// <c>XamlRoot.Size</c> is the window's logical size and does not care what the
+        /// content wants.</para>
         ///
-        /// <para>Both heroes are switched together even though only one is on screen: they
-        /// are the same block on two pages, and letting them disagree would make the
-        /// tier depend on which page you had visited.</para>
+        /// <para><b>Eased, not linear.</b> A square root over the same span gives up size
+        /// slowly while there is room and faster as it runs out, which is what a reader
+        /// perceives as smooth; the endpoints are unchanged, so this is invisible in the
+        /// two reference states and only affects what lies between them.</para>
         /// </summary>
-        private void ApplyHeroTier(double contentWidth)
+        private void ApplyHeroScale(double windowWidth)
         {
-            var threshold = (double)Application.Current.Resources["MpvHeroTierThreshold"];
-
-            var wide = contentWidth >= threshold;
-
-            if (_heroWide == wide)
+            if (windowWidth <= 0)
             {
                 return;
             }
 
-            _heroWide = wide;
+            var wide = (double)Application.Current.Resources["MpvHeroTierThreshold"];
 
-            var title = (double)Application.Current.Resources[
-                wide ? "MpvHeroTitleFontSizeWide" : "MpvHeroTitleFontSizeNarrow"];
+            var narrow = (double)Application.Current.Resources["MpvHeroScaleFloorWidth"];
 
-            var subtitle = (double)Application.Current.Resources[
-                wide ? "MpvHeroSubtitleFontSizeWide" : "MpvHeroSubtitleFontSizeNarrow"];
+            // The endpoints are reference CONTENT widths (813 / 495) but the parameter is
+            // the whole window. The pane overlays at these sizes rather than taking a
+            // column, so the difference is only the bar's padding - small enough that the
+            // window width is the right number to interpolate on, and it is what the user
+            // actually drags.
+            var progress = Math.Clamp((windowWidth - narrow) / Math.Max(wide - narrow, 1), 0, 1);
 
-            var art = (double)Application.Current.Resources[
-                wide ? "MpvHeroArtSizeWide" : "MpvHeroArtSizeNarrow"];
+            var eased = Math.Sqrt(progress);
+
+            double Res(string key) => (double)Application.Current.Resources[key];
+
+            var title = Lerp(Res("MpvHeroTitleFontSizeNarrow"), Res("MpvHeroTitleFontSizeWide"), eased);
+            var subtitle = Lerp(Res("MpvHeroSubtitleFontSizeNarrow"), Res("MpvHeroSubtitleFontSizeWide"), eased);
+            var art = Lerp(Res("MpvHeroArtSizeNarrow"), Res("MpvHeroArtSizeWide"), eased);
+
+            // A quarter of a point is below anything a reader can see and well above the
+            // noise a layout pass produces, so this is what stops the re-entrant loop that
+            // assigning font sizes inside a layout notification would otherwise start.
+            var scale = title / Math.Max(Res("MpvHeroTitleFontSizeWide"), 1);
+
+            if (Math.Abs(scale - _heroScale) < 0.002)
+            {
+                return;
+            }
+
+            _heroScale = scale;
 
             AlbumDetailTitle.FontSize = title;
             ArtistDetailName.FontSize = title;
@@ -1130,22 +1153,42 @@ namespace mpv_winui.Domains.Playback
             ArtistStats.FontSize = subtitle;
 
             // The cover is a Grid whose child image fills it, so the slot's size is what
-            // moves the picture; the portrait is a single Border.
+            // moves the picture; the portrait is a single Border. The portrait is a disc,
+            // so its radius has to stay half its size or it becomes a rounded square.
             AlbumArtworkSlot.Width = art;
             AlbumArtworkSlot.Height = art;
 
             ArtistPortraitDisc.Width = art;
             ArtistPortraitDisc.Height = art;
 
-            // The portrait is a disc: its radius has to stay half its size or it turns
-            // into a rounded square the moment the tier changes.
             ArtistPortraitDisc.CornerRadius = new CornerRadius(art / 2);
         }
 
-        /// <summary>Re-applies the tier from whichever host changed size.</summary>
-        private void Hero_HostSizeChanged(object sender, SizeChangedEventArgs e)
+        private static double Lerp(double from, double to, double t) => from + ((to - from) * t);
+
+        /// <summary>
+        /// The one place the hero scale is driven from: the page, reading the window.
+        /// </summary>
+        private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            ApplyHeroTier(e.NewSize.Width);
+            // DIP, not pixels. XamlRoot.Size is reported in PHYSICAL pixels: measured 964
+            // at 175% scaling on a 980 px window, and the style tokens this feeds are all
+            // in DIP. Dividing by RasterizationScale is what makes the threshold mean the
+            // number it says - without it the scale sat pinned at 1.0 because every real
+            // window was "wider" than 813 by a factor of the display's scaling.
+            var root = XamlRoot;
+
+            if (root is null)
+            {
+                return;
+            }
+
+            var width = root.Size.Width / Math.Max(root.RasterizationScale, 0.01);
+
+            if (width > 0)
+            {
+                ApplyHeroScale(width);
+            }
         }
 
         /// <summary>

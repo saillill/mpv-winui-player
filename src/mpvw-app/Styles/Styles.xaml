@@ -1840,7 +1840,19 @@
          closes at a fixed window size, so the content column changes without the window
          doing anything. 640 sits between the two reference widths (813 and 495) and is
          the number the shell already treats as the content floor. -->
-    <x:Double x:Key="MpvHeroTierThreshold">640</x:Double>
+    <!-- The two ends of the hero's scale, in CONTENT-AREA width, and they are the two
+         reference widths themselves: 813 is where the wide sizes were measured and 495
+         where the narrow ones were. Between them the block interpolates, so both
+         reference screenshots still render at exactly the sizes measured from them and
+         every width in between gets a proportionally sized block instead of a jump.
+
+         These were 640 / 360 first, which was wrong in a way only measuring caught: the
+         content area is the WINDOW's width minus chrome (the pane overlays at these
+         sizes, it does not take a column), so a 900 DIP window already gives a 889 DIP
+         content area. With a 640 ceiling the scale sat pinned at 1.0 for every window
+         the user could make, and the block never shrank at all. -->
+    <x:Double x:Key="MpvHeroTierThreshold">813</x:Double>
+    <x:Double x:Key="MpvHeroScaleFloorWidth">495</x:Double>
     <x:Double x:Key="MpvHeroTitleFontSizeWide">40</x:Double>
     <x:Double x:Key="MpvHeroTitleFontSizeNarrow">28</x:Double>
     <x:Double x:Key="MpvHeroSubtitleFontSizeWide">20</x:Double>

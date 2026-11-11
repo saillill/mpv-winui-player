@@ -390,6 +390,14 @@ namespace mpv_winui
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
+            // Same number, same frame. The backing under the NavigationView has to be the
+            // pane's width, or the rounded corner it exists to hide comes back.
+            ShellNavColumn.Width = paneWidth;
+
+            ShellNavColumn.Visibility = paneWidth > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
             // The title row's two keys belong to the pane's block: with the pane
             // gone there is nothing to toggle, so the hamburger goes with it and
             // the back arrow stays (it is the way out of the playing page).
