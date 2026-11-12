@@ -2114,12 +2114,12 @@
           rather than beside the icon. A negative top margin moves the glyphs, and only
           the glyphs, back onto the icon's centre.
 
-          The negative offset was then removed again: with the glyphs centred the title read
-          as sitting ABOVE the icon's optical centre even though the two ink boxes matched,
-          because a Latin cap-height block looks high when its bounding box is centred on a
-          round disc. The margin is back to 11,0,0,0 and the title sits 3px lower than the
-          matched-bounding-box position, which is where it reads level. -->
-    <Thickness x:Key="MpvShellTitleMargin">11,0,0,0</Thickness>
+          Zero was then measured to be one pixel too far the other way - the title read as
+          sagging under the icon - so the margin is -1: the ink sits at centre 24.5 against
+          the icon's 23.5, one pixel low, which is where the two read level. The exact
+          bounding-box match at -3 was worse, not better: a Latin cap-height block centred on
+          a round disc looks high, so the useful answer is a measured one-pixel bias. -->
+    <Thickness x:Key="MpvShellTitleMargin">11,-1,0,0</Thickness>
 
     <!-- The hero block's two tiers: the album page's cover + title + subtitle, and the
          artist page's portrait + name + stats line.

@@ -84,15 +84,21 @@
                   glyphs were 1.5px HIGH. The line box and the glyphs are different things,
                   and equal padding only centres the line box.
 
-                  The numbers below are the measured correction: 8 above and 4 below moves the
-                  ink down by 2px, which puts it on the box's centre.
+                  8/4 centred the glyphs but left the CARET low, and the caret is the thing
+                  the eye reads as the field's content: measured at that setting, the box was
+                  y 5..34 (centre 19.5), the glyphs y 15..26 (centre 20.5) and the caret
+                  y 13..31 (centre 22.0) - a 19px bar sitting 2.5px low. 7/5 lifts both by one
+                  pixel, which halves the glyph error and brings the caret to 21.0. The caret
+                  cannot be moved on its own: it is drawn by the ScrollViewer that hosts the
+                  text, positioned from this padding and VerticalContentAlignment, and the
+                  template exposes no part for it.
 
                   The two add up to the same 12 the symmetric 6/6 did, and that is the point:
                   8 and 5 was tried first and made the FIELD one pixel taller, because the
                   field's height is its content plus this padding - so a correction that adds
                   to the top has to come off the bottom or it moves the box and its rule
                   instead of the text in it. -->
-            <Thickness x:Key="TextControlThemePadding">10,8,6,4</Thickness>
+            <Thickness x:Key="TextControlThemePadding">10,7,6,5</Thickness>
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
 
             <Color x:Key="SystemAccentColor">#FF8B3A9B</Color>
