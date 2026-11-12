@@ -1156,11 +1156,24 @@
              Layer 1 is the library skeleton, which covers the video with an
              opaque surface while nothing is playing. Covering rather than
              swapping is the whole trick - it means the switch has no opinion
-             about layer 0 at all. -->
+             about layer 0 at all.
+
+             Neither layer paints the content colour - the SHELL does. This
+             host used to carry an opaque MpvShellContentBrush, and one opaque
+             fill across the whole area is enough to hide a system backdrop
+             completely, which is why the window had no Mica here while the
+             settings window did even though both set the same backdrop.
+
+             Transparent rather than absent, for hit-testing: an element with no
+             brush is not hit-testable, and then a click on blank library space
+             would fall through to the video underneath and toggle playback.
+             The shell now chooses between its own opaque base and its veil over
+             the backdrop - see MainWindow_Style.ApplyShellBackdropVeil - so the
+             colour follows the backdrop in one place instead of two. -->
         <Grid
             x:Name="ContentHost"
             Grid.Row="1"
-            Background="{ThemeResource MpvShellContentBrush}">
+            Background="Transparent">
 
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -1192,11 +1205,20 @@
                 IsOpen="False" />
 
             <!-- No drop handlers here any more: the page owns them now (see
-                 PageRoot). VideoContainer keeps its dark tint so a letterboxed
-                 picture still has a defined edge inside the swap chain. -->
+                 PageRoot).
+
+                 The dark tint that gives a letterboxed picture a defined edge
+                 inside the swap chain moved onto VideoSurfaceBase below, because
+                 it must NOT be painted while nothing is loaded: thirty per cent
+                 black over the shell's veil is enough to turn a system backdrop
+                 muddy, and an idle stage is exactly where the backdrop is meant
+                 to be seen. RefreshStageSurfaces is what switches it. -->
             <Grid
                 x:Name="VideoContainer"
-                Background="{ThemeResource SmokeFillColorDefaultBrush}">
+                Background="Transparent">
+                <Grid
+                    x:Name="VideoSurfaceBase"
+                    Background="{ThemeResource SmokeFillColorDefaultBrush}" />
                 <SwapChainPanel
                     x:Name="PlayerView"
                     ContextRequested="PlayerView_ContextRequested">
@@ -1285,10 +1307,27 @@
                 </Border>
             </Grid>
 
+            <!-- The one state a system backdrop cannot survive: the user went
+                 back to the library while something is still playing. Every
+                 list surface here is transparent so the backdrop can show
+                 through it, and the picture lives INSIDE this page rather than
+                 behind it - so without a fill of its own the video would show
+                 through the list. Opaque, above VideoContainer and below
+                 LibraryHost (no Canvas.ZIndex: declared after the video, so it
+                 paints over it; the library's 1 puts that back on top), and it
+                 paints exactly the colour the hosts used to carry themselves. -->
+            <Grid
+                x:Name="StageCover"
+                Background="{ThemeResource MpvShellContentBrush}"
+                Visibility="Collapsed" />
+
+            <!-- Transparent, so the shell's own surfaces - an opaque base, or a
+                 veil over the system backdrop - are what colour the library.
+                 See the note on ContentHost and the one on StageCover. -->
             <Grid
                 x:Name="LibraryHost"
                 Canvas.ZIndex="1"
-                Background="{ThemeResource MpvShellContentBrush}"
+                Background="Transparent"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -2520,10 +2559,11 @@
                  Canvas.ZIndex 3 puts it above both the library and the music
                  page: it is opened from the library, and closing it must reveal
                  whichever surface was underneath. -->
+            <!-- Transparent for the same reason as LibraryHost. -->
             <Grid
                 x:Name="AlbumHost"
                 Canvas.ZIndex="3"
-                Background="{ThemeResource MpvShellContentBrush}"
+                Background="Transparent"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -2773,12 +2813,15 @@
 
                       Above AlbumHost (3) and MusicHost (2): an artist page is drawn over the
                       library wall, and an album opened from it is drawn over the artist. -->
+                <!-- Transparent for the same reason as LibraryHost; the 38 DIP
+                     it pads by used to inset its fill, and the surfaces behind
+                     it now paint the same colour the fill did. -->
                 <Grid
                     x:Name="ArtistHost"
                     Grid.RowSpan="2"
                     Canvas.ZIndex="4"
                     Padding="{StaticResource MpvLibraryHostPadding}"
-                    Background="{ThemeResource MpvShellContentBrush}"
+                    Background="Transparent"
                     Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

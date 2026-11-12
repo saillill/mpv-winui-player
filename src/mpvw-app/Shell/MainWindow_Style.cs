@@ -45,16 +45,44 @@ namespace mpv_winui
         /// wins. With a backdrop the veils win, and the wallpaper tints them.
         /// The RELATIONSHIP between the three blocks - pane darkest, content
         /// lightest, bar between - is identical in both sets.
+        ///
+        /// Four surfaces, and each one is a pair: Body carries the right-hand
+        /// part of the title row, the content view carries the band above the
+        /// page, the content base is the fill the page itself sees, and the bar
+        /// is the third block. The PANE is deliberately not in this list - a
+        /// fly-out pane showing the desktop through it is the one thing the
+        /// requirement rules out, and it stays opaque in both sets.
         /// </summary>
-                private void ApplyShellBackdropVeil()
+        private void ApplyShellBackdropVeil()
         {
-            // Nothing to switch any more: see the note on ShellContentView.
-            //
-            // This method's name is kept because two call sites reference it -
-            // the theme/backdrop override and the settings change handler - and
-            // removing those is a change to code that is otherwise correct. It
-            // is deliberately empty, with the reason written down rather than
-            // the method quietly deleted.
+            var hasBackdrop = _styleManager?.HasBackdrop == true;
+
+            SwitchSurface(ShellBodyBase, !hasBackdrop);
+            SwitchSurface(ShellBodyVeil, hasBackdrop);
+            SwitchSurface(ShellContentBase, !hasBackdrop);
+            SwitchSurface(ShellContentVeil, hasBackdrop);
+            ApplyShellBarSurfaces();
+        }
+
+        /// <summary>
+        /// The bar, which has one condition more than the other three: full
+        /// window hides its surface entirely, because there the bar floats over
+        /// the picture and its own gradient is what separates it from the video.
+        /// Two callers set that condition (ChangeFullWindow both ways), so it is
+        /// kept in a field and this is the single place that turns it plus the
+        /// backdrop into two Visibilities.
+        /// </summary>
+        private void ApplyShellBarSurfaces()
+        {
+            var hasBackdrop = _styleManager?.HasBackdrop == true;
+
+            SwitchSurface(ShellBarSolid, _shellBarSurfacesAllowed && !hasBackdrop);
+            SwitchSurface(ShellBarVeil, _shellBarSurfacesAllowed && hasBackdrop);
+        }
+
+        private static void SwitchSurface(UIElement surface, bool visible)
+        {
+            surface.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
 
 private void MainWindow_SettingChanged(string key, object? value)

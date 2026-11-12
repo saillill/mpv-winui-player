@@ -2326,6 +2326,7 @@ namespace mpv_winui.Domains.Playback
             // that way.
             _playbackActive = false;
             PlayerControl.SetTransportEnabled(false);
+            RefreshStageSurfaces();
             SetLibraryVisible(true);
 
             // Playback has just ended, so the history on disk has changed.
@@ -2381,6 +2382,7 @@ namespace mpv_winui.Domains.Playback
                 _libraryIdleTimer.Stop();
                 var wasPlaying = _playbackActive;
                 _playbackActive = true;
+                RefreshStageSurfaces();
 
                 // A new session (nothing was playing) always shows the video;
                 // an advance inside a session respects the withdrawal.
@@ -2792,6 +2794,7 @@ namespace mpv_winui.Domains.Playback
         {
             var wasVisible = _libraryVisible;
             _libraryVisible = visible;
+            RefreshStageSurfaces();
 
             // Every transition of the one flag that decides whether the picture or
             // the library is on screen. Renamed to the PlayChain logger so a reader

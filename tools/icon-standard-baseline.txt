@@ -10,13 +10,12 @@ src/mpvw-app/Domains/MpvConf/MpvConfEditorPage.xaml:143:RAW-SIZE
 src/mpvw-app/Domains/MpvConf/MpvConfEditorPage.xaml:158:RAW-SIZE
 src/mpvw-app/Domains/MpvConf/Option/MpvConfOptionControl.xaml:84:RAW-SIZE
 src/mpvw-app/Domains/MpvConf/Option/MpvConfOptionControl.xaml:99:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2477:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2483:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3497:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3539:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3545:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:53:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2438:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2444:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2550:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3454:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3496:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3502:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:71:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:97:RAW-SIZE
 src/mpvw-app/Domains/Playlist/WatchHistoryControl.xaml:63:RAW-SIZE
@@ -37,6 +36,3 @@ src/mpvw-app/Domains/Settings/SettingsPage.xaml:755:RAW-SIZE
 src/mpvw-app/Domains/Settings/SettingsWindow.xaml:163:RAW-SIZE
 src/mpvw-app/Domains/Settings/SettingsWindow.xaml:201:RAW-SIZE
 src/mpvw-app/Domains/Settings/SettingsWindow.xaml:226:RAW-SIZE
-src/mpvw-app/Shell/MainWindow.xaml:171:RAW-SIZE
-src/mpvw-app/Shell/MainWindow.xaml:414:RAW-SIZE
-src/mpvw-app/Shell/MainWindow.xaml:352:RAW-SIZE

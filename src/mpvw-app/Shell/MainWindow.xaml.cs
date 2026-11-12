@@ -2220,11 +2220,25 @@ namespace mpv_winui
         /// Whether the status bar paints a surface at all. Full window hides it,
         /// because there the bar floats over the picture and its own gradient is
         /// the only thing separating it from the video.
+        ///
+        /// One of the bar's TWO conditions. The other is whether a backdrop is in
+        /// play, and that one is decided in MainWindow_Style.ApplyShellBackdropVeil.
+        /// Both live in that method so there is one writer per Visibility: this
+        /// only records the condition and asks it to run again, otherwise entering
+        /// full window with a backdrop would show the veil the backdrop set chose
+        /// and leaving it would hide both.
         /// </summary>
         private void SetShellBarSurfacesVisible(bool visible)
         {
-            ShellBarSolid.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            _shellBarSurfacesAllowed = visible;
+            ApplyShellBarSurfaces();
         }
+
+        /// <summary>
+        /// The full-window half of the bar's surface condition; see
+        /// <see cref="SetShellBarSurfacesVisible"/>. True outside full window.
+        /// </summary>
+        private bool _shellBarSurfacesAllowed = true;
 
         private string _lastMediaTitle = PackageHelper.AppName;
 

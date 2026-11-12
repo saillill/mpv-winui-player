@@ -34,9 +34,7 @@
          the status bar - are veiled in code, because "veil or solid" is a
          runtime question: it depends on whether a backdrop is actually in play.
          See MainWindow_Style.ApplyShellBackdropVeil. -->
-    <Grid
-        x:Name="Body"
-        Background="{ThemeResource MpvShellContentBrush}">
+    <Grid x:Name="Body">
         <Grid.RowDefinitions>
             <!-- Both chrome rows are fixed heights, not Auto.
 
@@ -56,6 +54,32 @@
                 x:Name="ShellBarRow"
                 Height="{StaticResource MpvShellBarRowLength}" />
         </Grid.RowDefinitions>
+
+        <!-- Body's surface, in the same two fills as every other surface in
+             this window: the base paints what the window always painted, the
+             veil paints when a backdrop is actually behind it. On the element
+             and not as Body's own Background, because a Background sits UNDER
+             its children - a translucent child over an opaque parent can only
+             darken, which is the black-strip failure recorded further down.
+
+             ROW 0 ONLY, and that is not a shortcut. The three blocks tile the
+             window between them - the pane column and this, the NavigationView's
+             content and the status bar - so a fill spanning all rows would be a
+             second layer underneath the other surfaces, and two translucent
+             layers are not one. At #AE each, stacked, the content area would
+             read #E5-strength over Mica instead of #AE.
+
+             It is this element that paints the title row's right-hand part: the
+             pane column owns the left of the same row. -->
+        <Grid
+            x:Name="ShellBodyBase"
+            Grid.Row="0"
+            Background="{ThemeResource MpvShellContentBrush}" />
+        <Grid
+            x:Name="ShellBodyVeil"
+            Grid.Row="0"
+            Background="{ThemeResource MpvShellContentVeilBrush}"
+            Visibility="Collapsed" />
 
         <!-- The pane's own surface, carried up through the title bar row.
 
@@ -643,21 +667,28 @@
 
             <NavigationView.Content>
                 <Grid x:Name="ShellContentView">
-                    <!-- ONE opaque surface.
+                    <!-- The content surface: a base fill, and a veil for when a
+                         backdrop is actually behind the window.
 
-                         There were two here briefly - a solid fill and a
-                         translucent "veil" for when a backdrop was behind the
-                         window - switched at run time. Both were wrong on this
-                         machine: the veil is #66 alpha, so 0.6 x #202020 is
-                         exactly #0F0F0F, and that is the black strip that
-                         appeared above the library. A translucent layer over an
-                         opaque one can only ever darken it; it cannot reveal a
-                         backdrop that is not being composited.
+                         There were two here before, briefly, and both were wrong:
+                         the veil is #66 alpha, so 0.6 x #202020 is exactly #0F0F0F,
+                         and that is the black strip that appeared above the library.
+                         A translucent layer over an opaque one can only ever darken
+                         it; it cannot reveal a backdrop that is not being composited.
 
-                         So the shell paints the base colour and the backdrop
-                         question is answered where it belongs - by the window's
-                         own SystemBackdrop, with no XAML participation. -->
-                    <Grid Background="{ThemeResource MpvShellContentBrush}" />
+                         The mistake was having both in the tree at once. Exactly one
+                         of these two is visible, switched by whether a backdrop is in
+                         play - see MainWindow_Style.ApplyShellBackdropVeil. With no
+                         backdrop the base paints the colour the window always had, so
+                         nothing on screen changes and there is no second layer left
+                         over to darken anything. -->
+                    <Grid
+                        x:Name="ShellContentBase"
+                        Background="{ThemeResource MpvShellContentBrush}" />
+                    <Grid
+                        x:Name="ShellContentVeil"
+                        Background="{ThemeResource MpvShellContentVeilBrush}"
+                        Visibility="Collapsed" />
 
                     <Grid>
                     <Grid.RowDefinitions>
@@ -793,6 +824,10 @@
                  control rather than as its parent's Background so that a brush
                  change never lands on an element that also takes input. -->
             <Border x:Name="ShellBarSolid" Background="{ThemeResource MpvShellBarBrush}" />
+            <Border
+                x:Name="ShellBarVeil"
+                Background="{ThemeResource MpvShellBarVeilBrush}"
+                Visibility="Collapsed" />
             <pc:PlayerControl
                 x:Name="ShellPlayerBar"
                 VerticalAlignment="Stretch"

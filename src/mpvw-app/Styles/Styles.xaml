@@ -49,6 +49,37 @@
                 x:Key="MpvShellContentBrush"
                 Color="#F8F9FC" />
 
+            <!-- The two veils: what the content and the bar paint when a
+                 backdrop is actually behind the window.
+
+                 Here rather than in MainWindow.xaml's own dictionaries because
+                 they are read from three places at three depths - the window's
+                 Body, the NavigationView's content, and the page - and a resource
+                 only resolves downward from where it is declared. The window's
+                 dictionaries sit inside NavigationView.Resources, so an element
+                 outside the NavigationView cannot see them at all; that failed at
+                 XAML load with an unhandled exception, not at run time.
+
+                 The switch is Visibility on a sibling fill, never a brush
+                 assignment: a brush looked up from a theme dictionary in code
+                 resolves against the APPLICATION theme, while the window switches
+                 RequestedTheme on its own content root, so the code path paints
+                 the other theme's colour. A collapsed sibling cannot do that.
+
+                 Alpha is measured, not picked. Over this machine's Mica the probe
+                 read (26,32,48) with nothing on top and the official player's
+                 content surface reads (37,39,44), so #AE over that Mica
+                 reproduces it. The bar takes a lighter veil because the
+                 reference's bar is the MORE tinted of the two - it is the surface
+                 the backdrop shows through most.
+            -->
+            <SolidColorBrush
+                x:Key="MpvShellContentVeilBrush"
+                Color="#AEF8F9FC" />
+            <SolidColorBrush
+                x:Key="MpvShellBarVeilBrush"
+                Color="#7AF8F9FC" />
+
             <!-- The pane's right edge. See the dark dictionary for why it exists and
                  why it is its own key rather than a borrowed card brush.
 
@@ -325,6 +356,37 @@
                 x:Key="MpvShellContentBrush"
                 Color="#2D2E2C" />
 
+            <!-- The two veils: what the content and the bar paint when a
+                 backdrop is actually behind the window.
+
+                 Here rather than in MainWindow.xaml's own dictionaries because
+                 they are read from three places at three depths - the window's
+                 Body, the NavigationView's content, and the page - and a resource
+                 only resolves downward from where it is declared. The window's
+                 dictionaries sit inside NavigationView.Resources, so an element
+                 outside the NavigationView cannot see them at all; that failed at
+                 XAML load with an unhandled exception, not at run time.
+
+                 The switch is Visibility on a sibling fill, never a brush
+                 assignment: a brush looked up from a theme dictionary in code
+                 resolves against the APPLICATION theme, while the window switches
+                 RequestedTheme on its own content root, so the code path paints
+                 the other theme's colour. A collapsed sibling cannot do that.
+
+                 Alpha is measured, not picked. Over this machine's Mica the probe
+                 read (26,32,48) with nothing on top and the official player's
+                 content surface reads (37,39,44), so #AE over that Mica
+                 reproduces it. The bar takes a lighter veil because the
+                 reference's bar is the MORE tinted of the two - it is the surface
+                 the backdrop shows through most.
+            -->
+            <SolidColorBrush
+                x:Key="MpvShellContentVeilBrush"
+                Color="#AE2D2E2C" />
+            <SolidColorBrush
+                x:Key="MpvShellBarVeilBrush"
+                Color="#7A2F2E2C" />
+
             <!-- The pane's right edge, from the window's top to its bottom.
 
                  Measured decision, not taste: the pane (#1D231A) and the content
@@ -588,6 +650,17 @@
                 Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush
                 x:Key="MpvShellContentBrush"
+                Color="{ThemeResource SystemColorWindowColor}" />
+
+            <!-- Opaque, like every other brush in this dictionary: a contrast
+                 scheme exists to be readable, so the veils resolve to the window
+                 colour and the surfaces read exactly as they do without a
+                 backdrop. -->
+            <SolidColorBrush
+                x:Key="MpvShellContentVeilBrush"
+                Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush
+                x:Key="MpvShellBarVeilBrush"
                 Color="{ThemeResource SystemColorWindowColor}" />
 
             <!-- The pane's edge in a contrast theme, and the only thing that marks it:
