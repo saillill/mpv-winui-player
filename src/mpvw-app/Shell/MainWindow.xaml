@@ -72,12 +72,17 @@
 
              Width is assigned from UpdateShellPaneChrome because it has to
              follow the pane through all three of its shapes. -->
+        <!--  CornerRadius 0,0,8,0: bottom-right only, the same corner the pane's own surface
+              is rounded at. Without it this strip ends square while the pane under it curves
+              away and the two meet at a step - the reported "the title bar has no rounded
+              corner, only the pane below does". -->
         <Border
             x:Name="ShellNavPaneSurface"
             Grid.Row="0"
             Width="{StaticResource MpvNavPaneRailWidth}"
             HorizontalAlignment="Left"
             Background="{ThemeResource MpvShellPaneBrush}"
+            CornerRadius="0,0,8,0"
             IsHitTestVisible="False" />
 
         <TitleBar x:Name="ShellTitleBar">

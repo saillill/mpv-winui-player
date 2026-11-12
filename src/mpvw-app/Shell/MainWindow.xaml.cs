@@ -452,7 +452,15 @@ namespace mpv_winui
         {
             ShellNavPaneSurface.Width = width;
 
-            ShellNavSeam.Width = width;
+            // MARGIN, not Width. The seam is one pixel wide and that is what makes it a line;
+            // assigning the pane's width to it turned it into a full-width rectangle, and
+            // because the brush is translucent white the whole pane then sat behind a 10%
+            // white film. Measured from the report: the pane read (53,55,58) instead of
+            // (30,32,36), which is exactly 10% white over the pane colour, and the strip
+            // right of the pane read (66,66,65) - 10% white over the CONTENT colour - so the
+            // film covered the pane and the content both. That is the "there is an extra
+            // layer behind the rounded corner" in the report.
+            ShellNavSeam.Margin = new Thickness(width, 0, 0, 0);
             ShellNavSeam.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // The arc at the foot of the edge. Left-aligned with the straight edge above it
@@ -612,7 +620,20 @@ namespace mpv_winui
         /// </summary>
         private void BeginPaneTransition(double target)
         {
-            var from = MeasurePaneWidth();
+            // The start comes from _paneWidth - where the overlays ARE - not from
+            // MeasurePaneWidth().
+            //
+            // Measuring here was wrong and is why the strip still arrived first: PaneOpening
+            // and PaneClosing fire AFTER the framework has already decided the pane's new
+            // width, so the element reports the DESTINATION at the moment these handlers run.
+            // Measured: the animation was being started from 320 to 320 and from 48 to 48, so
+            // it produced no intermediate frames at all while the pane itself glided.
+            //
+            // _paneWidth is the value the last animation settled on (or the last value
+            // SyncPaneOverlays measured), so it is genuinely where the overlays are standing
+            // when this transition starts - and it stays correct if a transition is
+            // interrupted half-way.
+            var from = _paneWidth;
 
             if (Math.Abs(from - target) < 0.5)
             {
