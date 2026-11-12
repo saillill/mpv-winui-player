@@ -327,7 +327,20 @@ namespace mpv_winui
         /// <summary>The pane's width as the overlays are drawing it, including mid-transition.</summary>
         private double _paneWidth;
 
-        private const double PaneAnimationMs = 120;
+        /// <summary>
+        /// The pane's own transition duration, and 350 is not an estimate.
+        ///
+        /// <para>It is the KeyTime on the SplineDoubleKeyFrame that animates
+        /// PaneClipRectangleTransform.TranslateX in the SplitView's template
+        /// (generic.xaml, the Compact state at line 35174-35176).</para>
+        ///
+        /// <para>This used to be 120, which came from a different keyframe on the same
+        /// template - the one that animates ShadowCasterTransform.TranslateX, i.e. where the
+        /// pane's SHADOW sits. Measured consequence: the overlays finished in 143ms while the
+        /// pane took 350, so they arrived first and then sat still while the pane caught up,
+        /// which is exactly what the report showed.</para>
+        /// </summary>
+        private const double PaneAnimationMs = 350;
 
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _paneTimer;
         private readonly System.Diagnostics.Stopwatch _paneStopwatch = new();
