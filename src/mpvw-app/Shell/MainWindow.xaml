@@ -235,7 +235,6 @@
             Grid.RowSpan="2"
             HorizontalAlignment="Left"
             Background="{ThemeResource MpvShellPaneBrush}"
-            CornerRadius="0,8,8,0"
             IsHitTestVisible="False"
             Visibility="Collapsed" />
 

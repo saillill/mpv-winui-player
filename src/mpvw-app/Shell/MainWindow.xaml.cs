@@ -391,13 +391,9 @@ namespace mpv_winui
             // own value was still in force.
             //
             // Only the bottom-right corner has anything to round against: the pane runs to
-            // the window's top and left edges, and the shell paints its own square-cornered
-            // strip above it in the title row. Rounding the other three left a notch of
-            // backdrop at the top and against the frame.
-            if (FindByName(ShellNav, "RootSplitView") is SplitView paneHost)
-            {
-                paneHost.CornerRadius = new CornerRadius(0, 0, 8, 0);
-            }
+            // CornerRadius is NOT set here. It depends on which of the pane's three shapes is
+            // on screen, so it is assigned from ApplyPaneWidth on every frame - see the note
+            // there for which shape gets a corner and why.
 
             // CompositionTarget.Rendering, not PaneRoot.LayoutUpdated.
             //
@@ -478,6 +474,35 @@ namespace mpv_winui
             ShellNavColumn.Width = width;
             ShellNavColumn.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+            // Corners belong to the FLY-OUT, not to the pane.
+            //
+            // Three states share this column and only one of them floats over the content:
+            //
+            //   rail      (Compact, closed)    a 48 DIP strip that is part of the layout - square
+            //   expanded  (Expanded, open)    a 320 DIP column the content is laid out beside - square
+            //   fly-out   (Minimal, open)     the pane OVER the content, nothing beside it - rounded
+            //
+            // The first two are edges of the window's own structure, so a corner there reads as a
+            // rounded window rather than a rounded panel. The third is a floating surface and is
+            // the only one the reference rounds.
+            var floating = ShellNav.IsPaneOpen
+                && ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal;
+            var corner = floating
+                ? new CornerRadius(0, 8, 8, 0)
+                : new CornerRadius(0);
+
+            ShellNavColumn.CornerRadius = corner;
+
+            // The framework's own pane has to agree, or the column is square and the pane drawn
+            // on top of it is not. SplitView.CornerRadius is what PaneRoot's CornerRadius is
+            // TemplateBinding-ed to, and the SplitView's Style fills it from the theme resource
+            // SplitViewPaneRootCornerRadius - a Style setter, so overriding the resource does
+            // nothing (measured).
+            if (FindByName(ShellNav, "RootSplitView") is SplitView paneHost)
+            {
+                paneHost.CornerRadius = corner;
+            }
+
             ShellNavCornerPatch.Margin = new Thickness(width, 0, 0, 0);
             ShellNavCornerPatch.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -529,6 +554,16 @@ namespace mpv_winui
             }
 
             _paneAnimationFrom = from;
+
+            // Stop before starting, every time. A DispatcherQueueTimer that is already
+            // running keeps the phase it was created with, so Start() on a running timer is
+            // a no-op while the stopwatch below has just been reset to zero: the next tick
+            // can then arrive almost immediately (whatever was left of the old interval) and
+            // the curve is evaluated at a progress it has not reached. That is what made
+            // repeated quick toggles drift - reported as "the bar lags the pane a little when
+            // collapsing repeatedly", which is a phase error that accumulates, not a wrong
+            // duration.
+            _paneTimer.Stop();
             _paneStopwatch.Restart();
             _paneTimer.Start();
         }
