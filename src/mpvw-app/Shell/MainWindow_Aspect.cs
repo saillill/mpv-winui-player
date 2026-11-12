@@ -122,6 +122,40 @@ namespace mpv_winui
         {
             const int WM_ENTERSIZEMOVE = 0x0231;
             const int WM_EXITSIZEMOVE = 0x0232;
+            const int WM_ERASEBKGND = 0x0014;
+
+            // The frame WinUI 3 exposes while the window is being dragged is PURE BLACK,
+            // and it is not this app's doing: the content is a DirectComposition swap
+            // chain that the window is not synchronized with, so during a live resize the
+            // window's own rectangle runs ahead of the pixels in it and the gap is painted
+            // by DWM. Measured from a user screenshot of this build: the exposed band is
+            // (0,0,0) over 242 DIP of width and 179 DIP of height, while the page behind it
+            // is (45,46,44). Colouring the window class background - which an earlier
+            // commit did - changes nothing, because the class brush is not what draws it.
+            //
+            // WS_EX_COMPOSITED makes DWM redirect the window's drawing through an offscreen
+            // surface instead of presenting the swap chain straight to the screen, so the
+            // window's new rectangle and its contents are shown in the same frame. It is
+            // switched on for the length of the drag and off again afterwards: it forces
+            // every frame through a full-window copy, which is a real cost this app should
+            // not pay while it is playing video.
+            //
+            // WM_ERASEBKGND returns 1 - handled, nothing to erase - so that the default
+            // GDI erase does not paint the exposed band at all on the frames where DWM
+            // still asks.
+            if (uMsg == WM_ERASEBKGND)
+            {
+                return (LRESULT)1;
+            }
+
+            if (uMsg == WM_ENTERSIZEMOVE)
+            {
+                SetComposited(hWnd, on: true);
+            }
+            else if (uMsg == WM_EXITSIZEMOVE)
+            {
+                SetComposited(hWnd, on: false);
+            }
 
             // Drags are deliberately NOT constrained: the window is resized one
             // edge at a time, the way Windows does it, and the aspect fit only
@@ -143,6 +177,36 @@ namespace mpv_winui
             }
 
             return PInvoke.DefSubclassProc(hWnd, uMsg, wParam, lParam);
+        }
+
+        /// <summary>
+        /// Turns WS_EX_COMPOSITED on or off for the window being dragged.
+        ///
+        /// <para>Called only from WM_ENTERSIZEMOVE / WM_EXITSIZEMOVE, so the cost of
+        /// redirecting every frame through DWM is paid exactly while the user is dragging
+        /// and never while the app is playing something.</para>
+        ///
+        /// <para><b>Why this is not a one-time style.</b> WS_EX_COMPOSITED closes the window
+        /// to DirectComposition's present path, so leaving it on would put a full-window
+        /// copy in front of every frame the player produces. It is also a style change on a
+        /// live window: Windows re-creates the window's redirection surface when it is
+        /// set or cleared, which is why it is done at the two messages that bracket the drag
+        /// and nowhere else.</para>
+        /// </summary>
+        private static void SetComposited(HWND hwnd, bool on)
+        {
+            var style = (WINDOW_EX_STYLE)(uint)PInvoke.GetWindowLong(
+                hwnd,
+                WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+
+            var wanted = on
+                ? style | WINDOW_EX_STYLE.WS_EX_COMPOSITED
+                : style & ~WINDOW_EX_STYLE.WS_EX_COMPOSITED;
+
+            if (wanted != style)
+            {
+                PInvoke.SetWindowLong(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, (int)wanted);
+            }
         }
 
         /// <summary>
