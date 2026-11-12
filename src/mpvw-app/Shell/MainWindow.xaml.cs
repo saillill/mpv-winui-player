@@ -467,7 +467,15 @@ namespace mpv_winui
             if (!_paneAnimating)
             {
                 _paneWidth = MeasurePaneWidth();
-                _paneSettledWidth = _paneWidth;
+
+                // _paneSettledWidth is deliberately NOT refreshed from here.
+                //
+                // It used to be, and that made it useless: MeasurePaneWidth() answers with the
+                // DESTINATION the moment a transition begins, so by the time PaneClosing ran the
+                // settled value had already been overwritten with the target, and the collapse
+                // started from the value it was heading for. The settled width is owned by the
+                // animation - written when a transition lands and seeded by ApplyPaneWidth while
+                // nothing is running - so it is always the last width actually drawn.
             }
 
             ApplyPaneWidth(_paneWidth);
@@ -503,6 +511,13 @@ namespace mpv_winui
 
             ShellNavColumn.Width = width;
             ShellNavColumn.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Seed the settled width while nothing is running, so the very first transition has a
+            // real place to start from. Once a transition has run, the animation owns it.
+            if (!_paneAnimating)
+            {
+                _paneSettledWidth = width;
+            }
 
             // Corners belong to the FLY-OUT, and "fly-out" means "opened from a hamburger".
             //
@@ -640,6 +655,14 @@ namespace mpv_winui
                         _paneAnimating = false;
                         _paneWidth = _paneAnimationTarget;
                         _paneSettledWidth = _paneAnimationTarget;
+
+                        // Nothing is floating once a collapse has landed, so the click's claim is
+                        // dropped here rather than on the click itself.
+                        if (_paneAnimationTarget <= 0.5)
+                        {
+                            _paneOpenedByToggle = false;
+                        }
+
                         ApplyPaneWidth(_paneWidth);
                         _paneTimer.Stop();
                     }
@@ -843,7 +866,23 @@ namespace mpv_winui
             //
             // Minimal + closed is the one combination that means "no pane, no edge"; the
             // expanded and compact shapes both keep a column, so they are unaffected.
-            if (ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal && !ShellNav.IsPaneOpen)
+            // In Minimal the framework does NOT keep IsPaneOpen true while its overlay pane is
+            // showing. Measured: PaneOpening was raised with isOpen=True, and one frame later the
+            // property was back to false, because the overlay is tracked by the popup and not by
+            // this flag. Reading it here therefore answered "closed" for a pane that was plainly
+            // on screen - and that one wrong answer was the whole of the collapse bug:
+            //
+            //   * MeasurePaneWidth() returned 0 while the overlay was up, so the per-frame sync
+            //     overwrote the settled width with 0 ("IDLE-SYNC settled 320.0 -> 0.0").
+            //   * The next collapse then began from 0 and ran 0 -> 0, which BeginPaneTransition
+            //     short-circuits, so the pane snapped shut with no animation at all - no START, no
+            //     ticks. Reported for several rounds as "collapsing is much slower / the bar lags".
+            //
+            // _paneOpenedByToggle is the shell's own record of "the user opened this", so in
+            // Minimal it - not IsPaneOpen - says whether the overlay is up.
+            if (ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
+                && !ShellNav.IsPaneOpen
+                && !_paneOpenedByToggle)
             {
                 return 0;
             }
@@ -883,7 +922,7 @@ namespace mpv_winui
                     }
                 }
 
-                if (ShellNav.IsPaneOpen)
+                if (ShellNav.IsPaneOpen || _paneOpenedByToggle)
                 {
                     return host.OpenPaneLength;
                 }
@@ -895,7 +934,12 @@ namespace mpv_winui
                 return pane.ActualWidth;
             }
 
-            return ShellNav.IsPaneOpen
+            // The fallback asks the same question as everything above. It read IsPaneOpen alone,
+            // so in Minimal it answered 0 for an open overlay, and that number was what the
+            // collapse tried to start from.
+            var paneUp = ShellNav.IsPaneOpen || _paneOpenedByToggle;
+
+            return paneUp
                 ? ShellNav.OpenPaneLength
                 : ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
                     ? 0
@@ -1340,20 +1384,29 @@ namespace mpv_winui
         /// </summary>
         private void ShellPaneToggleButton_Click(object sender, RoutedEventArgs e)
         {
-            var opening = !ShellNav.IsPaneOpen;
+            // What is ON SCREEN, not what IsPaneOpen says. In Minimal the framework resets
+            // IsPaneOpen to false one frame after opening its overlay, so the property reads
+            // "closed" while a pane is visible, and flipping it would re-open instead of close.
+            var openNow = ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
+                ? _paneOpenedByToggle || ShellNav.IsPaneOpen
+                : ShellNav.IsPaneOpen;
 
-            // Recorded BEFORE IsPaneOpen flips, because that assignment raises PaneOpening
+            var opening = !openNow;
+
+            // Set BEFORE IsPaneOpen flips, because that assignment raises PaneOpening
             // synchronously and ApplyPaneWidth runs from there.
-            _paneOpenedByToggle = opening;
+            //
+            // Only ever SET here, never cleared. Clearing it on the click is what kept the bug
+            // alive: closing means opening==false, so the flag went false one line before the
+            // framework raised PaneClosing, MeasurePaneWidth() answered 0 for a pane still fully
+            // on screen, and the collapse began from 0. It is cleared when a collapse LANDS, in
+            // StartPaneWidthAnimation, by which point nothing is floating.
+            if (opening)
+            {
+                _paneOpenedByToggle = true;
+            }
 
             ShellNav.IsPaneOpen = opening;
-
-            if (!opening)
-            {
-                // Closing returns the pane to the shape the window's own width implies, so the
-                // next open starts from a clean slate rather than from this click's styling.
-                _paneOpenedByToggle = false;
-            }
 
             UpdateShellPaneChrome();
         }
