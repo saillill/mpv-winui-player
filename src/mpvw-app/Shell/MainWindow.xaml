@@ -25,9 +25,9 @@
          read as a horizontal band across the top rather than as a column running
          to the window's top edge - reported as the pane not reaching the top.
 
-         The pane's colour in that column now comes from two things that own it:
-         ShellNavPaneSurface in the title row, and the NavigationView below. This
-         base is what shows everywhere else, so it is the content's colour. The
+         The pane's colour in that column comes from ONE element that spans both rows -
+         ShellNavColumn, below - and the NavigationView draws the pane's contents on top of
+         it. This base is what shows everywhere else, so it is the content's colour. The
          pane's right edge is marked by ShellNavSeam (see below).
 
          The surfaces that DO want a backdrop through them - the content area and
@@ -72,20 +72,21 @@
 
              Width is assigned from UpdateShellPaneChrome because it has to
              follow the pane through all three of its shapes. -->
-        <!--  CornerRadius 0,0,8,0: bottom-right only, the same corner the pane's own surface
-              is rounded at. Without it this strip ends square while the pane under it curves
-              away and the two meet at a step - the reported "the title bar has no rounded
-              corner, only the pane below does". -->
-        <Border
-            x:Name="ShellNavPaneSurface"
-            Grid.Row="0"
-            Width="{StaticResource MpvNavPaneRailWidth}"
-            HorizontalAlignment="Left"
-            Background="{ThemeResource MpvShellPaneBrush}"
-            CornerRadius="0,0,8,0"
-            IsHitTestVisible="False" />
+        <!--  The title row's pane-coloured strip used to live here, as its own Border with its
+              own corner radius. It is gone: ShellNavColumn now spans both rows and carries the
+              pane's colour from the window's top edge down, so there is one element and one
+              edge. Two elements could only ever meet at a step. -->
 
-        <TitleBar x:Name="ShellTitleBar">
+        <!--  Canvas.ZIndex 20: ABOVE the pane's column.
+
+              ShellNavColumn spans both rows so the pane runs to the window's top edge, and
+              that puts it later in document order than this TitleBar - which is what paints
+              over it. Measured after the span change: the back arrow, the app icon and the
+              title all disappeared, because the column's fill covered them.
+
+              The column is a flat fill that must stay UNDER everything the title row carries,
+              and ZIndex is the way to say so without moving either element. -->
+        <TitleBar x:Name="ShellTitleBar" Canvas.ZIndex="20">
             <!-- No IconSource and no Title: the back button, the icon and the
                  title are one cluster in the LeftHeader, so the button can sit
                  to the LEFT of the icon the way the official player's title bar
@@ -216,13 +217,25 @@
               uniform instead of carrying a line.
 
               It is -1 rather than 0 because the strip is exactly one device-independent pixel
-              and anything larger would paint over the title row's own bottom edge. -->
+              and anything larger would paint over the title row's own bottom edge.
+
+              Spans BOTH rows, and that is the whole point: the pane's visible column does not
+              start below the title bar, it starts at the window's top edge. Measured against
+              the official player, its pane's right edge is x=318 on every row from y=10 to
+              y=676 - there is no step and no seam where the title row ends at y=48, and the
+              column's only curves are at its two ends (its edge runs 311 -> 317 over y=3..9 at
+              the top, and 318 -> 311 over y=677..684 at the foot).
+
+              A second element used to draw the title row's half of this column with its own
+              corner, and two elements each drawing a corner can only ever meet at a step -
+              which is exactly what the report marked "这里不要圆角". -->
         <Border
             x:Name="ShellNavColumn"
-            Grid.Row="1"
-            Margin="0,-1,0,0"
+            Grid.Row="0"
+            Grid.RowSpan="2"
             HorizontalAlignment="Left"
             Background="{ThemeResource MpvShellPaneBrush}"
+            CornerRadius="0,8,8,0"
             IsHitTestVisible="False"
             Visibility="Collapsed" />
 
@@ -815,7 +828,7 @@
                   that swallowed pointer events across the title row would break
                   window dragging - the drag region is the title bar.
                 * Width and Visibility are assigned from the same place that
-                  assigns ShellNavPaneSurface.Width (UpdateShellPaneChrome), so the
+                  assigns ShellNavColumn.Width (ApplyPaneWidth), so the
                   two can never disagree about where the pane ends.
                 * It is the LAST child of this grid, deliberately. Placed beside
                   the pane surface it drew only in the title row and put no pixels
@@ -832,47 +845,38 @@
               The brush is its own theme key rather than MpvCardFrameBrush: that one
               is a card hover frame at several times this weight, and borrowing it
               would tie two unrelated values together. -->
-        <!--  The pane's outline, in two pieces: a full-height edge, and the arc at the foot.
+        <!--  The pane's edge: one dark hairline, one pixel, beside the column.
 
-              It was one stroked Border with CornerRadius 0,0,8,0, and that had a defect the
-              screenshot showed plainly: the stroke did NOT reach the top of the column. A
-              corner radius on the shape clips the whole stroke, and the top-left radius of 0
-              still leaves the stroke inset from the border's own box, so the first ~75px of
-              the edge had no line at all.
+              What it is NOT is a bright line. Measured against the official player, the pixel
+              between its pane and its content at x=320 is (23,29,42) - DARKER than both
+              neighbours - while this app's was a 10% white overlay at (63,64,63), which read
+              as a lit rim around the pane. The reference separates two surfaces by a shadow
+              between them, not by drawing light on one of them.
 
-              Split instead, which is exact rather than a compromise:
+              One straight edge and nothing else, because the corners are the COLUMN's job:
+              ShellNavColumn spans both rows with CornerRadius 0,8,8,0, so the pane's own fill
+              already turns at the top and at the foot. An earlier version tried to trace that
+              curve with a second stroked element, and the two disagreed at both ends - a hole
+              at the top and a square line straight through the foot. The shape draws itself;
+              this only marks where it ends.
 
-                * ShellNavSeam is a plain 1px filled rectangle spanning BOTH rows, so the edge
-                  runs from the window's top edge to wherever the arc begins. It is the width
-                  the pane is showing, assigned from ApplyPaneWidth, so it moves with the pane.
-                * ShellNavSeamArc is the rounded foot: an 8 DIP square stroked only on its
-                  right and bottom, radius 8, pinned to the bottom of the same row span. Its
-                  right edge sits on the same x as the straight edge above it, and its stroke
-                  turns through the corner instead of stopping square.
+              Width is the pane's, assigned from ApplyPaneWidth, so the edge moves with the
+              column on the animation's own frames. IsHitTestVisible=False keeps the pane's
+              controls pressable.
 
-              Both are IsHitTestVisible=False so the pane's own controls keep their presses. -->
+              NOTE the margin: it stops 8 DIP short of the bottom, which is where the column's
+              corner radius begins. A line run to the floor would cut straight across the
+              curve. -->
         <Rectangle
             x:Name="ShellNavSeam"
             Grid.Row="0"
             Grid.RowSpan="2"
             Canvas.ZIndex="10"
             Width="1"
+            Margin="0,0,0,8"
             HorizontalAlignment="Left"
+            VerticalAlignment="Stretch"
             Fill="{ThemeResource MpvShellSeamBrush}"
-            IsHitTestVisible="False" />
-
-        <Border
-            x:Name="ShellNavSeamArc"
-            Grid.Row="0"
-            Grid.RowSpan="2"
-            Canvas.ZIndex="10"
-            Width="9"
-            Height="9"
-            HorizontalAlignment="Left"
-            VerticalAlignment="Bottom"
-            BorderThickness="0,0,1,1"
-            BorderBrush="{ThemeResource MpvShellSeamBrush}"
-            CornerRadius="0,0,8,0"
             IsHitTestVisible="False" />
 
         <!--  A CONTENT-coloured patch over the pane/content junction, on the content side.

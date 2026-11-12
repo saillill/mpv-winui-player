@@ -335,9 +335,20 @@
                  frame has to be seen over a picture while an edge only has to be
                  seen at all. One value cannot serve both, and sharing it would mean
                  retuning this line changes every card in the library. -->
+            <!--  The pane's edge is a SHADOW, not a rim.
+
+                  Measured against the official player: the pixel between its pane and its
+                  content is (23,29,42), which is darker than either neighbour. This app drew
+                  10% white (#1AFFFFFF, measuring (63,64,63)) and so put a lit outline around
+                  the pane - the reference separates the two surfaces by something dark between
+                  them, not by lightening one of them.
+
+                  Opaque rather than a translucent black: over the pane (#1E2024) a 30% black
+                  lands on (21,22,25), which is the reference's value to within a level, and an
+                  opaque colour cannot be washed out by whatever ends up behind it. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
-                Color="#1AFFFFFF" />
+                Color="#15161A" />
 
             <!--  The field's fill, one step above the pane.
 
