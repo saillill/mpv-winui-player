@@ -878,29 +878,51 @@
             Fill="{ThemeResource MpvShellSeamBrush}"
             IsHitTestVisible="False" />
 
-        <!--  A CONTENT-coloured patch over the pane/content junction, on the content side.
+        <!--  The fly-out's outline, and the only shape that gets one all the way round.
 
-              NavigationView rounds the corner where its pane meets the content, and that
-              curve is antialiased against the BACKDROP: measured, four pixels stepping
-              from (326,49) to (322,52) at values 155 to 199 against the pane's #E4E4E4
-              and the content's #F3F3F3 - a visible dark arc hanging in a place where the
-              two blocks are meant to meet in a straight line.
+              A floating panel needs a border on every side it turns; a column laid out beside
+              the content does not, because two of its edges are the window's own. So the
+              straight edge above marks the rail and the expanded column, and this element
+              marks the fly-out - a stroked Border whose stroke follows the same 0,8,8,0 radius
+              the column itself is given.
 
-              Zeroing the framework's corner-radius resources does nothing (that name is
-              not reachable from here), and a backing UNDER the pane cannot help because
-              the arc is drawn ON TOP of it. So the corner is covered instead: a patch of
-              pane colour, pane width, tall enough to swallow the curve, painted above the
-              NavigationView and below the seam. IsHitTestVisible is false, so the pane's
-              own controls keep their presses. -->
+              It is a separate GREY rather than the shadow colour: over the content behind it a
+              shadow is invisible (there is nothing between the two surfaces to darken), so the
+              floating panel is outlined in a light grey the way a raised surface is.
+
+              Both elements are driven from ApplyPaneWidth, which shows exactly one of them for
+              the shape currently on screen.
+
+              Its HEIGHT is assigned in code from the column's, not left to the grid. A Border
+              with no child measures to nothing however it is aligned, and Stretch alone does not
+              rescue it: measured, the stroke ended up about fifty pixels tall and its bottom
+              curve landed at the title row's boundary - a second, useless rounded corner sitting
+              in the middle of the pane. A transparent background alone did not fix it either. The
+              size is copied from ShellNavColumn once that has been laid out, which is the only
+              number that is known to be right because it is the pane's own fill. -->
         <Border
-            x:Name="ShellNavCornerPatch"
-            Grid.Row="1"
-            Width="24"
-            Height="20"
+            x:Name="ShellNavFlyoutEdge"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Canvas.ZIndex="11"
             HorizontalAlignment="Left"
             VerticalAlignment="Top"
-            Background="{ThemeResource MpvShellContentBrush}"
-            IsHitTestVisible="False" />
+            Background="Transparent"
+            BorderThickness="1,0,1,1"
+            BorderBrush="{ThemeResource MpvShellPaneEdgeBrush}"
+            CornerRadius="0,8,8,0"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
+        <!--  A patch used to live here: 24x20 of CONTENT colour pinned to the top-left of row 1
+              and pushed right by the pane's width, covering the content side of the junction.
+
+              It hid a rounded corner the framework drew there. ShellNavColumn now owns the
+              pane's fill and rounds it itself, so the patch had nothing to hide - and instead
+              drew a square of content colour over the pane's right edge at y=48, which measured
+              as a step from x=320 in to x=316 and back over five rows: the reported "a useless
+              corner where the title bar meets the pane". -->
+
 
         <!--  The bar's own top edge, across the whole window.
 

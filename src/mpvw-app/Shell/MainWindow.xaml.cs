@@ -328,6 +328,23 @@ namespace mpv_winui
         private double _paneWidth;
 
         /// <summary>
+        /// Where the pane is standing when no transition is running - the value a new
+        /// transition starts from.
+        ///
+        /// <para>Separate from _paneWidth on purpose. _paneWidth is republished every frame by
+        /// SyncPaneOverlays from MeasurePaneWidth(), and that function answers with the
+        /// DESTINATION the instant a transition begins: the framework has already decided the
+        /// new width when PaneOpening and PaneClosing fire. Reading _paneWidth at that moment
+        /// therefore returned the value the animation was heading for, so collapsing started
+        /// from 48 and ran 48 -> 48 - one frame, no motion - while expanding escaped it because
+        /// the field still held the old value.</para>
+        ///
+        /// <para>That asymmetry is exactly what was reported: "the expanding animation is
+        /// consistent now, but collapsing has the bar lagging badly again".</para>
+        /// </summary>
+        private double _paneSettledWidth;
+
+        /// <summary>
         /// The pane's own transition duration, and 350 is not an estimate.
         ///
         /// <para>It is the KeyTime on the SplineDoubleKeyFrame that animates
@@ -437,6 +454,7 @@ namespace mpv_winui
             if (!_paneAnimating)
             {
                 _paneWidth = MeasurePaneWidth();
+                _paneSettledWidth = _paneWidth;
             }
 
             ApplyPaneWidth(_paneWidth);
@@ -468,7 +486,6 @@ namespace mpv_winui
             // film covered the pane and the content both. That is the "there is an extra
             // layer behind the rounded corner" in the report.
             ShellNavSeam.Margin = new Thickness(width, 0, 0, 0);
-            ShellNavSeam.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 
 
             ShellNavColumn.Width = width;
@@ -493,18 +510,69 @@ namespace mpv_winui
 
             ShellNavColumn.CornerRadius = corner;
 
-            // The framework's own pane has to agree, or the column is square and the pane drawn
-            // on top of it is not. SplitView.CornerRadius is what PaneRoot's CornerRadius is
-            // TemplateBinding-ed to, and the SplitView's Style fills it from the theme resource
+            // ONE edge per shape. The straight rule marks the two in-layout shapes; the stroked
+            // outline marks the fly-out, because only the fly-out turns a corner and a straight
+            // rule cannot follow it - reported as "the edge is still a straight line, it does
+            // not cover the rounded corner".
+            ShellNavSeam.Visibility = !floating && width > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            // Width and height, both taken from the column itself.
+            //
+            // ShellNavColumn is the pane's fill, so its laid-out size IS the pane's size - there
+            // is no second number to get wrong. The outline cannot derive its height from the
+            // grid: a Border with no child measures to nothing no matter how it is aligned, and
+            // Stretch plus a transparent background did not change that (both measured). The
+            // visible result was its bottom curve landing about fifty pixels down, in the middle
+            // of the pane, where it read as a second and pointless rounded corner.
+            //
+            // Column height is available here because the column is laid out before this runs -
+            // it is earlier in the same Grid and has a background, so it has a size from the
+            // first pass. The guard covers the initial frames where it does not yet.
+            ShellNavFlyoutEdge.Width = width;
+
+            if (ShellNavColumn.ActualHeight > 0
+                && Math.Abs(ShellNavFlyoutEdge.Height - ShellNavColumn.ActualHeight) > 0.5)
+            {
+                ShellNavFlyoutEdge.Height = ShellNavColumn.ActualHeight;
+            }
+            ShellNavFlyoutEdge.Visibility = floating && width > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            // The framework's pane gets ONLY the bottom corner, and never the top one.
+            //
+            // PaneRoot's CornerRadius is a TemplateBinding to SplitView.CornerRadius, and the
+            // SplitView's Style fills that from the theme resource
             // SplitViewPaneRootCornerRadius - a Style setter, so overriding the resource does
             // nothing (measured).
+            //
+            // It must not get the top corner because the SplitView lives in row 1: its top edge
+            // is y=48, not the window's top. Rounding it there drew a SECOND top corner halfway
+            // down the pane, right above the search field - measured as the edge stepping in
+            // from x=320 to x=316 over five rows at y=49..53. The pane's real top corner is the
+            // column's, at y=1..8, because the column spans both rows.
             if (FindByName(ShellNav, "RootSplitView") is SplitView paneHost)
             {
-                paneHost.CornerRadius = corner;
+                paneHost.CornerRadius = floating
+                    ? new CornerRadius(0, 0, 8, 0)
+                    : new CornerRadius(0);
             }
 
-            ShellNavCornerPatch.Margin = new Thickness(width, 0, 0, 0);
-            ShellNavCornerPatch.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // ShellNavCornerPatch is gone, and this is why.
+            //
+            // It was a 24x20 rectangle of CONTENT colour pinned to the top-left of row 1 and
+            // pushed right by the pane's width, so it covered the content side of the junction.
+            // It existed to hide a rounded corner the framework drew there, antialiased against
+            // the backdrop.
+            //
+            // That corner is now handled by ShellNavColumn, which owns the pane's fill and
+            // rounds it itself, so the patch had nothing left to hide and instead drew a square
+            // of content colour over the pane's right edge at y=48 - measured, a step from x=320
+            // in to x=316 and back over five rows. That is the reported "a useless corner where
+            // the title bar meets the pane". Proved by hiding the fly-out outline first: the
+            // step survived, so it was never the outline's.
         }
 
         /// <summary>
@@ -547,6 +615,7 @@ namespace mpv_winui
                     {
                         _paneAnimating = false;
                         _paneWidth = _paneAnimationTarget;
+                        _paneSettledWidth = _paneAnimationTarget;
                         ApplyPaneWidth(_paneWidth);
                         _paneTimer.Stop();
                     }
@@ -673,7 +742,17 @@ namespace mpv_winui
             // SyncPaneOverlays measured), so it is genuinely where the overlays are standing
             // when this transition starts - and it stays correct if a transition is
             // interrupted half-way.
-            var from = _paneWidth;
+            // Never MeasurePaneWidth() and never _paneWidth here. MeasurePaneWidth() answers
+            // with the DESTINATION at this moment (the framework has already decided the new
+            // width when these handlers fire) and _paneWidth is republished from it every
+            // frame, so it carries the same contamination. Measured with _paneWidth: collapsing
+            // started from 48 - the destination - and ran 48 -> 48, so the overlays snapped
+            // while the pane glided, while expanding looked correct because the field still
+            // held the old value at that instant.
+            //
+            // Mid-transition the live value is right: an interrupted transition has to continue
+            // from the pixels on screen rather than jump back to where the last one ended.
+            var from = _paneAnimating ? _paneWidth : _paneSettledWidth;
 
             if (Math.Abs(from - target) < 0.5)
             {

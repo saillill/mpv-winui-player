@@ -58,6 +58,9 @@
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
                 Color="#1AE2E5EA" />
+            <SolidColorBrush
+                x:Key="MpvShellPaneEdgeBrush"
+                Color="#C8CBD0" />
 
             <!--  The search field.
 
@@ -366,6 +369,17 @@
                 x:Key="MpvShellSeamBrush"
                 Color="#232528" />
 
+            <!--  The FLY-OUT's outline, which is a grey rim rather than a shadow.
+
+                  The seam brush above works because it sits between two opaque surfaces. A
+                  fly-out has the content behind it, and a dark line there reads as a gap rather
+                  than an edge, so a raised surface is outlined with a light one instead. It is
+                  a plain grey rather than the accent: the panel is not selected or focused, it
+                  is simply above the page. -->
+            <SolidColorBrush
+                x:Key="MpvShellPaneEdgeBrush"
+                Color="#3A3D42" />
+
             <!--  The field's fill, one step above the pane.
 
                   #3A3C3A was a green-tinted value that measured (58,60,58) on screen -
@@ -585,6 +599,9 @@
                  never translucent. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
+                Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush
+                x:Key="MpvShellPaneEdgeBrush"
                 Color="{ThemeResource SystemColorWindowTextColor}" />
 
             <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
