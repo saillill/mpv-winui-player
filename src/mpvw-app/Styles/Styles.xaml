@@ -335,20 +335,36 @@
                  frame has to be seen over a picture while an edge only has to be
                  seen at all. One value cannot serve both, and sharing it would mean
                  retuning this line changes every card in the library. -->
-            <!--  The pane's edge is a SHADOW, not a rim.
+            <!--  The pane's edge is a SHADOW, not a rim - and it is a LIGHT one.
 
-                  Measured against the official player: the pixel between its pane and its
-                  content is (23,29,42), which is darker than either neighbour. This app drew
-                  10% white (#1AFFFFFF, measuring (63,64,63)) and so put a lit outline around
-                  the pane - the reference separates the two surfaces by something dark between
-                  them, not by lightening one of them.
+                  Two corrections, both from measurement.
 
-                  Opaque rather than a translucent black: over the pane (#1E2024) a 30% black
-                  lands on (21,22,25), which is the reference's value to within a level, and an
-                  opaque colour cannot be washed out by whatever ends up behind it. -->
+                  DIRECTION. The official player's pixel between pane and content is (23,29,44),
+                  darker than either neighbour. This app drew 10% white and so put a lit rim
+                  around the pane; the reference separates two surfaces with something dark
+                  between them.
+
+                  DEPTH, and the fix for it was the WIDTH, not the lightness.
+
+                  Two attempts missed for opposite reasons.
+
+                  #15161A, opaque and near-black, was far too strong: 29 levels below the pane
+                  and 59 below the content, against the reference's 11 and 29. That is the
+                  reported "the black edge is too obvious".
+
+                  #38000000, 22% black, then measured as a 2px band instead of a 1px line:
+                  x=320 read (27,28,32) and x=321 - which is CONTENT in the reference - read
+                  (32,33,32), so the translucent brush was overlapping the first content pixel
+                  as well as the last pane pixel. A half-transparent 1 DIP line at 175% scaling
+                  covers parts of two device pixels; the reference's is a single opaque one.
+
+                  So it is opaque again, but much lighter than before: #232528 sits about six
+                  levels under the pane and twenty-eight under the content - close to the
+                  reference's 11 and 29 - and one device pixel wide. Translucency was the wrong
+                  lever for "less obvious"; the colour is. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
-                Color="#15161A" />
+                Color="#232528" />
 
             <!--  The field's fill, one step above the pane.
 
