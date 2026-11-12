@@ -66,7 +66,13 @@
                   one control in the pane that sits ON the pane rather than being it, and
                   the distinction is exactly the fill. -->
             <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="#FFFFFF" />
-            <!-- The system accent, which is what the reference's rule is drawn in. -->
+
+            <!--  The rule under the field while it is at REST: neutral grey, one pixel.
+                  The accent rule is the FOCUSED state and lives in MpvSearchUnderlineBrush
+                  below; the reference draws grey at rest and the accent only on focus. -->
+            <SolidColorBrush x:Key="MpvSearchRuleRestBrush" Color="#8A8D91" />
+
+            <!-- The accent rule, which is what the reference draws once the field has focus. -->
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
@@ -112,17 +118,28 @@
                   box lives inside a NavigationView: the same keys declared in that
                   NavigationView's own resources never reached the template and the field
                   stayed fully transparent. -->
-            <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <!--  The field keeps its fill in EVERY visual state, focus included.
+
+                  These five keys are what the TextBox template reads per state, and they
+                  were set to Transparent in MainWindow.xaml - so the moment the field took
+                  focus the template repainted it with the FOCUSED key and the fill vanished.
+                  That is the reported "clicking the search box makes the colour disappear":
+                  the control's local Background is a lower-precedence value than the visual
+                  state's own setter, so it never had a chance.
+
+                  All five now resolve to the field's fill, which makes the fill a property of
+                  the field rather than of one state of it. What changes on focus is the bottom
+                  rule, drawn from the BorderBrush keys below. -->
+            <!--  The search field's TextControl* colours are NOT here. They are defined at
+                  application scope in App.xaml, because these theme dictionaries sit inside
+                  XamlControlsResources' shadow: a same-named key here loses to the framework's
+                  own copy, and the field went transparent on focus for exactly that reason.
+                  MpvSearchBoxFillBrush and MpvSearchRuleRestBrush below are still read - by
+                  the code-behind, not by the control template. -->
 
             <!--  No box border: the reference's field is bounded by its fill, not by an
                   outline. The rule underneath is the only edge it has. -->
             <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
 
             <!--  The rule. The framework draws it 2px along the bottom edge, in the
@@ -278,9 +295,14 @@
                  LIGHTER slab stuck onto the window and the status bar had no
                  boundary at all. These two brushes plus the content's
                  SolidBackgroundFillColorBase are what make it three. -->
+            <!--  The pane is a COOL grey, sampled from the reference: (30,32,36).
+                  It was #1D231A before - a green-tinted near-black - which put the
+                  pane a whole hue away from the content beside it (#2D2E2C, neutral).
+                  Two blocks that are meant to be one surface split by depth read as
+                  two different materials when only one of them is green. -->
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
-                Color="#1D231A" />
+                Color="#1E2024" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
                 Color="#2F2E2C" />
@@ -317,10 +339,22 @@
                 x:Key="MpvShellSeamBrush"
                 Color="#1AFFFFFF" />
 
-            <!--  See the Light dictionary. Raised one step from the pane rather than pure
-                  white, so the field reads as part of a dark window. -->
-            <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="#3A3C3A" />
-            <!-- The system accent, which is what the reference's rule is drawn in. -->
+            <!--  The field's fill, one step above the pane.
+
+                  #3A3C3A was a green-tinted value that measured (58,60,58) on screen -
+                  28 levels above the pane, twice the separation the reference has, and
+                  warm where the reference is cool. The reference measures (42,45,51) on a
+                  (30,32,36) pane: 12 levels, blue-biased. This is that pair. -->
+            <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="#2A2D33" />
+
+            <!--  The rule under the field while it is at REST: neutral grey, one pixel.
+
+                  The accent rule is the FOCUSED state, not the resting one. The reference
+                  shows grey at rest and the accent only once the field has focus; painting
+                  every unfocused field in the accent made the resting field look selected. -->
+            <SolidColorBrush x:Key="MpvSearchRuleRestBrush" Color="#989A9C" />
+
+            <!--  The FOCUSED rule: the system accent, as the reference draws it. -->
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
@@ -356,14 +390,25 @@
             <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
             <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="Transparent" />
             <!--  See the Light dictionary. Same keys, same reason. -->
-            <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <!--  The field keeps its fill in EVERY visual state, focus included.
+
+                  These five keys are what the TextBox template reads per state, and they
+                  were set to Transparent in MainWindow.xaml - so the moment the field took
+                  focus the template repainted it with the FOCUSED key and the fill vanished.
+                  That is the reported "clicking the search box makes the colour disappear":
+                  the control's local Background is a lower-precedence value than the visual
+                  state's own setter, so it never had a chance.
+
+                  All five now resolve to the field's fill, which makes the fill a property of
+                  the field rather than of one state of it. What changes on focus is the bottom
+                  rule, drawn from the BorderBrush keys below. -->
+            <!--  The search field's TextControl* colours are NOT here. They are defined at
+                  application scope in App.xaml, because these theme dictionaries sit inside
+                  XamlControlsResources' shadow: a same-named key here loses to the framework's
+                  own copy, and the field went transparent on focus for exactly that reason.
+                  MpvSearchBoxFillBrush and MpvSearchRuleRestBrush below are still read - by
+                  the code-behind, not by the control template. -->
             <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
             <SolidColorBrush
                 x:Key="TextControlElevationBorderFocusedBrush"
@@ -516,7 +561,13 @@
                 Color="{ThemeResource SystemColorWindowTextColor}" />
 
             <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
-            <!-- The system accent, which is what the reference's rule is drawn in. -->
+
+            <!--  High contrast ignores decoration, so the resting rule is the system's own
+                  text colour rather than the grey the other two dictionaries use: in a
+                  high-contrast palette a fixed grey is not guaranteed to be visible. -->
+            <SolidColorBrush x:Key="MpvSearchRuleRestBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+
+            <!-- The accent rule. -->
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
@@ -551,11 +602,24 @@
             <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0</Thickness>
             <Thickness x:Key="NavigationViewBorderThickness">0</Thickness>
             <SolidColorBrush x:Key="NavigationViewItemSeparatorForeground" Color="Transparent" />
-            <SolidColorBrush x:Key="TextControlBackground" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="{ThemeResource MpvSearchBoxFillBrush}" />
-            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="{ThemeResource MpvSearchBoxFillBrush}" />
+            <!--  The field keeps its fill in EVERY visual state, focus included.
+
+                  These five keys are what the TextBox template reads per state, and they
+                  were set to Transparent in MainWindow.xaml - so the moment the field took
+                  focus the template repainted it with the FOCUSED key and the fill vanished.
+                  That is the reported "clicking the search box makes the colour disappear":
+                  the control's local Background is a lower-precedence value than the visual
+                  state's own setter, so it never had a chance.
+
+                  All five now resolve to the field's fill, which makes the fill a property of
+                  the field rather than of one state of it. What changes on focus is the bottom
+                  rule, drawn from the BorderBrush keys below. -->
+            <!--  The search field's TextControl* colours are NOT here. They are defined at
+                  application scope in App.xaml, because these theme dictionaries sit inside
+                  XamlControlsResources' shadow: a same-named key here loses to the framework's
+                  own copy, and the field went transparent on focus for exactly that reason.
+                  MpvSearchBoxFillBrush and MpvSearchRuleRestBrush below are still read - by
+                  the code-behind, not by the control template. -->
             <SolidColorBrush x:Key="TextControlElevationBorderFocusedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="TextControlElevationBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>

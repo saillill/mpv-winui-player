@@ -324,14 +324,19 @@
                                   line under it - the "search box still has a leftover
                                   rounded frame and a white divider" report. It becomes the
                                   pane's own surface: no fill, no border, no underline. -->
-                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <!--  The field's surface is themed, so the near scopes do not
+                                  override it with Transparent.
+
+                                  These keys used to be pinned to Transparent here, with the
+                                  comment "no fill, no border, no underline" - a decision made
+                                  when the field was meant to be invisible. It is a real field
+                                  again (see MpvSearchBoxFillBrush and the two rule brushes in
+                                  Styles.xaml), and this dictionary sits INSIDE the window, so
+                                  anything named here beats the themed value from there.
+
+                                  The one state left deliberately flat is the pointer-over
+                                  border thickness: a hover must not change the field's height. -->
                             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
-                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
                             <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="Transparent" />
                             <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">0</Thickness>
                             <SolidColorBrush x:Key="NavigationViewPaneSearchButtonBackground" Color="Transparent" />
@@ -363,14 +368,19 @@
                                   line under it - the "search box still has a leftover
                                   rounded frame and a white divider" report. It becomes the
                                   pane's own surface: no fill, no border, no underline. -->
-                            <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
-                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                            <!--  The field's surface is themed, so the near scopes do not
+                                  override it with Transparent.
+
+                                  These keys used to be pinned to Transparent here, with the
+                                  comment "no fill, no border, no underline" - a decision made
+                                  when the field was meant to be invisible. It is a real field
+                                  again (see MpvSearchBoxFillBrush and the two rule brushes in
+                                  Styles.xaml), and this dictionary sits INSIDE the window, so
+                                  anything named here beats the themed value from there.
+
+                                  The one state left deliberately flat is the pointer-over
+                                  border thickness: a hover must not change the field's height. -->
                             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
-                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
                             <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="Transparent" />
                             <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">0</Thickness>
                             <SolidColorBrush x:Key="NavigationViewPaneSearchButtonBackground" Color="Transparent" />
@@ -532,9 +542,22 @@
             </NavigationView.PaneHeader>
 
             <NavigationView.AutoSuggestBox>
+                <!--  The field's colours are theme keys, defined at APPLICATION scope in
+                      App.xaml, and this control only names the transparent border width.
+
+                      Why the wrapper approach was abandoned: the slot takes the CONTROL out
+                      of whatever it is given and lays that out itself, so a Border around it
+                      renders zero pixels - measured, and recorded in the code-behind.
+
+                      Why the colours cannot live in Styles.xaml: the TextBox template's
+                      Focused visual state animates BorderElement from TextControl* theme keys
+                      that XamlControlsResources already defines in its own theme
+                      dictionaries, and those win over a same-named key merged later. See the
+                      note beside the accent ramp in App.xaml. -->
                 <AutoSuggestBox
                     x:Name="ShellLibrarySearch"
                     Margin="0,4,0,4"
+                    BorderThickness="0"
                     TextChanged="ShellLibrarySearch_TextChanged"
                     QueryIcon="Find" />
             </NavigationView.AutoSuggestBox>
@@ -760,28 +783,18 @@
                 PreviousTrackButtonVisibility="Visible" />
         </Grid>
 
-        <!--  The strip under the title row, covered across the WHOLE width.
+        <!--  A full-width strip under the title row used to be covered right here.
 
-              The title row and the NavigationView are two siblings and neither owns the
-              boundary between them: the row is a fixed 48 DIP and the view starts where it
-              starts, and on a 175% display the two do not land on the same physical pixel
-              line. The leftover strip shows the WINDOW class background.
+              What was painted over was a 2px line of the WINDOW class background - a patch
+              on the symptom rather than the cause. The report that followed showed the patch
+              itself: a horizontal rule across the pane, immediately under the title row and
+              directly above the search field, where the reference has no line at all. The
+              reference's own search field starts at y=47 with pane background above it, and
+              nothing between the title row and the field.
 
-              Measured in the reported screenshot: 2px tall, full width, (66,67,66) against a
-              (45,46,44) page - the light grey line under the bar in the dark theme. It is
-              most obvious once the pane is hidden, because a pane column paints over its own
-              half of that strip; ShellNavColumn's own -1 margin only ever covered the pane's
-              side, which is why the line survived a fix that looked correct.
-
-              Content-coloured, one row tall, painted above the NavigationView and below the
-              seam so the pane's edge still draws through it. -->
-        <Border
-            x:Name="ShellTitleRowSeam"
-            Grid.Row="1"
-            Height="2"
-            VerticalAlignment="Top"
-            Background="{ThemeResource MpvShellContentBrush}"
-            IsHitTestVisible="False" />
+              The cause is gone as well - WindowStyleManager gives the window class the
+              content colour now, so there is no black strip left to hide. Removing the
+              patch removed the line, and no replacement is needed. -->
 
         <!--  The pane's right edge, from the window's top to its bottom.
 

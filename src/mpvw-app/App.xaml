@@ -48,6 +48,36 @@
                  The light/dark variants are the same hue and saturation with
                  lightness moved in even steps, which is the shape of the ramp
                  Windows itself generates. -->
+            <!--  The search field's focus colours, defined HERE rather than in Styles.xaml.
+
+                  TextControlBackgroundFocused, TextControlBorderBrushFocused and
+                  TextControlBorderThemeThicknessFocused are THEME-dictionary keys: they live
+                  inside XamlControlsResources' own Light/Dark/HighContrast dictionaries, and
+                  the TextBox template's Focused visual state animates BorderElement from
+                  them. A value for the same key in Styles.xaml's ThemeDictionaries does not
+                  win, because XamlControlsResources is merged first and a theme dictionary
+                  resolves against the framework's own copy - measured, the field's fill went
+                  transparent on click no matter what Styles.xaml said, which is exactly the
+                  reported "clicking the search box makes the colour disappear".
+
+                  This is the same rule the accent ramp below already records for the
+                  SystemAccentColor* colours: only the application dictionary is guaranteed
+                  to win over XamlControlsResources' theme dictionaries.
+
+                  The fill is repeated for all five states so the field never changes shade,
+                  and the border is 0 everywhere except the focused rule. -->
+            <SolidColorBrush x:Key="TextControlBackground" Color="#2A2D33" />
+            <SolidColorBrush x:Key="TextControlBackgroundRest" Color="#2A2D33" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#2A2D33" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2A2D33" />
+            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#2A2D33" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#989A9C" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#BC8DC5" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#989A9C" />
+            <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
+            <Thickness x:Key="TextControlBorderThemeThickness">0,0,0,1</Thickness>
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
+
             <Color x:Key="SystemAccentColor">#FF8B3A9B</Color>
             <Color x:Key="SystemAccentColorLight1">#FFA261AF</Color>
             <Color x:Key="SystemAccentColorLight2">#FFBC8DC5</Color>

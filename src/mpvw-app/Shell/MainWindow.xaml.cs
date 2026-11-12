@@ -733,25 +733,28 @@ namespace mpv_winui
         /// </summary>
         private void ApplySearchFieldSurface()
         {
-            var fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvSearchBoxFillBrush"];
-            var rule = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvSearchUnderlineBrush"];
+            // The field's colours come from App.xaml, which defines the TextControl* theme
+            // keys the template's Focused state animates from. They have to live at
+            // application scope: the same keys inside Styles.xaml's theme dictionaries lose
+            // to XamlControlsResources' own copies, which is why every earlier attempt made
+            // the field go transparent on click.
+            //
+            // What is left for code is the SHAPE: the corner radius, and the resting rule.
+            // The resting thickness cannot come from TextControlBorderThemeThickness,
+            // because the TextBox style applies that setter once and a theme key resolved at
+            // that moment cannot be a per-state rule; measured, the resting field had no
+            // bottom edge at all.
+            var resting = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvSearchRuleRestBrush"];
 
-            ShellLibrarySearch.Background = fill;
-            ShellLibrarySearch.BorderBrush = rule;
-            ShellLibrarySearch.BorderThickness = new Thickness(0, 0, 0, 2);
             ShellLibrarySearch.CornerRadius = new CornerRadius(4);
+            ShellLibrarySearch.BorderBrush = resting;
+            ShellLibrarySearch.BorderThickness = new Thickness(0, 0, 0, 1);
 
-            // The AutoSuggestBox's OWN surface is a template part, not the control. Its
-            // template hosts a TextBox, and THAT is what draws. Reaching it by type is the
-            // one route that does not depend on guessing a resource key or a part name.
-            var inner = FindDescendant<TextBox>(ShellLibrarySearch);
-
-            if (inner is not null)
+            if (FindDescendant<TextBox>(ShellLibrarySearch) is TextBox inner)
             {
-                inner.Background = fill;
-                inner.BorderBrush = rule;
-                inner.BorderThickness = new Thickness(0, 0, 0, 2);
                 inner.CornerRadius = new CornerRadius(4);
+                inner.BorderBrush = resting;
+                inner.BorderThickness = new Thickness(0, 0, 0, 1);
             }
         }
 
