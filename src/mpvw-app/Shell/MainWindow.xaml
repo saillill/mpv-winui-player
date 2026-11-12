@@ -827,20 +827,38 @@
               The brush is its own theme key rather than MpvCardFrameBrush: that one
               is a card hover frame at several times this weight, and borrowing it
               would tie two unrelated values together. -->
-        <!--  Painted above the NavigationView (see the note on ordering below), because
-              the framework's own content-grid border starts at its row and leaves the
-              stretch beside the search box with no edge: measured, x=321 was 230 in the
-              title row, then 250 for ~20px, then 212 from the content row down. One line,
-              three different treatments. This element spans both rows and sits on top, so
-              the edge is continuous. -->
+        <!--  The pane's outline: one rounded rectangle, not a straight rule.
+
+              Two things this has to do that a plain 1px line cannot.
+
+              FIRST, it has to close at both ends. The pane's own surface is rounded at its
+              bottom-right corner (ShellNav.CornerRadius is set to 0,0,8,0), and a vertical
+              line that stops dead at the floor of the column reads as a cut: the reported
+              "the outline only runs top to bottom, it does not wrap the rounded corner".
+
+              SECOND, it has to move with the pane. Its width is the pane's width, assigned
+              from ApplyPaneWidth on the animation's own frames, so the right edge of this
+              rectangle IS the pane's edge at every instant.
+
+              Drawn as a Border with only the right edge stroked, so the corner radius comes
+              from the shape rather than from a line: the stroke follows the rounded
+              bottom-right corner down to the floor of the column. The zero widths on the
+              left, top and bottom keep the other three sides unstroked, so the outline is
+              still one edge and not a box.
+
+              No negative margin: the border's own content box is the pane's width, and the
+              1px stroke sits INSIDE it. A negative right margin (tried) pulls the element's
+              layout box outward but leaves the stroke on the old edge, and against a
+              content-coloured neighbour that reads as no line at all. -->
         <Border
             x:Name="ShellNavSeam"
             Grid.Row="0"
             Grid.RowSpan="2"
             Canvas.ZIndex="10"
-            Width="1"
             HorizontalAlignment="Left"
-            Background="{ThemeResource MpvShellSeamBrush}"
+            BorderThickness="0,0,1,0"
+            BorderBrush="{ThemeResource MpvShellSeamBrush}"
+            CornerRadius="0,0,8,0"
             IsHitTestVisible="False" />
 
         <!--  A CONTENT-coloured patch over the pane/content junction, on the content side.

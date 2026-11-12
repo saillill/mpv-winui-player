@@ -324,6 +324,17 @@ namespace mpv_winui
         /// <para>Hooked lazily because the template has not produced PaneRoot when the
         /// constructor runs, and unhooked never: the element lives as long as the window.</para>
         /// </summary>
+        /// <summary>The pane's width as the overlays are drawing it, including mid-transition.</summary>
+        private double _paneWidth;
+
+        private const double PaneAnimationMs = 120;
+
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _paneTimer;
+        private readonly System.Diagnostics.Stopwatch _paneStopwatch = new();
+        private double _paneAnimationFrom;
+        private double _paneAnimationTarget;
+        private bool _paneAnimating;
+
         private void HookPaneLayout()
         {
             if (_paneLayoutHooked)
@@ -352,6 +363,29 @@ namespace mpv_winui
                 split.PaneBackground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvShellPaneBrush"];
             }
 
+            // The pane's corners are set on the SPLIT VIEW, not on the NavigationView.
+            //
+            // The chain was measured, not guessed. NavigationView.CornerRadius is a real
+            // property and setting it takes (it read 0,0,8,0 afterwards), but it is not what
+            // draws: the pane's visible surface is PaneRoot, a Grid inside RootSplitView, and
+            // PaneRoot's CornerRadius is a TemplateBinding to the SplitView's own
+            // CornerRadius. The SplitView's Style sets that from the theme resource
+            // SplitViewPaneRootCornerRadius (generic.xaml:35088), which is why the resource
+            // override this app already carried changed nothing - a Style setter beats a
+            // dictionary entry.
+            //
+            // Measured before the fix: nav=0,0,8,0 but root=0,8,8,0, i.e. the framework's
+            // own value was still in force.
+            //
+            // Only the bottom-right corner has anything to round against: the pane runs to
+            // the window's top and left edges, and the shell paints its own square-cornered
+            // strip above it in the title row. Rounding the other three left a notch of
+            // backdrop at the top and against the frame.
+            if (FindByName(ShellNav, "RootSplitView") is SplitView paneHost)
+            {
+                paneHost.CornerRadius = new CornerRadius(0, 0, 8, 0);
+            }
+
             // CompositionTarget.Rendering, not PaneRoot.LayoutUpdated.
             //
             // LayoutUpdated looked like the right notification and is not: measured, the
@@ -367,13 +401,58 @@ namespace mpv_winui
             });
         }
 
+        /// <summary>
+        /// Draws the pane's overlays at the width the pane currently occupies.
+        ///
+        /// <para><b>Why this is our own animation.</b> The pane's expand and collapse are
+        /// animated by the NavigationView template, and every XAML-visible number it
+        /// produces was measured and is a STEP function - in Compact at a 900 DIP window:
+        /// PaneRoot.Clip reads (0,0,320x739) in both states, PaneContentGrid.ActualWidth and
+        /// the SplitView's first column both read 48 or 320 and jump, PaneRoot's
+        /// CompositeTransform stays at translate 0, and
+        /// TemplateSettings.NegativeOpenPaneLengthMinusCompactLength stays at -272. From a
+        /// live 30 fps capture: the title-row strip was already 327px wide on the first
+        /// frame while the pane below it was still 55px.</para>
+        ///
+        /// <para>The framework's own transition is a SplineDoubleKeyFrame over 120ms with
+        /// KeySpline 0.1,0.9 0.2,1.0 (generic.xaml, the ListSizeCompact transition that
+        /// animates NegativeOpenPaneLengthMinusCompactLength). Since its intermediate values
+        /// cannot be read, the same curve is reproduced here and used to drive the overlays.
+        /// The pane itself still uses the framework's animation; the two share the curve, the
+        /// duration and the start event, which is what keeps them together.</para>
+        /// </summary>
         private void SyncPaneOverlays()
         {
-            var width = MeasurePaneWidth();
+            // While a transition is running the timer owns these widths; SyncPaneOverlays
+            // only republishes the value the timer last computed.
+            if (!_paneAnimating)
+            {
+                _paneWidth = MeasurePaneWidth();
+            }
 
+            ApplyPaneWidth(_paneWidth);
+
+            // Driven from here as well as from UpdateShellPaneChrome, because this runs
+            // once per composed frame and is therefore guaranteed to land AFTER the
+            // framework has applied its own visual state. Firing only on the state-change
+            // event lost the race: measured, the row stayed 0 tall and the key never
+            // rendered, because ListSizeCompact had not been applied when the event ran.
+            KeepPaneHeaderVisible(_paneWidth > 0);
+        }
+
+        /// <summary>
+        /// Puts every element that has to follow the pane on one width.
+        ///
+        /// <para>One method rather than five assignments in two places: the strip in the
+        /// title row, the backing column, the seam and the corner patch are one edge seen
+        /// four ways, and the reported bug was exactly what happens when they are told
+        /// different numbers.</para>
+        /// </summary>
+        private void ApplyPaneWidth(double width)
+        {
             ShellNavPaneSurface.Width = width;
 
-            ShellNavSeam.Margin = new Thickness(width, 0, 0, 0);
+            ShellNavSeam.Width = width;
             ShellNavSeam.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             ShellNavColumn.Width = width;
@@ -381,13 +460,100 @@ namespace mpv_winui
 
             ShellNavCornerPatch.Margin = new Thickness(width, 0, 0, 0);
             ShellNavCornerPatch.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
-            // Driven from here as well as from UpdateShellPaneChrome, because this runs
-            // once per composed frame and is therefore guaranteed to land AFTER the
-            // framework has applied its own visual state. Firing only on the state-change
-            // event lost the race: measured, the row stayed 0 tall and the key never
-            // rendered, because ListSizeCompact had not been applied when the event ran.
-            KeepPaneHeaderVisible(width > 0);
+        /// <summary>
+        /// Runs the pane transition for the overlays, on the framework's own curve.
+        ///
+        /// <para>Started by PaneOpening and PaneClosing, which fire at the moment the
+        /// framework starts its own animation, so the two begin on the same frame. The
+        /// duration and the easing are the template's: 120ms, cubic-bezier(0.1, 0.9, 0.2,
+        /// 1.0) - the KeySpline on the SplineDoubleKeyFrame that animates the pane's offset.
+        /// </para>
+        ///
+        /// <para>A DispatcherQueueTimer rather than a Storyboard: a Storyboard built in code
+        /// throws 0x80070578 on this app because its namescope cannot resolve the targets,
+        /// and a compositor animation throws 0xc000027b. A timer that writes plain double
+        /// properties is the one route that works here, and it also lets the curve be
+        /// evaluated exactly.</para>
+        /// </summary>
+        private void StartPaneWidthAnimation(double from)
+        {
+            var to = _paneAnimationTarget;
+
+            _paneAnimating = true;
+            _paneWidth = from;
+
+            if (_paneTimer is null)
+            {
+                _paneTimer = DispatcherQueue.CreateTimer();
+                _paneTimer.Interval = TimeSpan.FromMilliseconds(16);
+                _paneTimer.Tick += (_, _) =>
+                {
+                    var elapsed = _paneStopwatch.Elapsed.TotalMilliseconds;
+                    var progress = Math.Clamp(elapsed / PaneAnimationMs, 0, 1);
+
+                    var eased = EasePaneCurve(progress);
+
+                    _paneWidth = _paneAnimationFrom + ((_paneAnimationTarget - _paneAnimationFrom) * eased);
+                    ApplyPaneWidth(_paneWidth);
+
+                    if (progress >= 1)
+                    {
+                        _paneAnimating = false;
+                        _paneWidth = _paneAnimationTarget;
+                        ApplyPaneWidth(_paneWidth);
+                        _paneTimer.Stop();
+                    }
+                };
+            }
+
+            _paneAnimationFrom = from;
+            _paneStopwatch.Restart();
+            _paneTimer.Start();
+        }
+
+        /// <summary>
+        /// The template's easing, evaluated directly.
+        ///
+        /// <para>cubic-bezier(0.1, 0.9, 0.2, 1.0): the x coordinates are the time parameter
+        /// and the y coordinates the output, so the curve has to be solved for t at a given x
+        /// before it can be sampled by progress. Eight Newton steps is enough at this
+        /// precision; the curve is monotonic in x, which is what makes that safe.</para>
+        /// </summary>
+        private static double EasePaneCurve(double x)
+        {
+            const double X1 = 0.1, Y1 = 0.9, X2 = 0.2, Y2 = 1.0;
+
+            double Bezier(double a, double b, double s) =>
+                (3 * a * s * ((1 - s) * (1 - s))) + (3 * b * s * s * (1 - s)) + (s * s * s);
+
+            var lo = 0.0;
+            var hi = 1.0;
+            var t = x;
+
+            for (var i = 0; i < 24; i++)
+            {
+                var bx = Bezier(X1, X2, t);
+
+                if (Math.Abs(bx - x) < 1e-4)
+                {
+                    break;
+                }
+
+                if (bx < x)
+                {
+                    lo = t;
+                }
+                else
+                {
+                    hi = t;
+                }
+
+                t = (lo + hi) / 2;
+            }
+
+            return Bezier(Y1, Y2, t);
         }
 
         private void ShellNav_PaneOpened(NavigationView sender, object args)
@@ -403,9 +569,55 @@ namespace mpv_winui
         // MEASUREMENT has to be settled before the pane starts moving, not after
         // it has arrived. Changing it on PaneOpened is what made the footer
         // label appear a frame after the rest of the pane.
-        private void ShellNav_PaneOpening(NavigationView sender, object args) => UpdateShellPaneChrome();
+        //
+        // They also start the overlays' animation, because this is the moment the
+        // framework starts its own: the pane widens (or narrows) from whatever it is
+        // drawing now, so that is the value the animation begins at.
+        private void ShellNav_PaneOpening(NavigationView sender, object args)
+        {
+            // Read where the pane is NOW, before the framework moves it, and animate from
+            // there. Asking after UpdateShellPaneChrome would read the destination.
+            BeginPaneTransition(ShellNav.OpenPaneLength);
 
-        private void ShellNav_PaneClosing(NavigationView sender, object args) => UpdateShellPaneChrome();
+            UpdateShellPaneChrome();
+        }
+
+        private void ShellNav_PaneClosing(NavigationView sender, object args)
+        {
+            // Back to the rail in Compact, to nothing in Minimal, and to nothing in Expanded
+            // (where the pane has no collapsed shape at all - the toggle is hidden there).
+            var target = ShellNav.DisplayMode == NavigationViewDisplayMode.Compact
+                ? ShellNav.CompactPaneLength
+                : 0;
+
+            BeginPaneTransition(target);
+
+            UpdateShellPaneChrome();
+        }
+
+        /// <summary>
+        /// Starts the overlays' transition from the width that is on screen right now.
+        ///
+        /// <para>The start is sampled from the element, not from the previous target: a
+        /// transition that is interrupted half-way - open, then close before it settles -
+        /// has to continue from the pixels the user is looking at, not snap back to the
+        /// value the last transition ended on.</para>
+        /// </summary>
+        private void BeginPaneTransition(double target)
+        {
+            var from = MeasurePaneWidth();
+
+            if (Math.Abs(from - target) < 0.5)
+            {
+                _paneAnimating = false;
+                _paneWidth = target;
+                ApplyPaneWidth(target);
+                return;
+            }
+
+            _paneAnimationTarget = target;
+            StartPaneWidthAnimation(from);
+        }
 
         private void ShellNav_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => UpdateShellPaneChrome();
 
@@ -456,37 +668,51 @@ namespace mpv_winui
                 return 0;
             }
 
-            // The visible width of the pane during a transition, which is its CLIP.
+            // The pane's width AS THE FRAMEWORK IS ANIMATING IT.
             //
-            // PaneContentGrid reports its destination width immediately (48 -> 320 on the
-            // first frame of the animation), because the framework animates the pane by
-            // clipping PaneRoot rather than by laying anything out: measured, PaneRoot sat
-            // at ActualWidth 0 with Clip=-272,0,320,592 for the whole transition. So the
-            // clip is the only number that describes what is on screen while it moves -
-            // and it is what makes the seam glide with the pane instead of jumping to the
-            // destination on frame one, which is the reported half-beat lag.
-            if (FindByName(ShellNav, "PaneContentGrid") is FrameworkElement pane && pane.ActualWidth > 0)
+            // Every XAML-side width was measured and every one of them is a step function.
+            // In Compact at a 900 DIP window:
+            //   * PaneRoot.Clip reads (0,0,320x739) in BOTH states - it is the pane's fixed
+            //     slot, not its visible width.
+            //   * PaneContentGrid.ActualWidth and the SplitView's own column both read 48 or
+            //     320 and jump between them.
+            //   * PaneRoot's CompositeTransform stays at translate 0 / scale 1 throughout.
+            // Measured consequence, from a live capture at 30 fps: the title-row strip was
+            // 327px wide on the first frame while the pane below it was still 55px.
+            //
+            // What actually moves is the SplitView's pane offset, animated by the
+            // NavigationView template itself (generic.xaml, the ListSizeCompact transition):
+            // a SplineDoubleKeyFrame over 120ms with KeySpline 0.1,0.9 0.2,1.0 on
+            // TemplateSettings.NegativeOpenPaneLengthMinusCompactLength. So the visible pane
+            // is CompactPaneLength plus that offset, and the overlap the clip hides is what
+            // is left. This reads the framework's own animated number rather than trying to
+            // reproduce its timing.
+            if (FindByName(ShellNav, "RootSplitView") is SplitView host)
             {
-                var root = FindByName(ShellNav, "PaneRoot") as FrameworkElement;
+                var offset = host.TemplateSettings.NegativeOpenPaneLengthMinusCompactLength;
 
-                // Three numbers describe a pane in motion, and the visible width is the
-                // smallest of them:
-                //   pane.ActualWidth  - the destination width
-                //   clip.Rect.Width   - the animated window onto it
-                //   clip.Rect.Right   - where that window ends
-                // During COLLAPSE the clip shrinks away from a full-width pane, so Right
-                // alone answered. During EXPAND the framework sets the destination first
-                // and plays the clip back in from the left, so both Right and Width read
-                // 320 on frame one and the seam jumped - the asymmetry that was reported
-                // as "collapsing syncs now, expanding still does not".
-                var visible = pane.ActualWidth;
-
-                if (root?.Clip is { } c)
+                if (offset < 0)
                 {
-                    visible = Math.Min(visible, Math.Max(0, Math.Min(c.Rect.Width, c.Rect.Right)));
+                    // Still -x wide: the pane is partly clipped away, so what is on screen is
+                    // the compact strip plus however much has been revealed.
+                    var revealed = host.CompactPaneLength + offset;
+
+                    if (revealed > 0)
+                    {
+                        return Math.Min(revealed, host.OpenPaneLength);
+                    }
                 }
 
-                return visible > 0 ? visible : pane.ActualWidth;
+                if (ShellNav.IsPaneOpen)
+                {
+                    return host.OpenPaneLength;
+                }
+            }
+
+            if (FindByName(ShellNav, "PaneContentGrid") is FrameworkElement pane
+                && pane.ActualWidth > 0)
+            {
+                return pane.ActualWidth;
             }
 
             return ShellNav.IsPaneOpen
@@ -564,38 +790,17 @@ namespace mpv_winui
             // immediately - the reported half-beat lag on the title row, and the seam that
             // sometimes failed to retract at all after repeated toggles, because a step
             // function has no way to land on an intermediate value.
-            var paneWidth = MeasurePaneWidth();
+            // The width the overlays should use. While a transition is running this is the
+            // value the animation has reached, not the destination: asking the element here
+            // would set every overlay to the FINAL width on the frame the transition starts,
+            // which is exactly the "the bar arrives first and the pane catches up" the
+            // animation exists to stop. Measured before this: at t=3 the strip was already
+            // 301px while the pane below it was 263, and it was at its destination by t=4.
+            var paneWidth = _paneAnimating ? _paneWidth : MeasurePaneWidth();
 
-            ShellNavPaneSurface.Width = paneWidth;
+            _paneWidth = paneWidth;
 
-            // The seam marks where that surface ends, so it is derived from the same
-            // number rather than measured again: two sources of truth for one edge is
-            // how a 1px line ends up a pixel off the block it belongs to. A left
-            // margin instead of a position, because the seam is left-aligned and one
-            // DIP wide - the margin IS its x.
-            ShellNavSeam.Margin = new Thickness(paneWidth, 0, 0, 0);
-
-            // No pane, no edge. The playing page puts the pane away (ApplyShellPageChrome),
-            // and a seam left standing there would draw a vertical line across the
-            // video - the one place in this shell where nothing but the picture may
-            // appear.
-            ShellNavSeam.Visibility = paneWidth > 0
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-
-            // Same number, same frame. The backing under the NavigationView has to be the
-            // pane's width, or the rounded corner it exists to hide comes back.
-            ShellNavColumn.Width = paneWidth;
-
-            ShellNavColumn.Visibility = paneWidth > 0
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-
-            ShellNavCornerPatch.Margin = new Thickness(paneWidth, 0, 0, 0);
-
-            ShellNavCornerPatch.Visibility = paneWidth > 0
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            ApplyPaneWidth(paneWidth);
 
             // ONE key, TWO places. Which place is decided by the pane's display mode,
             // not by whether the pane happens to be open.
