@@ -455,6 +455,13 @@ namespace mpv_winui
             ShellNavSeam.Width = width;
             ShellNavSeam.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+            // The arc at the foot of the edge. Left-aligned with the straight edge above it
+            // and one DIP wider than its own stroke, so the stroke's outer pixel lands on the
+            // same x as the line - a 9 wide box stroked 1px on the right puts that pixel at
+            // width, which is where the straight edge's right edge already is.
+            ShellNavSeamArc.Margin = new Thickness(width - 8, 0, 0, 0);
+            ShellNavSeamArc.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+
             ShellNavColumn.Width = width;
             ShellNavColumn.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 

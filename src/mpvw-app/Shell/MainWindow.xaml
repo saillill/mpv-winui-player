@@ -827,36 +827,45 @@
               The brush is its own theme key rather than MpvCardFrameBrush: that one
               is a card hover frame at several times this weight, and borrowing it
               would tie two unrelated values together. -->
-        <!--  The pane's outline: one rounded rectangle, not a straight rule.
+        <!--  The pane's outline, in two pieces: a full-height edge, and the arc at the foot.
 
-              Two things this has to do that a plain 1px line cannot.
+              It was one stroked Border with CornerRadius 0,0,8,0, and that had a defect the
+              screenshot showed plainly: the stroke did NOT reach the top of the column. A
+              corner radius on the shape clips the whole stroke, and the top-left radius of 0
+              still leaves the stroke inset from the border's own box, so the first ~75px of
+              the edge had no line at all.
 
-              FIRST, it has to close at both ends. The pane's own surface is rounded at its
-              bottom-right corner (ShellNav.CornerRadius is set to 0,0,8,0), and a vertical
-              line that stops dead at the floor of the column reads as a cut: the reported
-              "the outline only runs top to bottom, it does not wrap the rounded corner".
+              Split instead, which is exact rather than a compromise:
 
-              SECOND, it has to move with the pane. Its width is the pane's width, assigned
-              from ApplyPaneWidth on the animation's own frames, so the right edge of this
-              rectangle IS the pane's edge at every instant.
+                * ShellNavSeam is a plain 1px filled rectangle spanning BOTH rows, so the edge
+                  runs from the window's top edge to wherever the arc begins. It is the width
+                  the pane is showing, assigned from ApplyPaneWidth, so it moves with the pane.
+                * ShellNavSeamArc is the rounded foot: an 8 DIP square stroked only on its
+                  right and bottom, radius 8, pinned to the bottom of the same row span. Its
+                  right edge sits on the same x as the straight edge above it, and its stroke
+                  turns through the corner instead of stopping square.
 
-              Drawn as a Border with only the right edge stroked, so the corner radius comes
-              from the shape rather than from a line: the stroke follows the rounded
-              bottom-right corner down to the floor of the column. The zero widths on the
-              left, top and bottom keep the other three sides unstroked, so the outline is
-              still one edge and not a box.
-
-              No negative margin: the border's own content box is the pane's width, and the
-              1px stroke sits INSIDE it. A negative right margin (tried) pulls the element's
-              layout box outward but leaves the stroke on the old edge, and against a
-              content-coloured neighbour that reads as no line at all. -->
-        <Border
+              Both are IsHitTestVisible=False so the pane's own controls keep their presses. -->
+        <Rectangle
             x:Name="ShellNavSeam"
             Grid.Row="0"
             Grid.RowSpan="2"
             Canvas.ZIndex="10"
+            Width="1"
             HorizontalAlignment="Left"
-            BorderThickness="0,0,1,0"
+            Fill="{ThemeResource MpvShellSeamBrush}"
+            IsHitTestVisible="False" />
+
+        <Border
+            x:Name="ShellNavSeamArc"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            Canvas.ZIndex="10"
+            Width="9"
+            Height="9"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            BorderThickness="0,0,1,1"
             BorderBrush="{ThemeResource MpvShellSeamBrush}"
             CornerRadius="0,0,8,0"
             IsHitTestVisible="False" />
