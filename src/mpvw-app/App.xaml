@@ -76,6 +76,15 @@
             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#989A9C" />
             <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="Transparent" />
             <Thickness x:Key="TextControlBorderThemeThickness">0,0,0,1</Thickness>
+            <!--  The field's inner padding, made symmetric.
+
+                  The framework default is 10,5,6,6 - five above the text and six below it,
+                  which puts the placeholder half a pixel low and renders as a full pixel at
+                  175% scaling. Measured in the reported build: the box was y 53..82 (centre
+                  67.5) while the placeholder's ink sat at y 64..73 (centre 68.5). Both sides
+                  are 6 now, which is the larger of the framework's two values, so the text
+                  stays where the reference puts it instead of moving up by a whole step. -->
+            <Thickness x:Key="TextControlThemePadding">10,6,6,6</Thickness>
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
 
             <Color x:Key="SystemAccentColor">#FF8B3A9B</Color>

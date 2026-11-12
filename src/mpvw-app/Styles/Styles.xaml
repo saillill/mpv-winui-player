@@ -2098,8 +2098,26 @@
     <x:Double x:Key="MpvPanelTitleFontSize">20</x:Double>
     <x:Double x:Key="MpvShellAppIconSize">20</x:Double>
     <Thickness x:Key="MpvShellAppIconMargin">10,0,0,0</Thickness>
-    <x:Double x:Key="MpvShellTitleFontSize">16</x:Double>
-    <Thickness x:Key="MpvShellTitleMargin">11,0,0,0</Thickness>
+    <!--  The window title's size.
+
+          14, down from 16, and the number is a measurement rather than a preference: at
+          16 the title's cap height was taller than the app icon beside it (the icon is
+          20 DIP, its disc about 14), so the icon read as a bullet next to a heading that
+          was heavier than it. The reference's own title sits at roughly the icon's own
+          visual weight. -->
+    <x:Double x:Key="MpvShellTitleFontSize">14</x:Double>
+    <!--  Left 11 keeps the gap to the icon; the top offset is deliberate.
+
+          A TextBlock centred against a BitmapIcon lines its LINE BOX up with the icon,
+          not its glyphs: measured, the icon's disc sat at y 17..30 while the title's ink
+          sat at y 21..31 - the text was 2.5px low and read as sitting on the row's floor
+          rather than beside the icon. A negative top margin moves the glyphs, and only
+          the glyphs, back onto the icon's centre.
+
+          -3 rather than -2 is the remainder left after the size change: measured at 14,
+          -2 still put the text's centre 0.9px under the icon's, which is one physical
+          pixel at 175% and visible as a slight sag. -->
+    <Thickness x:Key="MpvShellTitleMargin">11,-3,0,0</Thickness>
 
     <!-- The hero block's two tiers: the album page's cover + title + subtitle, and the
          artist page's portrait + name + stats line.
