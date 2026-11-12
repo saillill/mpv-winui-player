@@ -341,6 +341,24 @@ namespace mpv_winui
         private bool _paneOpenedByToggle;
 
         /// <summary>
+        /// Whether the pane should be dressed as a fly-out: rounded, and outlined.
+        ///
+        /// <para>The flag records a hamburger click, but it only means anything in Minimal. That
+        /// is the one display mode where the framework hands the pane to a popup and stops
+        /// reporting it through IsPaneOpen, so it is the only one where the flag has to stand in
+        /// for the property.</para>
+        ///
+        /// <para>In Compact and Expanded the framework keeps IsPaneOpen accurate and the pane
+        /// collapses to the rail rather than to nothing, so a stale flag there does real damage:
+        /// it makes the rail report the open width, which is why MeasurePaneWidth was handing back
+        /// 320 for a 48 DIP strip after a Compact close. Gating on the mode keeps the flag to the
+        /// single job it was added for.</para>
+        /// </summary>
+        private bool FloatingByToggle =>
+            _paneOpenedByToggle
+            && ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal;
+
+        /// <summary>
         /// Where the pane is standing when no transition is running - the value a new
         /// transition starts from.
         ///
@@ -532,7 +550,7 @@ namespace mpv_winui
             //   hamburger, any width        fly-out   rounded, outlined
             //   window dragged past 760     native    square column or rail
             //   window dragged past 1120    native    square expanded pane
-            var floating = ShellNav.IsPaneOpen && _paneOpenedByToggle;
+            var floating = ShellNav.IsPaneOpen && FloatingByToggle;
 
             var corner = floating
                 ? new CornerRadius(0, 8, 8, 0)
@@ -658,7 +676,17 @@ namespace mpv_winui
 
                         // Nothing is floating once a collapse has landed, so the click's claim is
                         // dropped here rather than on the click itself.
-                        if (_paneAnimationTarget <= 0.5)
+                        //
+                        // "Collapsed" is not "reached zero". In Compact the pane collapses to the
+                        // 48 DIP rail, not to nothing, so testing `<= 0.5` left the flag set for
+                        // every Compact close - and the flag is what says "dress this as a
+                        // fly-out". The result was a rail carrying rounded corners and an outline
+                        // frame sized for a 320 wide panel: measured as a rounded, outlined
+                        // rectangle around a 48px strip, with the outline drawn past the pane.
+                        //
+                        // A transition that ends narrower than it started is a collapse, whatever
+                        // it ended at.
+                        if (_paneAnimationTarget < _paneAnimationFrom - 0.5)
                         {
                             _paneOpenedByToggle = false;
                         }
@@ -882,7 +910,7 @@ namespace mpv_winui
             // Minimal it - not IsPaneOpen - says whether the overlay is up.
             if (ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal
                 && !ShellNav.IsPaneOpen
-                && !_paneOpenedByToggle)
+                && !(FloatingByToggle))
             {
                 return 0;
             }
@@ -922,7 +950,7 @@ namespace mpv_winui
                     }
                 }
 
-                if (ShellNav.IsPaneOpen || _paneOpenedByToggle)
+                if (ShellNav.IsPaneOpen || FloatingByToggle)
                 {
                     return host.OpenPaneLength;
                 }
@@ -937,7 +965,7 @@ namespace mpv_winui
             // The fallback asks the same question as everything above. It read IsPaneOpen alone,
             // so in Minimal it answered 0 for an open overlay, and that number was what the
             // collapse tried to start from.
-            var paneUp = ShellNav.IsPaneOpen || _paneOpenedByToggle;
+            var paneUp = ShellNav.IsPaneOpen || FloatingByToggle;
 
             return paneUp
                 ? ShellNav.OpenPaneLength
