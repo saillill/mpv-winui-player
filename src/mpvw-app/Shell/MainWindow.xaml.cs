@@ -328,6 +328,19 @@ namespace mpv_winui
         private double _paneWidth;
 
         /// <summary>
+        /// True when the pane was opened by the user pressing one of the shell's two hamburger
+        /// buttons, rather than by the window growing past a display-mode threshold.
+        ///
+        /// <para>This is what decides whether the pane is dressed as a FLY-OUT or as a native
+        /// column, and it is deliberately about the trigger rather than about the width. The
+        /// report is explicit about the distinction: "clicking the hamburger to expand should
+        /// give the fly-out look; collapsing by dragging the window stays native". A width-based
+        /// rule cannot express that, because the same 900 DIP window can reach its open rail
+        /// either way.</para>
+        /// </summary>
+        private bool _paneOpenedByToggle;
+
+        /// <summary>
         /// Where the pane is standing when no transition is running - the value a new
         /// transition starts from.
         ///
@@ -491,19 +504,21 @@ namespace mpv_winui
             ShellNavColumn.Width = width;
             ShellNavColumn.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            // Corners belong to the FLY-OUT, not to the pane.
+            // Corners belong to the FLY-OUT, and "fly-out" means "opened from a hamburger".
             //
-            // Three states share this column and only one of them floats over the content:
+            // The rule used to be DisplayMode == Minimal, which is a property of the WINDOW WIDTH,
+            // so the pane was dressed by how wide the window happened to be - not by what the user
+            // did. Reported as two buttons producing two different results: the one on the rail
+            // gave a bare column, the one in the title row gave a rounded, outlined panel.
             //
-            //   rail      (Compact, closed)    a 48 DIP strip that is part of the layout - square
-            //   expanded  (Expanded, open)    a 320 DIP column the content is laid out beside - square
-            //   fly-out   (Minimal, open)     the pane OVER the content, nothing beside it - rounded
+            // _paneOpenedByToggle is set by the click handler and cleared whenever the display
+            // mode changes on its own, so:
             //
-            // The first two are edges of the window's own structure, so a corner there reads as a
-            // rounded window rather than a rounded panel. The third is a floating surface and is
-            // the only one the reference rounds.
-            var floating = ShellNav.IsPaneOpen
-                && ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal;
+            //   hamburger, any width        fly-out   rounded, outlined
+            //   window dragged past 760     native    square column or rail
+            //   window dragged past 1120    native    square expanded pane
+            var floating = ShellNav.IsPaneOpen && _paneOpenedByToggle;
+
             var corner = floating
                 ? new CornerRadius(0, 8, 8, 0)
                 : new CornerRadius(0);
@@ -532,10 +547,19 @@ namespace mpv_winui
             // first pass. The guard covers the initial frames where it does not yet.
             ShellNavFlyoutEdge.Width = width;
 
-            if (ShellNavColumn.ActualHeight > 0
-                && Math.Abs(ShellNavFlyoutEdge.Height - ShellNavColumn.ActualHeight) > 0.5)
+            // Re-assigned every frame, with NO epsilon and no early-out.
+            //
+            // The previous version only wrote the height when it differed from the column's by
+            // more than half a pixel, and the column reports 0 height on the frames before it has
+            // been laid out. So the first write was skipped, the difference was then exactly 0
+            // against the never-written 0 default, and the height stayed 0 for good - the outline
+            // was given a width and no height, which draws nothing. Measured: the fly-out opened
+            // from the rail button had no outline at all (x=321 read (41,42,41), plain content)
+            // while the one from the title-row button had it ((76,78,74)).
+            var columnHeight = ShellNavColumn.ActualHeight;
+            if (columnHeight > 0)
             {
-                ShellNavFlyoutEdge.Height = ShellNavColumn.ActualHeight;
+                ShellNavFlyoutEdge.Height = columnHeight;
             }
             ShellNavFlyoutEdge.Visibility = floating && width > 0
                 ? Visibility.Visible
@@ -766,7 +790,16 @@ namespace mpv_winui
             StartPaneWidthAnimation(from);
         }
 
-        private void ShellNav_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => UpdateShellPaneChrome();
+        private void ShellNav_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
+        {
+            // A display-mode change comes from the window being resized across a threshold, not
+            // from the hamburger. Whatever the pane looks like after this is the native shape for
+            // that width, so any fly-out styling the last click asked for is no longer the user's
+            // intent.
+            _paneOpenedByToggle = false;
+
+            UpdateShellPaneChrome();
+        }
 
         /// <summary>
         /// The pane has two shapes - the full pane and the rail - and two things
@@ -1307,7 +1340,22 @@ namespace mpv_winui
         /// </summary>
         private void ShellPaneToggleButton_Click(object sender, RoutedEventArgs e)
         {
-            ShellNav.IsPaneOpen = !ShellNav.IsPaneOpen;
+            var opening = !ShellNav.IsPaneOpen;
+
+            // Recorded BEFORE IsPaneOpen flips, because that assignment raises PaneOpening
+            // synchronously and ApplyPaneWidth runs from there.
+            _paneOpenedByToggle = opening;
+
+            ShellNav.IsPaneOpen = opening;
+
+            if (!opening)
+            {
+                // Closing returns the pane to the shape the window's own width implies, so the
+                // next open starts from a clean slate rather than from this click's styling.
+                _paneOpenedByToggle = false;
+            }
+
+            UpdateShellPaneChrome();
         }
 
         private void ShellSettingsButton_Click(object sender, RoutedEventArgs e)
