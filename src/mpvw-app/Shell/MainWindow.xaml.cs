@@ -376,24 +376,50 @@ namespace mpv_winui
         private double _paneSettledWidth;
 
         /// <summary>
-        /// The pane's own transition duration, and 350 is not an estimate.
+        /// The pane's own transition durations, and neither is an estimate.
         ///
-        /// <para>It is the KeyTime on the SplineDoubleKeyFrame that animates
-        /// PaneClipRectangleTransform.TranslateX in the SplitView's template
-        /// (generic.xaml, the Compact state at line 35174-35176).</para>
+        /// <para>They are the KeyTimes on the storyboards that animate the SplitView's pane,
+        /// and the template does NOT run both directions at one duration. Opening, in
+        /// Compact, the ClosedCompactLeft to OpenCompactOverlayLeft transition animates
+        /// PaneClipRectangleTransform.TranslateX over 0:0:0.35 (generic.xaml:35174-35176),
+        /// and the full-overlay pair Closed to OpenOverlayLeft uses the same 0.35 on
+        /// PaneTransform.TranslateX (generic.xaml:35107-35110).</para>
         ///
-        /// <para>This used to be 120, which came from a different keyframe on the same
-        /// template - the one that animates ShadowCasterTransform.TranslateX, i.e. where the
-        /// pane's SHADOW sits. Measured consequence: the overlays finished in 143ms while the
-        /// pane took 350, so they arrived first and then sat still while the pane caught up,
-        /// which is exactly what the report showed.</para>
+        /// <para>Closing is three times faster: OpenCompactOverlayLeft to ClosedCompactLeft
+        /// animates the same transform back over 0:0:0.12 (generic.xaml:35296-35298), and
+        /// OpenOverlayLeft to Closed likewise uses 0.12 (generic.xaml:35233-35237).</para>
+        ///
+        /// <para>One duration for both directions is what produced the reported collapse
+        /// desync: the framework closed in 120ms while the overlays were still running their
+        /// 350ms curve, so the pane's body vanished and the strip in the title row kept full
+        /// width for another 230ms. Measured from a 30fps capture of HEAD 20c02e5, at the
+        /// click: body edge 207px, title-row edge still 321px - 114px apart - and the two only
+        /// converged at frame 57, i.e. 250ms after the click.</para>
+        ///
+        /// <para>Both directions use the same KeySpline="0.1,0.9 0.2,1.0", so only the
+        /// duration is direction-dependent and the easing needs no second implementation.
+        /// </para>
         /// </summary>
-        private const double PaneAnimationMs = 350;
+        private const double PaneOpenAnimationMs = 350;
+
+        /// <summary>
+        /// The collapse duration; see <see cref="PaneOpenAnimationMs"/> for why it differs.
+        /// </summary>
+        private const double PaneCloseAnimationMs = 120;
 
         private Microsoft.UI.Dispatching.DispatcherQueueTimer? _paneTimer;
         private readonly System.Diagnostics.Stopwatch _paneStopwatch = new();
         private double _paneAnimationFrom;
         private double _paneAnimationTarget;
+        private double _paneAnimationMs = PaneOpenAnimationMs;
+
+        // True while the template's animated transform can be read, i.e. while the
+        // overlays are driven by the framework's own value rather than by the curve.
+        private bool _paneAnimationReadable;
+
+        // Last frame's reading of the animated width; NaN until a transition paints its
+        // first frame. Used to interpolate back to the frame being painted.
+        private double _panePreviousRead = double.NaN;
         private bool _paneAnimating;
 
         private void HookPaneLayout()
@@ -461,28 +487,58 @@ namespace mpv_winui
         /// <summary>
         /// Draws the pane's overlays at the width the pane currently occupies.
         ///
-        /// <para><b>Why this is our own animation.</b> The pane's expand and collapse are
-        /// animated by the NavigationView template, and every XAML-visible number it
-        /// produces was measured and is a STEP function - in Compact at a 900 DIP window:
-        /// PaneRoot.Clip reads (0,0,320x739) in both states, PaneContentGrid.ActualWidth and
-        /// the SplitView's first column both read 48 or 320 and jump, PaneRoot's
-        /// CompositeTransform stays at translate 0, and
-        /// TemplateSettings.NegativeOpenPaneLengthMinusCompactLength stays at -272. From a
-        /// live 30 fps capture: the title-row strip was already 327px wide on the first
-        /// frame while the pane below it was still 55px.</para>
+        /// <para><b>Why this copies the template's number instead of recomputing the
+        /// curve.</b> It used to recompute it, and that cannot stay in phase. The template's
+        /// overlay durations are asymmetric - 350ms widening, 120ms narrowing
+        /// (generic.xaml:35107-35114 and :35233-35237) - and a DispatcherQueueTimer fires
+        /// after the frame has already been composed. Measured on the old build, a Compact
+        /// collapse left the title-row strip of pane fill 321px wide while the pane below it
+        /// had already reached 207px, and the strip hung over the content for about 230ms.
+        /// </para>
         ///
-        /// <para>The framework's own transition is a SplineDoubleKeyFrame over 120ms with
-        /// KeySpline 0.1,0.9 0.2,1.0 (generic.xaml, the ListSizeCompact transition that
-        /// animates NegativeOpenPaneLengthMinusCompactLength). Since its intermediate values
-        /// cannot be read, the same curve is reproduced here and used to drive the overlays.
-        /// The pane itself still uses the framework's animation; the two share the curve, the
-        /// duration and the start event, which is what keeps them together.</para>
+        /// <para>The template's intermediate values ARE readable, just not by name:
+        /// PaneTransform and PaneClipRectangleTransform are not FrameworkElements, so the
+        /// name walk never finds them, but they are reachable through PaneRoot's
+        /// RenderTransform and Clip. TryMeasureAnimatedPaneWidth reconciles the two shapes
+        /// the two display modes animate, and the result is copied here once per composed
+        /// frame, before that frame is built.</para>
         /// </summary>
         private void SyncPaneOverlays()
         {
-            // While a transition is running the timer owns these widths; SyncPaneOverlays
-            // only republishes the value the timer last computed.
-            if (!_paneAnimating)
+            if (_paneAnimating)
+            {
+                // Copy the framework's own number instead of evaluating the same curve
+                // in parallel.
+                //
+                // This runs once per composed frame and BEFORE the frame is built, which
+                // is exactly where the animated transform value for that frame can be
+                // read. The curve could not know when the frame starts: measured on the
+                // previous build, the first tick arrived 13.7 ms in with the framework
+                // already at clipX=200.2 while the overlay still read 320, and Compact
+                // collapse showed 321 against the pane's 207 in the same frame.
+                _paneAnimationReadable = TryMeasureAnimatedPaneWidth(out var live);
+
+                if (_paneAnimationReadable)
+                {
+                    // The compositor paints this frame with the value the animation had
+                    // at the frame's own start; the value reachable from here has already
+                    // been advanced to the NEXT frame. Measured, the overlay therefore ran
+                    // exactly half a frame ahead in both display modes and both
+                    // directions: Compact open 172 px on the title row against 132 px in
+                    // the pane with 207 px on the following frame, Minimal open 117 against
+                    // 54 with 164 following. Both numbers sample the same curve one frame
+                    // apart, so the midpoint of the last two reads is that frame's value.
+                    //
+                    // On the first frame there is no previous read and the animation has
+                    // not been painted yet, so the start value is the right answer there.
+                    _paneWidth = double.IsNaN(_panePreviousRead)
+                        ? _paneAnimationFrom
+                        : (_panePreviousRead + live) * 0.5;
+
+                    _panePreviousRead = live;
+                }
+            }
+            else
             {
                 _paneWidth = MeasurePaneWidth();
 
@@ -637,8 +693,9 @@ namespace mpv_winui
         ///
         /// <para>Started by PaneOpening and PaneClosing, which fire at the moment the
         /// framework starts its own animation, so the two begin on the same frame. The
-        /// duration and the easing are the template's: 120ms, cubic-bezier(0.1, 0.9, 0.2,
-        /// 1.0) - the KeySpline on the SplineDoubleKeyFrame that animates the pane's offset.
+        /// easing is the template's cubic-bezier(0.1, 0.9, 0.2, 1.0), and the duration is
+        /// whichever of the template's two applies to this direction - 350ms widening,
+        /// 120ms narrowing. See <see cref="PaneOpenAnimationMs"/> for the measurements.
         /// </para>
         ///
         /// <para>A DispatcherQueueTimer rather than a Storyboard: a Storyboard built in code
@@ -661,12 +718,18 @@ namespace mpv_winui
                 _paneTimer.Tick += (_, _) =>
                 {
                     var elapsed = _paneStopwatch.Elapsed.TotalMilliseconds;
-                    var progress = Math.Clamp(elapsed / PaneAnimationMs, 0, 1);
+                    var progress = Math.Clamp(elapsed / _paneAnimationMs, 0, 1);
 
-                    var eased = EasePaneCurve(progress);
+                    // Fallback only. While the template's transform is readable,
+                    // SyncPaneOverlays owns this value and reads it off the frame that is
+                    // about to be built; a timer can only ever read the frame before.
+                    if (!_paneAnimationReadable)
+                    {
+                        var eased = EasePaneCurve(progress);
 
-                    _paneWidth = _paneAnimationFrom + ((_paneAnimationTarget - _paneAnimationFrom) * eased);
-                    ApplyPaneWidth(_paneWidth);
+                        _paneWidth = _paneAnimationFrom + ((_paneAnimationTarget - _paneAnimationFrom) * eased);
+                        ApplyPaneWidth(_paneWidth);
+                    }
 
                     if (progress >= 1)
                     {
@@ -698,6 +761,12 @@ namespace mpv_winui
             }
 
             _paneAnimationFrom = from;
+            _panePreviousRead = double.NaN;
+
+            // A widening transition runs the template's 350ms, a narrowing one its 120ms.
+            // BeginPaneTransition has already rejected |from - target| < 0.5, so the two are
+            // never equal here and this comparison has no tie to break.
+            _paneAnimationMs = to > from ? PaneOpenAnimationMs : PaneCloseAnimationMs;
 
             // Stop before starting, every time. A DispatcherQueueTimer that is already
             // running keeps the phase it was created with, so Start() on a running timer is
@@ -710,6 +779,57 @@ namespace mpv_winui
             _paneTimer.Stop();
             _paneStopwatch.Restart();
             _paneTimer.Start();
+        }
+
+        /// <summary>
+        /// Reads the width the pane is actually showing, out of the template's own
+        /// animated values.
+        ///
+        /// <para>Both overlay transitions move parts that are readable from managed code,
+        /// and they move DIFFERENT parts, so the two are reconciled once here rather than
+        /// guessed at twice:</para>
+        ///
+        /// <list type="bullet">
+        /// <item>Minimal slides the pane: PaneTransform.TranslateX runs from
+        /// -OpenPaneLength to 0 and PaneClipRectangleTransform.TranslateX from
+        /// OpenPaneLength to 0 (generic.xaml:35107-35114).</item>
+        /// <item>Compact leaves the pane in place and only unclips it:
+        /// PaneClipRectangleTransform.TranslateX runs from
+        /// NegativeOpenPaneLengthMinusCompactLength to 0 (generic.xaml:35174-35176).</item>
+        /// </list>
+        ///
+        /// <para>Both reduce to <c>translate + width + min(0, clip)</c>: measured at rest
+        /// Compact gives 0 + 320 - 272 = 48 and Minimal open gives 0 + 320 + 0 = 320, which
+        /// match the values the framework itself reports through UI Automation.</para>
+        ///
+        /// <para>Returns false when the parts cannot be found, so the caller can fall back
+        /// to the curve instead of freezing the overlays.</para>
+        /// </summary>
+        private bool TryMeasureAnimatedPaneWidth(out double width)
+        {
+            width = 0;
+
+            if (FindByName(ShellNav, "PaneRoot") is not Grid root)
+            {
+                return false;
+            }
+
+            var paneWidth = root.ActualWidth;
+
+            if (paneWidth <= 0)
+            {
+                return false;
+            }
+
+            // PaneTransform and PaneClipRectangleTransform are not FrameworkElements, so
+            // the name walk cannot reach them; the geometry and the render transform are
+            // the two handles to the same live objects.
+            var translate = (root.RenderTransform as CompositeTransform)?.TranslateX ?? 0.0;
+            var clip = (root.Clip as RectangleGeometry)?.Transform as CompositeTransform;
+            var clipTranslate = clip?.TranslateX ?? 0.0;
+
+            width = Math.Clamp(translate + paneWidth + Math.Min(0.0, clipTranslate), 0.0, paneWidth);
+            return true;
         }
 
         /// <summary>
