@@ -376,6 +376,26 @@ namespace mpv_winui
             && ShellNav.DisplayMode == NavigationViewDisplayMode.Minimal;
 
         /// <summary>
+        /// Whether the open pane is an overlay standing ON TOP of the page, rather than a
+        /// column sharing the layout with it.
+        ///
+        /// <para>Expanded is the only mode that gives the pane a column of its own. Compact
+        /// and Minimal both open it over the content, and both need an opaque fill for the
+        /// same reason: a translucent fill has only the page behind it, so the page shows
+        /// through and the cards stay legible inside the pane. Reported from an 806 DIP
+        /// window, where the shell is Compact - the fill condition asked
+        /// <see cref="FloatingByToggle"/>, which also demands Minimal, so it declined and
+        /// the veil was drawn over the library cards.</para>
+        ///
+        /// <para>Deliberately NOT <see cref="FloatingByToggle"/> itself: that one guards the
+        /// geometry, where the flag has to stay limited to Minimal because Compact keeps
+        /// IsPaneOpen accurate and a stale flag there makes the rail report the open
+        /// width. This asks only about the fill.</para>
+        /// </summary>
+        private bool PaneIsOverlay =>
+            ShellNav.IsPaneOpen && ShellNav.DisplayMode != NavigationViewDisplayMode.Expanded;
+
+        /// <summary>
         /// Where the pane is standing when no transition is running - the value a new
         /// transition starts from.
         ///
@@ -464,6 +484,10 @@ namespace mpv_winui
             // resource attempts could not reach.
             if (FindByName(ShellNav, "RootSplitView") is SplitView split)
             {
+                // A SplitView the hook has not seen before may already hold a fill from its
+                // own style, so the guard starts unknown rather than from the last answer.
+                _paneFillOpaque = null;
+
                 ApplyPaneBackground(split);
             }
 
@@ -916,8 +940,18 @@ namespace mpv_winui
             new(Microsoft.UI.Colors.Transparent);
 
         /// <summary>
-        /// Paints the pane for the theme the window is actually on - or, when a backdrop
-        /// is in play, paints nothing and lets the shell's own column show it.
+        /// What the SplitView's pane fill was last told, so a repeat of the same answer does
+        /// not restyle the SplitView. Null means it has not been told anything yet.
+        /// </summary>
+        private bool? _paneFillOpaque;
+
+        /// <summary>The theme the current pane fill was resolved for.</summary>
+        private ElementTheme _paneFillTheme;
+
+        /// <summary>
+        /// Paints the pane for the theme the window is actually on - or, when a backdrop is
+        /// in play and the pane sits in the layout, paints nothing and lets the shell's own
+        /// column show it.
         ///
         /// <para>The brush has to be resolved per element theme, not through
         /// <c>Application.Current.Resources</c>. That indexer answers for the APPLICATION
@@ -935,26 +969,47 @@ namespace mpv_winui
         /// </summary>
         private void ApplyPaneBackground(SplitView split)
         {
-            // With a backdrop the template must paint NOTHING: the pane's appearance is
-            // the ShellNavColumn / ShellNavColumnVeil pair, which lives in the window's
-            // own grid and is the only place the two fills can be swapped without a
-            // brush being resolved from code. An opaque PaneBackground here would cover
-            // the veil completely and the pane would go straight back to being a block.
+            // This fill answers the same question the two rects behind it do: is the PAGE
+            // behind this pane, or is the pane sitting on a column of its own?
             //
-            // Without one, the opaque brush stays: it is the same colour the column
-            // shows, so the two painters agree and nothing changes on that path.
-            if (_styleManager?.HasBackdrop == true)
+            // With a backdrop and an IN-LAYOUT pane the template must paint NOTHING - the
+            // pane's appearance is then the ShellNavColumn / ShellNavColumnVeil pair, which
+            // lives in the window's own grid and is the only place the two fills can be
+            // swapped without a brush being resolved from code. An opaque PaneBackground
+            // there would cover the veil completely and the pane would go straight back to
+            // being a block.
+            //
+            // An OVERLAY pane is the opposite case, and getting it wrong is exactly what the
+            // hamburger's pane showed. The shell's two rects are drawn BEHIND the
+            // NavigationView, so behind the page as well; a transparent fill here therefore
+            // lets the page itself show through the fly-out. Measured with the pane open on
+            // an 820x900 window: the library cards' own thumbnails were still readable inside
+            // the pane, and the bright-pixel count over the pane's rows was identical open
+            // and closed - 6749 against 6749. So the fly-out's opaque fill has to be this
+            // one, and ApplyPaneSurfaces calls back into here when the pane opens.
+            //
+            // Without a backdrop the opaque brush stays either way: it is the same colour the
+            // column shows, so the two painters agree and nothing changes on that path.
+            var opaque = _styleManager?.HasBackdrop != true || PaneIsOverlay;
+            var theme = _styleManager?.EffectiveTheme ?? ElementTheme.Default;
+
+            // Repainting a brush the SplitView already holds makes it restyle itself for no
+            // visible reason, and this now runs once per frame of the pane's animation.
+            if (_paneFillOpaque == opaque && _paneFillTheme == theme)
             {
-                // An explicit transparent brush, not null: null hands the decision back
-                // to the template, whose NavigationViewDefaultPaneBackground alias is
-                // pinned to MpvShellPaneBrush - measured, the pane stayed (30,32,36)
-                // across its whole width with nothing of the veil showing.
-                split.PaneBackground = TransparentBrush;
                 return;
             }
 
-            var theme = _styleManager?.EffectiveTheme ?? ElementTheme.Default;
-            split.PaneBackground = ThemeResource.Brush(theme, "MpvShellPaneBrush");
+            _paneFillOpaque = opaque;
+            _paneFillTheme = theme;
+
+            // An explicit transparent brush, not null: null hands the decision back to the
+            // template, whose NavigationViewDefaultPaneBackground alias is pinned to
+            // MpvShellPaneBrush - measured, the pane stayed (30,32,36) across its whole
+            // width with nothing of the veil showing.
+            split.PaneBackground = opaque
+                ? ThemeResource.Brush(theme, "MpvShellPaneBrush")
+                : TransparentBrush;
         }
 
         private void ShellNav_PaneOpened(NavigationView sender, object args)
@@ -2088,6 +2143,9 @@ namespace mpv_winui
 
             _pageIsPlaying = playing;
 
+            // The title row answers to the page as well: see ApplyShellTitle.
+            ApplyShellTitle();
+
             UpdateShellOpenFileButton();
             UpdateShellPaneChrome();
 
@@ -2435,8 +2493,29 @@ namespace mpv_winui
                 _lastMediaTitle = title;
             }
 
+            ApplyShellTitle();
+        }
+
+        /// <summary>
+        /// Writes the title row's single line from the page state plus the remembered name.
+        ///
+        /// <para>The title row names the WINDOW while the shell is browsing and names the
+        /// MEDIA only while the video is the page. Media info arrives while the library is
+        /// still up - it has to, that is how the peek learns what is playing - so writing it
+        /// straight through renamed the home page's own title row after every video that had
+        /// ever played. Only <see cref="ShellPage.Playing"/> shows the name now; a library
+        /// raised over live playback goes back to the window's name, which is what that
+        /// state is: the library, with something still running behind it.</para>
+        ///
+        /// <para>The name is kept either way, in <see cref="_lastMediaTitle"/>, so leaving
+        /// the library for the picture costs nothing - no second request, no stale line.</para>
+        /// </summary>
+        private void ApplyShellTitle()
+        {
             var custom = AppContext.AppSetting.WindowTitle;
-            var effective = string.IsNullOrWhiteSpace(custom) ? _lastMediaTitle : custom;
+            var effective = !string.IsNullOrWhiteSpace(custom)
+                ? custom
+                : _pageIsPlaying ? _lastMediaTitle : PackageHelper.AppName;
             ShellTitleText.Text = effective;
             AppWindow.Title = effective;
         }

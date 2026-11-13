@@ -120,8 +120,39 @@ namespace mpv_winui
             var hasBackdrop = _styleManager?.HasBackdrop == true;
             var onScreen = _paneWidth > 0;
 
-            SwitchSurface(ShellNavColumn, onScreen && !hasBackdrop);
-            SwitchSurface(ShellNavColumnVeil, onScreen && hasBackdrop);
+            // The fly-out takes the OPAQUE fill even when a backdrop is in play.
+            //
+            // A veil is a coat over something: it needs the page behind it to be
+            // seen through, and the in-layout pane has exactly that. The fly-out
+            // does not - it is a panel lifted over the page, so what would show
+            // through it is the same page it is covering, and the veil reads as no
+            // background at all. Reported against the hamburger's pane, which had
+            // nothing of its own to sit on.
+            //
+            // PaneIsOverlay, not FloatingByToggle: the fill question is "is the page
+            // behind this pane", and the answer is yes in Compact as well as in Minimal.
+            // FloatingByToggle also demands Minimal because it guards the GEOMETRY, where
+            // a stale flag in Compact makes the rail report the open width; asking it here
+            // left an 806 DIP window's overlay pane painting the translucent veil over the
+            // library cards.
+            var opaque = !hasBackdrop || PaneIsOverlay;
+
+            SwitchSurface(ShellNavColumn, onScreen && opaque);
+            SwitchSurface(ShellNavColumnVeil, onScreen && !opaque);
+
+            // ...and the SplitView's own fill has to answer the same question, because
+            // these two rects are drawn BEHIND the NavigationView and therefore behind
+            // the page as well. In an overlay pane the page is what shows through them:
+            // measured with the hamburger's fly-out open on an 820x900 window, the
+            // library cards' thumbnails were still readable through the pane, and the
+            // bright-pixel count over the pane's rows was identical open and closed -
+            // 6749 against 6749. So the fly-out's opaque fill is the SplitView's, and it
+            // has to be repainted as the pane opens and closes, which is why this call
+            // lives here rather than only on the backdrop and theme paths.
+            if (FindByName(ShellNav, "RootSplitView") is SplitView split)
+            {
+                ApplyPaneBackground(split);
+            }
         }
 
         /// <summary>

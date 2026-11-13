@@ -2552,6 +2552,17 @@ namespace mpv_winui.Domains.Playback
 
             UpdateChapterMarks();
 
+            // The peek card is a share of the bar, so it has to be re-sized with it - the
+            // track-change path is the only other caller and it does not run on a resize.
+
+            if (PlayingPeekCard is not null)
+
+            {
+
+                UpdatePeekCardWidth();
+
+            }
+
         }
 
 
@@ -2681,14 +2692,7 @@ namespace mpv_winui.Domains.Playback
 
             PlayingPeekArtworkBox.Height = PeekPlateSize;
 
-            // The card is a fixed plate, the way the official's is, and the title truncates
-            // inside it. Sizing the text instead was what let a long file name push the card
-            // out to whatever the name happened to need, so every track drew a different
-            // shaped block in the corner of the bar.
-            PlayingPeekCard.Width = Math.Clamp(
-                ActualWidth * PeekCardBarShare,
-                PeekCardMinWidth,
-                PeekCardMaxWidth);
+            UpdatePeekCardWidth();
 
             PlayingPeekArtwork.Source = artwork;
 
@@ -2739,6 +2743,28 @@ namespace mpv_winui.Domains.Playback
             AutomationProperties.SetName(PlayingPeekButton, lang.ShellBackToPlaying);
 
             ToolTipService.SetToolTip(PlayingPeekButton, null);
+        }
+
+        /// <summary>
+        /// Sizes the peek card from the bar it sits in.
+        ///
+        /// <para>Separate from <see cref="UpdatePlayingPeek"/> because that runs when the
+        /// TRACK changes and this has to run when the WINDOW does: the card is a share of
+        /// the bar, so a window narrowed after a track started kept the width the old bar
+        /// gave it, and the picture on its right end was pushed out of the window. Measured
+        /// on an 806-DIP client: a 544-wide card, picture cut off at the edge.</para>
+        ///
+        /// <para>The card is a fixed plate, the way the official's is, and the title
+        /// truncates inside it. Sizing the text instead was what let a long file name push
+        /// the card out to whatever the name happened to need, so every track drew a
+        /// different shaped block in the corner of the bar.</para>
+        /// </summary>
+        private void UpdatePeekCardWidth()
+        {
+            PlayingPeekCard.Width = Math.Clamp(
+                ActualWidth * PeekCardBarShare,
+                PeekCardMinWidth,
+                PeekCardMaxWidth);
         }
 
         /// <summary>

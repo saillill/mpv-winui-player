@@ -659,10 +659,16 @@
                         BorderThickness="0"
                         Click="PlayingPeek_Click"
                         Style="{StaticResource MpvPeekButtonStyle}">
-                        <!--  The plate itself: a low-alpha white lift off the bar, which is what
-                              the official card measures - (48,52,63) on a (37,39,49) bar, a
-                              difference no opaque colour gets without also covering the
-                              backdrop the bar is showing through.
+                        <!--  Nothing is drawn behind the title and the picture at rest.
+
+                              The card first carried a low-alpha fill so it would read as a
+                              plate, the way the official's does - and the report was exactly
+                              that: a highlight box showing before the pointer had arrived, and
+                              then a second, differently coloured outline on hover. A highlight
+                              that is up by default says nothing about where the pointer is, so
+                              the card itself is a transparent box that only declares where the
+                              pointer may land, and everything visible about it lives in the
+                              hover frame below.
 
                               4,2 rather than a uniform 4: the picture keeps its own 72, and two
                               rows of 80 are what the bar has left over after the timeline row
@@ -670,7 +676,7 @@
                         <Border
                             x:Name="PlayingPeekCard"
                             Padding="4,2"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            Background="Transparent"
                             CornerRadius="6"
                             PointerEntered="PlayingPeekCard_PointerEntered"
                             PointerExited="PlayingPeekCard_PointerExited">
@@ -725,10 +731,11 @@
                                             Visibility="Collapsed" />
                                     </Grid>
                                 </Border>
-                                <!--  The hover highlight, over the whole card rather than over the
-                                      picture alone: the card is now the thing being pointed at, and
-                                      the wash has to cover the title too or it reads as a light
-                                      spot stuck to one end of the plate.
+                                <!--  The hover highlight, and the only thing on this card that is
+                                      ever drawn: a wash plus a one-pixel outline, which together
+                                      read as one rounded box. It spans both columns because the
+                                      card is the thing being pointed at - a highlight around the
+                                      picture alone leaves the title outside the thing it is part of.
 
                                       Both are drawn last and span both columns, so the wash tints
                                       the picture as well as the plate - a scrim behind an opaque
