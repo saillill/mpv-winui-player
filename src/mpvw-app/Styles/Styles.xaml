@@ -129,22 +129,6 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
-            <!--  The pane's own fill.
-
-                  The framework draws PaneBackground from NavigationViewDefaultPaneBackground,
-                  which is AcrylicInAppFillColorDefaultBrush - a translucent tint over whatever
-                  is behind it. That is why the shell's MpvShellPaneBrush measured #F0F3F9 in
-                  this file and #F8F9FC on screen: the acrylic sat on top and washed it out.
-                  Overriding the key here makes the pane the colour the design says it is.
-                  NavigationViewExpandedPaneBackground is the variant the expanded shape uses;
-                  both point at the same brush so the pane does not change colour with its own
-                  open state. -->
-            <SolidColorBrush
-                x:Key="NavigationViewDefaultPaneBackground"
-                Color="#F0F3F9" />
-            <SolidColorBrush
-                x:Key="NavigationViewExpandedPaneBackground"
-                Color="#F0F3F9" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -502,22 +486,6 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
-            <!--  The pane's own fill.
-
-                  The framework draws PaneBackground from NavigationViewDefaultPaneBackground,
-                  which is AcrylicInAppFillColorDefaultBrush - a translucent tint over whatever
-                  is behind it. That is why the shell's MpvShellPaneBrush measured #F0F3F9 in
-                  this file and #F8F9FC on screen: the acrylic sat on top and washed it out.
-                  Overriding the key here makes the pane the colour the design says it is.
-                  NavigationViewExpandedPaneBackground is the variant the expanded shape uses;
-                  both point at the same brush so the pane does not change colour with its own
-                  open state. -->
-            <SolidColorBrush
-                x:Key="NavigationViewDefaultPaneBackground"
-                Color="#F0F3F9" />
-            <SolidColorBrush
-                x:Key="NavigationViewExpandedPaneBackground"
-                Color="#F0F3F9" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -732,22 +700,6 @@
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
                 Color="{ThemeResource SystemAccentColor}" />
-            <!--  The pane's own fill.
-
-                  The framework draws PaneBackground from NavigationViewDefaultPaneBackground,
-                  which is AcrylicInAppFillColorDefaultBrush - a translucent tint over whatever
-                  is behind it. That is why the shell's MpvShellPaneBrush measured #F0F3F9 in
-                  this file and #F8F9FC on screen: the acrylic sat on top and washed it out.
-                  Overriding the key here makes the pane the colour the design says it is.
-                  NavigationViewExpandedPaneBackground is the variant the expanded shape uses;
-                  both point at the same brush so the pane does not change colour with its own
-                  open state. -->
-            <SolidColorBrush
-                x:Key="NavigationViewDefaultPaneBackground"
-                Color="#F0F3F9" />
-            <SolidColorBrush
-                x:Key="NavigationViewExpandedPaneBackground"
-                Color="#F0F3F9" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
