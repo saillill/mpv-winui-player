@@ -2578,10 +2578,15 @@ namespace mpv_winui.Domains.Playback
         /// "the user is looking at something other than the picture, so show them what IS
         /// playing instead of the controls for it".</para>
         ///
-        /// <para>Hidden rather than removed on purpose: ControlBarAdaptiveLayout offers a
-        /// control in the "..." menu precisely when it is not visible, so hiding the buttons
-        /// is what moves 音量 / 静音 / 速度 / 全屏 into that menu - no second table, no
-        /// second answer to the same question.</para>
+        /// <para>The whole right-hand cluster stands down, not a chosen few of its buttons.
+        /// The official player's own peeking state shows the media and nothing else on that
+        /// side; hiding three controls out of nine was what left the thumbnail painted across
+        /// the volume strip and the "..." button, because the peek and that CommandBar are the
+        /// same grid cell and the bar was still occupying it.</para>
+        ///
+        /// <para>The bar is restored through ApplyControlBarStyle, which owns every child's
+        /// Visibility: handing them back one at a time would answer the tier question a second
+        /// time and get a different answer the first time the window changed size.</para>
         /// </summary>
         /// <param name="entry">The library entry that is playing, or null when nothing is.</param>
         /// <param name="browsing">True while the user is looking at something else.</param>
@@ -2597,23 +2602,22 @@ namespace mpv_winui.Domains.Playback
 
             PlayingPeek.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
-            // The buttons the peek stands in for. Named one by one rather than by a loop over
-            // the bar, because "which controls" is a design decision and a loop would silently
-            // grow to cover whatever was added next.
-            var buttonsVisibility = show ? Visibility.Collapsed : Visibility.Visible;
-
-            VolumeMuteButton.Visibility = buttonsVisibility;
-
-            PlaybackRateButton.Visibility = buttonsVisibility;
-
-            FullScreenButton.Visibility = buttonsVisibility;
+            RightCommandBar.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
 
             if (!show)
             {
+                ApplyControlBarStyle();
+
                 return;
             }
 
             var lang = AppContext.AppLang;
+
+            // A song is a square cover and a video is a 16:9 plate; drawing both in a 40x40
+            // box is what made a film look cropped and squeezed.
+            PlayingPeekArtworkBox.Width = isMusic ? 40 : 72;
+
+            PlayingPeekArtworkBox.Height = 40;
 
             PlayingPeekArtwork.Source = entry?.Thumbnail;
 

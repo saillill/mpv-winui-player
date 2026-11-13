@@ -1948,12 +1948,12 @@
 
          MpvTransportBarHeight is the BUTTON ROW's height, not the whole bar's.
 
-         64 is measured off the official player's own bar: the row that carries
-         its transport buttons measures 110px at 175% scaling = 62.9 DIP, and it
-         is the tallest band in the bar because the media thumbnail sits in it
-         too. Our buttons are 44 (the official's own pitch) and centre in this
-         row, which is what makes the row and the bar read as the same size as
-         the official's without inventing a thumbnail we do not have.
+         80 is a deliberate step ABOVE the 62.9 DIP measured off the official
+         player's button row at 175% scaling. That row is the tallest band in its
+         bar because the media thumbnail sits in it; ours now carries a 40 DIP
+         thumbnail of its own in the 56 DIP play button's row, and at 72 the
+         peek's two text lines were the tallest thing in the bar and set its
+         height instead of the row. 80 clears both without a second measurement.
 
          The bar is two rows now - the timeline row (slider and both times
          inline) and this button row - instead of the three it used to be, and
@@ -1966,7 +1966,7 @@
          all, so the same class of control had two sizes on one screen. -->
     <x:Double x:Key="MpvTransportButtonSize">44</x:Double>
     <x:Double x:Key="MpvTransportIconSize">20</x:Double>
-    <x:Double x:Key="MpvTransportBarHeight">72</x:Double>
+    <x:Double x:Key="MpvTransportBarHeight">80</x:Double>
     <x:Double x:Key="MpvTransportTimeFontSize">12</x:Double>
 
     <!-- The play button's ring and the library's empty-state illustration:
@@ -2188,9 +2188,11 @@
          gets a little taller the first time it opens, and it flickers".
 
          Fixed, the row is the same height in every frame, from the first layout
-         pass on. 64 is the bar's button row (MpvTransportBarHeight) and the
-         template's clip height; the bar's timeline row is 32 and its padding is
-         0, so 96 is the full bar and this row reserves exactly that.
+         pass on. The bar is two rows with no padding: the timeline row is 32 and
+         the button row is MpvTransportBarHeight, which is 80 - so 112 is the full
+         bar and this row reserves exactly that. The two numbers and this one have
+         to be changed together, which is why the arithmetic is spelled out here
+         rather than left to the reader.
 
          A GridLength, not an x:Double, and that distinction cost a crash:
          RowDefinition.Height is typed GridLength, so a StaticResource pointing at
@@ -2198,7 +2200,7 @@
          0xc000027b / Microsoft.UI.Xaml.dll with no managed stack, the exact
          signature this repo's own notes call a stowed exception. The title row
          gets the same treatment so the two cannot be typed differently. -->
-    <GridLength x:Key="MpvShellBarRowLength">104</GridLength>
+    <GridLength x:Key="MpvShellBarRowLength">112</GridLength>
 
     <!-- The playlist side panel: the width the official player's own panel has
          (a shade narrower than the navigation pane, since it shows a list of rows
