@@ -5,61 +5,52 @@ namespace mpv_winui.Domains.Playback
     public sealed partial class MpvPlayerPage
     {
         /// <summary>
-        /// Puts the two fills that carry the stage back in step with whether
-        /// there is anything on it.
+        /// Puts the swap chain and the tint behind it back in step with whether
+        /// the picture is on screen.
         /// </summary>
         /// <remarks>
-        /// <para>Every list surface on this page is transparent, so that the
-        /// shell's own surfaces - an opaque base, or a veil over the system
-        /// backdrop - are what colour them. That leaves exactly two places
-        /// where the page still owes a fill, and both depend on the same
-        /// question: is there a picture.</para>
+        /// <para>Every surface on this page is transparent, so that the shell's
+        /// own surfaces - an opaque base, or a veil over the system backdrop -
+        /// are what colour them. That leaves exactly one thing the page still
+        /// decides for itself, and it is the same question asked of two
+        /// elements: is the picture showing.</para>
         ///
-        /// <para><b>VideoSurfaceBase</b> is the dark tint behind the swap
-        /// chain. It has to be there while a file is loaded, because a
-        /// letterboxed picture needs a defined edge and a letterbox is meant
-        /// to be black. It must NOT be there otherwise: thirty per cent black
-        /// over the shell's veil is enough to turn the backdrop muddy, and an
-        /// idle stage is precisely where the backdrop is meant to show.</para>
+        /// <para>The swap chain is a surface, not a brush: with nothing loaded
+        /// mpv still presents black frames into it, so it is opaque no matter
+        /// what is painted behind it. Fading the panel out is the only way to
+        /// let the shell's veil through, and Opacity is the one property that
+        /// can be changed without detaching the chain or reparenting the
+        /// panel.</para>
         ///
-        /// <para><b>StageCover</b> is the opposite case - the user pressed
-        /// back to browse while something kept playing. The picture is still
-        /// live behind the list, and it lives inside this page rather than
-        /// behind it, so without a fill it would show through the rows.</para>
+        /// <para><b>VideoSurfaceBase</b> is the dark tint behind that chain. It
+        /// has to be there while a file is loaded, because a letterboxed
+        /// picture needs a defined edge and a letterbox is meant to be black.
+        /// It must NOT be there otherwise: thirty per cent black over the
+        /// shell's veil is enough to turn the backdrop muddy, and an idle stage
+        /// is precisely where the backdrop is meant to show.</para>
         ///
-        /// <para>The two are never both on: the cover only appears when the
-        /// library is up, and the tint only matters when it is not. Both are
-        /// switched by <see cref="UIElement.Visibility"/> rather than by
-        /// repainting a brush, for the reason recorded on
-        /// <c>MpvShellContentVeilBrush</c>: a theme-dictionary lookup from
-        /// code resolves against the application theme, while the window
-        /// switches RequestedTheme on its own content root.</para>
+        /// <para>Browsing while something plays is the same fade, not a third
+        /// state. It used to be covered by an opaque fill of its own; the cover
+        /// hid the picture correctly and then took the backdrop with it, because
+        /// it painted the content colour across the whole stage - measured with
+        /// a file playing and the library up, the content read (45,46,44), the
+        /// opaque base, from the title row down to the transport bar while the
+        /// pane beside it carried the backdrop. A picture that is not shown is
+        /// what Opacity 0 already means, so fading the chain instead leaves the
+        /// library's own transparency working.</para>
         /// </remarks>
         internal void RefreshStageSurfaces()
         {
-            var hasPicture = _playbackActive;
+            var showPicture = _playbackActive && !_libraryVisible;
 
-            // The swap chain is a surface, not a brush: with nothing loaded
-            // mpv still presents black frames into it, so it is opaque no
-            // matter what is painted behind it. Fading the panel out is the
-            // only way to let the shell's veil through, and Opacity is the
-            // one property that can be changed without detaching the chain
-            // or reparenting the panel.
             if (PlayerView is not null)
             {
-                PlayerView.Opacity = hasPicture ? 1.0 : 0.0;
+                PlayerView.Opacity = showPicture ? 1.0 : 0.0;
             }
 
             if (VideoSurfaceBase is not null)
             {
-                VideoSurfaceBase.Visibility = hasPicture && !_libraryVisible
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-            }
-
-            if (StageCover is not null)
-            {
-                StageCover.Visibility = hasPicture && _libraryVisible
+                VideoSurfaceBase.Visibility = showPicture
                     ? Visibility.Visible
                     : Visibility.Collapsed;
             }
