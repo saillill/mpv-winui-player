@@ -2733,9 +2733,12 @@ namespace mpv_winui.Domains.Playback
                 PlayingPeekSubtitle.Visibility = Visibility.Collapsed;
             }
 
+            // The accessible name stays; the tooltip does not. A bubble big enough to name
+            // the action covered the card it was describing - and once the card carries its
+            // own hover frame, the frame is what tells the pointer it has arrived on something.
             AutomationProperties.SetName(PlayingPeekButton, lang.ShellBackToPlaying);
 
-            ToolTipService.SetToolTip(PlayingPeekButton, lang.ShellBackToPlaying);
+            ToolTipService.SetToolTip(PlayingPeekButton, null);
         }
 
         /// <summary>
