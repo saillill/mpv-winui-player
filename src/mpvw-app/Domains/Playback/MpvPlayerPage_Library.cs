@@ -2628,6 +2628,27 @@ namespace mpv_winui.Domains.Playback
         internal LibraryEntry? CurrentPlayingEntry =>
             _libraryAll.FirstOrDefault(entry => entry.IsNowPlaying);
 
+        /// <summary>
+        /// The artwork for an entry, by the same order the cards use: the entry's own
+        /// picture first, then the decoded-cover cache.
+        /// </summary>
+        /// <remarks>
+        /// The cache has to be consulted HERE rather than by the caller, for the same reason
+        /// ResolveCover does: LoadThumbnailsAsync fills the cache and the entry in that order,
+        /// and the entries it never walked keep a null Thumbnail while their cover is already
+        /// decoded in _libraryThumbnails. Measured on the music page: the card drew its sleeve,
+        /// the transport bar drew the fallback glyph, because the bar read the entry alone.
+        /// </remarks>
+        internal Microsoft.UI.Xaml.Media.ImageSource? ResolveArtwork(LibraryEntry entry)
+        {
+            if (entry.Thumbnail is { } own)
+            {
+                return own;
+            }
+
+            return _libraryThumbnails.TryGetValue(entry.Path, out var cached) ? cached : null;
+        }
+
         /// <summary>The section currently up.</summary>
         internal string CurrentLibrarySection => _librarySection;
 

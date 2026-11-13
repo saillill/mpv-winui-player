@@ -2592,11 +2592,25 @@ namespace mpv_winui.Domains.Playback
         /// <param name="browsing">True while the user is looking at something else.</param>
         /// <param name="isMusic">Whether the loaded media is audio.</param>
         /// <param name="fallbackTitle">The media title, for a file opened outside the library.</param>
+        /// <param name="artwork">
+        /// The picture for that entry, already resolved. It arrives as an argument because
+        /// the entry's own Thumbnail is the weaker of the two sources the library keeps:
+        /// LoadThumbnailsAsync writes the decoded cover into the page's cache first and onto
+        /// the entry second, so an entry the wall never walked has a null Thumbnail while its
+        /// sleeve sits ready in that cache. Reading the entry here is what drew the fallback
+        /// glyph beside a card that was showing its artwork perfectly.
+        /// </param>
+        /// <summary>The peek plate: a song's cover is square, a video's still is 16:9.</summary>
+        private const double PeekPlateSize = 72;
+
+        private const double PeekPlateWide = 128;
+
         internal void UpdatePlayingPeek(
             LibraryEntry? entry,
             bool browsing,
             bool isMusic,
-            string? fallbackTitle)
+            string? fallbackTitle,
+            Microsoft.UI.Xaml.Media.ImageSource? artwork)
         {
             var show = browsing;
 
@@ -2613,15 +2627,16 @@ namespace mpv_winui.Domains.Playback
 
             var lang = AppContext.AppLang;
 
-            // A song is a square cover and a video is a 16:9 plate; drawing both in a 40x40
-            // box is what made a film look cropped and squeezed.
-            PlayingPeekArtworkBox.Width = isMusic ? 40 : 72;
+            // A song is a square cover and a video is a 16:9 plate; drawing both in the
+            // same square is what made a film look cropped and squeezed. The plate is the
+            // tallest thing the peek draws, and the reason the button row has room for it.
+            PlayingPeekArtworkBox.Width = isMusic ? PeekPlateSize : PeekPlateWide;
 
-            PlayingPeekArtworkBox.Height = 40;
+            PlayingPeekArtworkBox.Height = PeekPlateSize;
 
-            PlayingPeekArtwork.Source = entry?.Thumbnail;
+            PlayingPeekArtwork.Source = artwork;
 
-            var hasArtwork = entry?.Thumbnail is not null;
+            var hasArtwork = artwork is not null;
 
             PlayingPeekArtwork.Visibility = hasArtwork ? Visibility.Visible : Visibility.Collapsed;
 
@@ -2639,13 +2654,12 @@ namespace mpv_winui.Domains.Playback
 
             if (isMusic)
             {
-                var album = entry?.Album;
-
-                PlayingPeekOverline.Text = string.IsNullOrWhiteSpace(album)
-                    ? lang.LibraryUnknownAlbum
-                    : album;
-
-                PlayingPeekOverline.Visibility = Visibility.Visible;
+                // Two lines, not three. The album line was the tallest of the three and
+                // it is the one the official player does not draw: its now-playing block
+                // is a title with a single caption under it. Keeping it pushed the block
+                // past the height of its own row - measured, 97 DIP of ink where the plate
+                // beside it is 72.
+                PlayingPeekOverline.Visibility = Visibility.Collapsed;
 
                 var artist = entry?.Artist;
 

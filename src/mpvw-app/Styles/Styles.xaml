@@ -1966,8 +1966,14 @@
          all, so the same class of control had two sizes on one screen. -->
     <x:Double x:Key="MpvTransportButtonSize">44</x:Double>
     <x:Double x:Key="MpvTransportIconSize">20</x:Double>
-    <x:Double x:Key="MpvTransportBarHeight">80</x:Double>
+    <x:Double x:Key="MpvTransportBarHeight">88</x:Double>
     <x:Double x:Key="MpvTransportTimeFontSize">12</x:Double>
+    <!-- The peek's own type scale. Measured off the official bar at 96 DPI: its
+         now-playing title draws 17 to 20 px of ink, against the 10 px our 14 DIP
+         line drew, so the title takes the official's 20 and the two caption lines
+         a 14 that keeps them legible without competing with it. -->
+    <x:Double x:Key="MpvTransportPeekTitleFontSize">20</x:Double>
+    <x:Double x:Key="MpvTransportPeekCaptionFontSize">14</x:Double>
 
     <!-- The play button's ring and the library's empty-state illustration:
          one brand gradient with two names, because each name says where it
@@ -2200,7 +2206,7 @@
          0xc000027b / Microsoft.UI.Xaml.dll with no managed stack, the exact
          signature this repo's own notes call a stowed exception. The title row
          gets the same treatment so the two cannot be typed differently. -->
-    <GridLength x:Key="MpvShellBarRowLength">112</GridLength>
+    <GridLength x:Key="MpvShellBarRowLength">120</GridLength>
 
     <!-- The playlist side panel: the width the official player's own panel has
          (a shade narrower than the navigation pane, since it shows a list of rows

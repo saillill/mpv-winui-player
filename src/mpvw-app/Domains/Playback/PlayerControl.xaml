@@ -612,15 +612,15 @@
                             Spacing="{StaticResource MpvSpaceM}">
                             <Border
                                 x:Name="PlayingPeekArtworkBox"
-                                Width="40"
-                                Height="40"
+                                Width="128"
+                                Height="72"
                                 VerticalAlignment="Center"
                                 Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
                                 CornerRadius="4">
                                 <Grid>
                                     <FontIcon
                                         x:Name="PlayingPeekFallbackIcon"
-                                        FontSize="{StaticResource MpvInlineIconSize}"
+                                        FontSize="{StaticResource MpvTransportIconSize}"
                                         Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                     <Image
                                         x:Name="PlayingPeekArtwork"
@@ -630,23 +630,23 @@
                             </Border>
 
                             <StackPanel
-                                MaxWidth="260"
+                                MaxWidth="360"
                                 VerticalAlignment="Center"
                                 Spacing="{StaticResource MpvSpaceXs}">
                                 <TextBlock
                                     x:Name="PlayingPeekOverline"
-                                    FontSize="{StaticResource MpvPopupTitleFontSize}"
+                                    FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     TextTrimming="CharacterEllipsis"
                                     Visibility="Collapsed" />
                                 <TextBlock
                                     x:Name="PlayingPeekTitle"
-                                    FontSize="{StaticResource MpvPopupLabelFontSize}"
+                                    FontSize="{StaticResource MpvTransportPeekTitleFontSize}"
                                     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     TextTrimming="CharacterEllipsis" />
                                 <TextBlock
                                     x:Name="PlayingPeekSubtitle"
-                                    FontSize="{StaticResource MpvPopupTitleFontSize}"
+                                    FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     TextTrimming="CharacterEllipsis"
                                     Visibility="Collapsed" />

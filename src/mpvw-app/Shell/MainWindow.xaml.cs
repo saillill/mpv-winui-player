@@ -2119,7 +2119,12 @@ namespace mpv_winui
 
             if (page is null)
             {
-                PlayerBar.UpdatePlayingPeek(null, browsing: false, isMusic: false, fallbackTitle: null);
+                PlayerBar.UpdatePlayingPeek(
+                    null,
+                    browsing: false,
+                    isMusic: false,
+                    fallbackTitle: null,
+                    artwork: null);
 
                 return;
             }
@@ -2128,11 +2133,15 @@ namespace mpv_winui
 
             var browsing = state == ShellPage.LibraryWhilePlaying;
 
+            var playing = page.CurrentPlayingEntry;
+
+            // The page resolves the picture, not the bar: the cover cache lives there.
             PlayerBar.UpdatePlayingPeek(
-                page.CurrentPlayingEntry,
+                playing,
                 browsing,
                 page.IsMusicSection,
-                page.CurrentMediaTitle);
+                page.CurrentMediaTitle,
+                playing is null ? null : page.ResolveArtwork(playing));
         }
 
 
