@@ -1976,8 +1976,8 @@
          large for the card it sits in. 16 over a 12 caption keeps the title the
          loudest line on the card while leaving the picture beside it the larger
          shape, which is the relationship the official's own card has. -->
-    <x:Double x:Key="MpvTransportPeekTitleFontSize">16</x:Double>
-    <x:Double x:Key="MpvTransportPeekCaptionFontSize">12</x:Double>
+    <x:Double x:Key="MpvTransportPeekTitleFontSize">18</x:Double>
+    <x:Double x:Key="MpvTransportPeekCaptionFontSize">13</x:Double>
 
     <!-- The play button's ring and the library's empty-state illustration:
          one brand gradient with two names, because each name says where it

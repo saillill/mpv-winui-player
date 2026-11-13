@@ -2607,20 +2607,38 @@ namespace mpv_winui.Domains.Playback
 
         }
 
-        /// <summary>The peek plate: a song's cover is square, a video's still is 16:9.</summary>
-        private const double PeekPlateSize = 72;
+        /// <summary>
+        /// The peek plate: a song's cover is square, a video's still is 16:9.
+        ///
+        /// <para>64 rather than the 72 the official bar draws, because the card has to keep
+        /// six DIP of its own padding around the picture and the row it sits in is 80. The
+        /// official's own cover is 69 in a 117 bar, so this is within a few DIP of the thing
+        /// it is modelled on and the difference is spent on the gap that was asked for.</para>
+        /// </summary>
+        private const double PeekPlateSize = 64;
 
-        private const double PeekPlateWide = 128;
+        private const double PeekPlateWide = 114;
 
         /// <summary>
-        /// How much of the bar the card may claim, as a share of its width. The official
-        /// player's own card is 442 of 1130, which is 39 %; a third is what was asked for
-        /// here and what the title needs before it starts truncating.
+        /// How much of the bar the card may claim, as a share of its width.
+        ///
+        /// <para>39 %, which is the official player's own ratio measured exactly: 442 of a
+        /// 1130-wide bar. It was a third while the report was that the card read too small -
+        /// a third of a 1058 client is 353 where the official's share of the same bar would
+        /// be 413, and the missing 60 was coming out of the picture and the two lines beside
+        /// it. The title still truncates inside the card; the card simply has more to give it
+        /// now.</para>
         /// </summary>
-        private const double PeekCardBarShare = 1.0 / 3.0;
+        private const double PeekCardBarShare = 0.39;
 
-        /// <summary>The ceiling on the card, so a wide window does not draw a banner.</summary>
-        private const double PeekCardMaxWidth = 440;
+        /// <summary>
+        /// The ceiling on the card, so a wide window does not draw a banner. It has to stay
+        /// above what the share wants on a wide window or the ceiling, not the share, is what
+        /// the card ends up measuring: at 460 against a 2856-pixel client the card was capped
+        /// there while the bar around it had grown, and the title truncated harder the wider
+        /// the window got. 640 leaves the share in charge up to a 1640-DIP client.
+        /// </summary>
+        private const double PeekCardMaxWidth = 640;
 
         /// <summary>
         /// The floor. Below this the picture and the two words beside it cannot both be

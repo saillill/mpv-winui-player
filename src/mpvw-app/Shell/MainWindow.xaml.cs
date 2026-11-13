@@ -2110,10 +2110,22 @@ namespace mpv_winui
             ShellOpenFileButton.Visibility = Visibility.Collapsed;
         }
 
+        /// <summary>
+        /// The page changed which of the three things it is showing.
+        ///
+        /// <para>The peek is re-asked here and not only from the two back-button paths,
+        /// because the bar's two halves are switched by that one answer. Opening a second
+        /// item from the library while something was already playing leaves the shell in
+        /// LibraryWhilePlaying right up until the new file starts - so the peek was up,
+        /// correctly - and then the page goes to Playing without the bar being asked again.
+        /// The buttons stayed hidden behind a peek that only the pointer could put away:
+        /// reported as the whole control group never coming back.</para>
+        /// </summary>
         private void ActivePlayer_ShellStateChanged(ShellPage state)
         {
             UpdateShellBackButton();
             ApplyShellPageChrome(state);
+            UpdateNowPlayingPeek();
         }
 
         /// <summary>

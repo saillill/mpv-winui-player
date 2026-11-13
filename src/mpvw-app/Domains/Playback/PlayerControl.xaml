@@ -670,12 +670,16 @@
                               pointer may land, and everything visible about it lives in the
                               hover frame below.
 
-                              4,2 rather than a uniform 4: the picture keeps its own 72, and two
-                              rows of 80 are what the bar has left over after the timeline row
-                              has taken its 36. A card padded 4 all round would need 84. -->
+                              6 all round, and the picture 64 tall. The row this sits in is 80
+                              (MpvTransportBarHeight) and the bar keeps 4 under the card, so 76
+                              is all the card may be: 64 + 12. That padding is also what answers
+                              the report that the hover outline hugged the thumbnail - laid out
+                              with the 4,2 it used to carry, the outline traced the picture's own
+                              box, because the picture is the tallest thing in the cell and a
+                              2-DIP inset is not a gap. At 6 it reads as a frame around the pair. -->
                         <Border
                             x:Name="PlayingPeekCard"
-                            Padding="4,2"
+                            Padding="6,6"
                             Background="Transparent"
                             CornerRadius="6"
                             PointerEntered="PlayingPeekCard_PointerEntered"
@@ -685,10 +689,20 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <!--  Right-aligned, so the words stand next to the picture
+                                      instead of drifting to the card's far end. The star
+                                      column is there so the block may take whatever the
+                                      card has left; without an alignment of its own it
+                                      stretched and every word hugged the LEFT edge, which
+                                      is what made a short title read as a line floating in
+                                      the middle of nowhere. The ink still starts at the
+                                      block's left edge, because a trimmed title has to lose
+                                      its END, not its beginning. -->
                                 <StackPanel
                                     x:Name="PlayingPeekText"
                                     Grid.Column="0"
-                                    Margin="4,0,12,0"
+                                    Margin="0,0,6,0"
+                                    HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
                                     Spacing="{StaticResource MpvSpaceXs}">
                                     <TextBlock
@@ -715,8 +729,8 @@
                                 <Border
                                     x:Name="PlayingPeekArtworkBox"
                                     Grid.Column="1"
-                                    Width="128"
-                                    Height="72"
+                                    Width="114"
+                                    Height="64"
                                     VerticalAlignment="Center"
                                     Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
                                     CornerRadius="4">
@@ -742,6 +756,12 @@
                                       UniformToFill Image puts no pixels on screen, which is what
                                       the library card measured the hard way.
 
+                                      The outline is the card's own edge, six DIP outside the
+                                      picture on every side. It used to sit two from the picture
+                                      vertically, which is why it read as traced round the
+                                      thumbnail rather than as a frame round the pair - see the
+                                      note on the card's padding above.
+
                                       IsHitTestVisible is False on both so the card underneath keeps
                                       firing PointerEntered and PointerExited. -->
                                 <Border
@@ -756,7 +776,7 @@
                                     Grid.ColumnSpan="2"
                                     BorderBrush="{ThemeResource MpvCardFrameBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     IsHitTestVisible="False"
                                     Visibility="Collapsed" />
                             </Grid>
