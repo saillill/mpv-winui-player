@@ -1966,7 +1966,7 @@
          all, so the same class of control had two sizes on one screen. -->
     <x:Double x:Key="MpvTransportButtonSize">44</x:Double>
     <x:Double x:Key="MpvTransportIconSize">20</x:Double>
-    <x:Double x:Key="MpvTransportBarHeight">88</x:Double>
+    <x:Double x:Key="MpvTransportBarHeight">80</x:Double>
     <x:Double x:Key="MpvTransportTimeFontSize">12</x:Double>
     <!-- The peek's own type scale. Measured off the official bar at 96 DPI: its
          now-playing title draws 17 to 20 px of ink, against the 10 px our 14 DIP
@@ -2194,11 +2194,14 @@
          gets a little taller the first time it opens, and it flickers".
 
          Fixed, the row is the same height in every frame, from the first layout
-         pass on. The bar is two rows with no padding: the timeline row is 32 and
-         the button row is MpvTransportBarHeight, which is 80 - so 112 is the full
-         bar and this row reserves exactly that. The two numbers and this one have
-         to be changed together, which is why the arithmetic is spelled out here
-         rather than left to the reader.
+         pass on. The bar is two rows with no padding: the timeline row is 36 - a
+         32 line lifted 4 off the top of the row, which is what puts the seek bar
+         where the official player draws it - and the button row is
+         MpvTransportBarHeight, which is 80, so 116 is the full bar and this row
+         reserves exactly that. 116 is also the official's own measured height, 117
+         to the pixel. The two numbers and this one have to be changed together,
+         which is why the arithmetic is spelled out here rather than left to the
+         reader.
 
          A GridLength, not an x:Double, and that distinction cost a crash:
          RowDefinition.Height is typed GridLength, so a StaticResource pointing at
@@ -2206,7 +2209,7 @@
          0xc000027b / Microsoft.UI.Xaml.dll with no managed stack, the exact
          signature this repo's own notes call a stowed exception. The title row
          gets the same treatment so the two cannot be typed differently. -->
-    <GridLength x:Key="MpvShellBarRowLength">120</GridLength>
+    <GridLength x:Key="MpvShellBarRowLength">116</GridLength>
 
     <!-- The playlist side panel: the width the official player's own panel has
          (a shade narrower than the navigation pane, since it shows a list of rows

@@ -40,6 +40,46 @@
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        <!--  The peek's button, with no template states at all.
+
+              The default Button template paints its own grey rounded rectangle on
+              PointerOver - over the plate AND the title, at a corner radius that
+              matches neither. That was the box the report pointed at; there was no
+              outline anywhere in it. The hover vocabulary this bar speaks is the
+              library card's, an outline plus a wash, and it is drawn by the plate
+              itself, so this template's whole job is to host the content.
+
+              Focus is kept: the default template's focus rectangle is part of the
+              states being removed, so 2 DIP of the system focus colour replaces it,
+              for the same reason MpvCardIconButtonStyle in LibraryCard.xaml does. -->
+        <Style
+            x:Key="MpvPeekButtonStyle"
+            TargetType="Button">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+            <Setter Property="FocusVisualPrimaryBrush"
+                    Value="{ThemeResource SystemControlFocusVisualPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                            <ContentPresenter
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Content="{TemplateBinding Content}"
+                                Padding="{TemplateBinding Padding}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
     </UserControl.Resources>
 
     <Grid x:Name="RootGrid">
@@ -209,7 +249,8 @@
                 x:Name="TimeTextGrid"
                 Grid.Row="1"
                 Grid.Column="1"
-                Height="32">
+                Height="32"
+                Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -589,10 +630,13 @@
                 <!--  What is playing, in place of the buttons.
 
                       Shown when media is loaded but the user is looking at something else.
-                      The buttons underneath are Hidden rather than removed: the overflow
-                      menu offers a control precisely when it is not visible, so hiding them
-                      is what puts 音量 / 静音 / 速度 / 全屏 into the "..." menu - the existing
-                      adaptive machinery, doing what it already does. -->
+                      The whole right-hand CommandBar stands down while this is up: the two
+                      share this grid cell, and a peek painted over a living bar is what put
+                      the title across the volume strip. The bar comes back through
+                      ApplyControlBarStyle, the one place that owns every child's Visibility.
+
+                      The block is one button - plate, title, caption - so a press anywhere on
+                      it means "take me back to the picture". -->
                 <Border
                     x:Name="PlayingPeek"
                     Grid.Column="2"
@@ -606,17 +650,39 @@
                         VerticalAlignment="Center"
                         Background="Transparent"
                         BorderThickness="0"
-                        Click="PlayingPeek_Click">
+                        Click="PlayingPeek_Click"
+                        Style="{StaticResource MpvPeekButtonStyle}">
                         <StackPanel
                             Orientation="Horizontal"
                             Spacing="{StaticResource MpvSpaceM}">
+                            <!--  The thumbnail plate, and the hover highlight it wears.
+
+                                  The frame is drawn ON TOP of the picture. Behind it a stroke
+                                  would sit under an opaque UniformToFill Image, report Visible
+                                  and put no pixels on screen - measured on the library card,
+                                  which is why HoverFrame there is the last child, above the
+                                  content. In a Grid that is document order, so the frame is
+                                  last here.
+
+                                  The wash is drawn ABOVE the picture, unlike the card's. That
+                                  one spans a tile and a caption band, so it can sit behind the
+                                  picture and still be seen on the band; this plate is entirely
+                                  covered by its own artwork, and a scrim behind it would be a
+                                  no-op that left only the outline to show for a hover.
+
+                                  Both carry IsHitTestVisible="False" so the plate keeps
+                                  receiving PointerEntered and PointerExited - the handlers are
+                                  on this Border rather than the Button because the Button also
+                                  holds the title, and the frame is about the thumbnail. -->
                             <Border
                                 x:Name="PlayingPeekArtworkBox"
                                 Width="128"
                                 Height="72"
                                 VerticalAlignment="Center"
                                 Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
-                                CornerRadius="4">
+                                CornerRadius="4"
+                                PointerEntered="PlayingPeekArtworkBox_PointerEntered"
+                                PointerExited="PlayingPeekArtworkBox_PointerExited">
                                 <Grid>
                                     <FontIcon
                                         x:Name="PlayingPeekFallbackIcon"
@@ -626,10 +692,24 @@
                                         x:Name="PlayingPeekArtwork"
                                         Stretch="UniformToFill"
                                         Visibility="Collapsed" />
+                                    <Border
+                                        x:Name="PlayingPeekHoverWash"
+                                        Background="{ThemeResource MpvCardHoverScrimBrush}"
+                                        CornerRadius="4"
+                                        IsHitTestVisible="False"
+                                        Visibility="Collapsed" />
+                                    <Border
+                                        x:Name="PlayingPeekHoverFrame"
+                                        BorderBrush="{ThemeResource MpvCardFrameBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="4"
+                                        IsHitTestVisible="False"
+                                        Visibility="Collapsed" />
                                 </Grid>
                             </Border>
 
                             <StackPanel
+                                x:Name="PlayingPeekText"
                                 MaxWidth="360"
                                 VerticalAlignment="Center"
                                 Spacing="{StaticResource MpvSpaceXs}">
@@ -642,6 +722,7 @@
                                 <TextBlock
                                     x:Name="PlayingPeekTitle"
                                     FontSize="{StaticResource MpvTransportPeekTitleFontSize}"
+                                    FontWeight="Bold"
                                     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                     TextTrimming="CharacterEllipsis" />
                                 <TextBlock

@@ -871,7 +871,33 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private void ControlPanelGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
+            // The grid is the bar's whole background, so this fires for every press that
+            // lands on the bar - the empty space between two buttons included. Firing on
+            // those is what made the bar read as one large "back to the video" surface: a
+            // press that hit nothing still pulled the picture out from under the library.
+            // Only a press that landed on a control counts, and the peek card is one, so
+            // clicking the thumbnail still does exactly what it looks like it does.
+            if (e.OriginalSource is not DependencyObject source
+                || FindButtonAncestor(source) is null)
+            {
+                return;
+            }
+
             TransportInteraction?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Walks up from whatever the press hit until it finds the control it belongs to.</summary>
+        private static ButtonBase? FindButtonAncestor(DependencyObject source)
+        {
+            for (var node = source; node is not null; node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is ButtonBase button)
+                {
+                    return button;
+                }
+            }
+
+            return null;
         }
 
         private void PlayerControl_Loaded(object sender, RoutedEventArgs e)
@@ -2570,6 +2596,20 @@ namespace mpv_winui.Domains.Playback
 
         }
 
+        /// <summary>The peek plate: a song's cover is square, a video's still is 16:9.</summary>
+        private const double PeekPlateSize = 72;
+
+        private const double PeekPlateWide = 128;
+
+        /// <summary>The ceiling on the peek's text column, in DIP.</summary>
+        private const double PeekTextMaxWidth = 360;
+
+        /// <summary>The floor, for the narrowest bar where two words still beat nothing.</summary>
+        private const double PeekTextMinWidth = 96;
+
+        /// <summary>How much of the bar the peek may claim before its text starts shrinking.</summary>
+        private const double PeekTextBarShare = 0.45;
+
         /// <summary>
         /// Puts the playing peek in the status bar, or takes it away.
         ///
@@ -2600,11 +2640,6 @@ namespace mpv_winui.Domains.Playback
         /// sleeve sits ready in that cache. Reading the entry here is what drew the fallback
         /// glyph beside a card that was showing its artwork perfectly.
         /// </param>
-        /// <summary>The peek plate: a song's cover is square, a video's still is 16:9.</summary>
-        private const double PeekPlateSize = 72;
-
-        private const double PeekPlateWide = 128;
-
         internal void UpdatePlayingPeek(
             LibraryEntry? entry,
             bool browsing,
@@ -2620,6 +2655,11 @@ namespace mpv_winui.Domains.Playback
 
             if (!show)
             {
+                // The pointer cannot leave a collapsed block, so the exit handler would
+                // never run and the frame would still be showing the next time the peek
+                // came up - over a different picture, with no pointer on it.
+                ApplyPeekHover(false);
+
                 ApplyControlBarStyle();
 
                 return;
@@ -2633,6 +2673,13 @@ namespace mpv_winui.Domains.Playback
             PlayingPeekArtworkBox.Width = isMusic ? PeekPlateSize : PeekPlateWide;
 
             PlayingPeekArtworkBox.Height = PeekPlateSize;
+
+            // The text gets a budget rather than one fixed width. A constant MaxWidth is
+            // what let a long file name run to the window edge on a wide bar and squeeze
+            // the plate on a narrow one: no single number is right at both ends.
+            var share = (ActualWidth * PeekTextBarShare) - PlayingPeekArtworkBox.Width - 12;
+
+            PlayingPeekText.MaxWidth = Math.Clamp(share, PeekTextMinWidth, PeekTextMaxWidth);
 
             PlayingPeekArtwork.Source = artwork;
 
@@ -2681,6 +2728,31 @@ namespace mpv_winui.Domains.Playback
 
             ToolTipService.SetToolTip(PlayingPeekButton, lang.ShellBackToPlaying);
         }
+
+        /// <summary>
+        /// Shows or hides the plate's hover highlight.
+        ///
+        /// <para>Visibility rather than an opacity animation. The library card measured why:
+        /// a fading boundary reads as the thing resizing, and its frame is toggled without
+        /// a fade for that reason.</para>
+        /// </summary>
+        /// <param name="inside">True while the pointer is over the plate.</param>
+        private void ApplyPeekHover(bool inside)
+        {
+            var state = inside ? Visibility.Visible : Visibility.Collapsed;
+
+            PlayingPeekHoverFrame.Visibility = state;
+
+            PlayingPeekHoverWash.Visibility = state;
+        }
+
+        /// <summary>The pointer reached the thumbnail: light it, the way a library card lights.</summary>
+        private void PlayingPeekArtworkBox_PointerEntered(object sender, PointerRoutedEventArgs e) =>
+            ApplyPeekHover(true);
+
+        /// <summary>The pointer left the thumbnail. The title beside it is not part of the frame.</summary>
+        private void PlayingPeekArtworkBox_PointerExited(object sender, PointerRoutedEventArgs e) =>
+            ApplyPeekHover(false);
 
         /// <summary>The peek was pressed: the shell decides where that goes.</summary>
         private void PlayingPeek_Click(object sender, RoutedEventArgs e) =>
