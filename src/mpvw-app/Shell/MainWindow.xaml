@@ -262,6 +262,31 @@
             IsHitTestVisible="False"
             Visibility="Collapsed" />
 
+        <!--  The pane's own backdrop set, shaped exactly like ShellBodyBase /
+              ShellBodyVeil and ShellContentBase / ShellContentVeil: the same rectangle
+              twice, one opaque and one translucent, and exactly one of them visible.
+
+              A sibling fill rather than a brush swapped from code, for the reason recorded
+              above the content veils in Styles.xaml - a theme-dictionary lookup from code
+              answers for the APPLICATION theme, and the window switches RequestedTheme on
+              its own content root, so the code path paints the other theme's colour.
+
+              And a separate element rather than a second Background on ShellNavColumn:
+              ShellNavColumn has no child, so its Background IS its whole appearance, and
+              a veil written there would replace the base instead of covering it.
+
+              Width, corner radius and Visibility are driven from ApplyPaneWidth - the same
+              call that drives ShellNavColumn - so the two can never disagree about where
+              the pane's edge is. -->
+        <Border
+            x:Name="ShellNavColumnVeil"
+            Grid.Row="0"
+            Grid.RowSpan="2"
+            HorizontalAlignment="Left"
+            Background="{ThemeResource MpvShellPaneVeilBrush}"
+            IsHitTestVisible="False"
+            Visibility="Collapsed" />
+
         <NavigationView
             x:Name="ShellNav"
             Grid.Row="1"
@@ -336,12 +361,12 @@
                              almost nothing to blur and only ever contributes a
                              tint. -->
                         <ResourceDictionary x:Key="Default">
-                            <StaticResource
+                            <SolidColorBrush
                                 x:Key="NavigationViewDefaultPaneBackground"
-                                ResourceKey="MpvShellPaneBrush" />
-                            <StaticResource
+                                Color="Transparent" />
+                            <SolidColorBrush
                                 x:Key="NavigationViewExpandedPaneBackground"
-                                ResourceKey="MpvShellPaneBrush" />
+                                Color="Transparent" />
 
                             <!--  See the Light dictionary: square pane corners, and a
                                   search box that is the pane's surface rather than a white
@@ -383,12 +408,12 @@
                             <SolidColorBrush x:Key="NavigationViewPaneSearchButtonBackground" Color="Transparent" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="Light">
-                            <StaticResource
+                            <SolidColorBrush
                                 x:Key="NavigationViewDefaultPaneBackground"
-                                ResourceKey="MpvShellPaneBrush" />
-                            <StaticResource
+                                Color="Transparent" />
+                            <SolidColorBrush
                                 x:Key="NavigationViewExpandedPaneBackground"
-                                ResourceKey="MpvShellPaneBrush" />
+                                Color="Transparent" />
 
                             <!--  The pane's top corners.
 
@@ -427,12 +452,12 @@
                             <SolidColorBrush x:Key="NavigationViewPaneSearchButtonBackground" Color="Transparent" />
                         </ResourceDictionary>
                         <ResourceDictionary x:Key="HighContrast">
-                            <StaticResource
+                            <SolidColorBrush
                                 x:Key="NavigationViewDefaultPaneBackground"
-                                ResourceKey="MpvShellPaneBrush" />
-                            <StaticResource
+                                Color="Transparent" />
+                            <SolidColorBrush
                                 x:Key="NavigationViewExpandedPaneBackground"
-                                ResourceKey="MpvShellPaneBrush" />
+                                Color="Transparent" />
                         </ResourceDictionary>
                     </ResourceDictionary.ThemeDictionaries>
 

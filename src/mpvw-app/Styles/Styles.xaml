@@ -39,6 +39,21 @@
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
                 Color="#F0F3F9" />
+
+            <!--  The pane's veil, the counterpart of the content and bar veils above.
+
+                  With a backdrop in play the pane stops being an opaque block: this
+                  translucent coat sits over the same rectangle and the shell switches
+                  which of the two is visible, so nothing has to rewrite a brush when the
+                  user turns Mica off (see MainWindow.xaml's ShellNavColumnVeil).
+
+                  Denser than the content veil on purpose. The three blocks keep the
+                  relationship they had while the pane was opaque - pane darkest, content
+                  lightest, bar between - and at the content's 20% the pane would come out
+                  level with it instead of a step under it. -->
+            <SolidColorBrush
+                x:Key="MpvShellPaneVeilBrush"
+                Color="#4DF0F3F9" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
                 Color="#F8F9FC" />
@@ -341,6 +356,18 @@
             <SolidColorBrush
                 x:Key="MpvShellPaneBrush"
                 Color="#1E2024" />
+
+            <!--  The pane's veil. See the light dictionary for why it exists and why it
+                  is denser than the content veil; the alpha is the same 30%.
+
+                  Measured over this machine's Mica (26,30,47): 30% of #1E2024 gives about
+                  (29,31,44), blue minus red +15. The content beside it reads (30,35,47) at
+                  +17, so the pane is the darker block in red while the backdrop is plainly
+                  there in blue - the relationship the three blocks had when this one was
+                  opaque, kept after it stopped being opaque. -->
+            <SolidColorBrush
+                x:Key="MpvShellPaneVeilBrush"
+                Color="#4D1E2024" />
             <SolidColorBrush
                 x:Key="MpvShellBarBrush"
                 Color="#2F2E2C" />
@@ -431,13 +458,19 @@
                   as well as the last pane pixel. A half-transparent 1 DIP line at 175% scaling
                   covers parts of two device pixels; the reference's is a single opaque one.
 
-                  So it is opaque again, but much lighter than before: #232528 sits about six
-                  levels under the pane and twenty-eight under the content - close to the
-                  reference's 11 and 29 - and one device pixel wide. Translucency was the wrong
-                  lever for "less obvious"; the colour is. -->
+                  So it is opaque again, one device pixel wide - but #232528 was still
+                  wrong, and the same sweep that produced this note says how: it measured
+                  (35,37,40) on screen, LIGHTER than the pane's (30,32,36) on its left and
+                  lighter than the content on its right. Six levels the wrong way, which is
+                  what "the divider should be blacker in the dark theme" was reporting.
+
+                  #121417 measures (18,20,23): twelve levels under the pane and twenty-six
+                  under the content, against the reference's 11 and 29. Translucency was the
+                  wrong lever for "less obvious"; the colour is, and the direction matters
+                  as much as the depth. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
-                Color="#232528" />
+                Color="#121417" />
 
             <!--  The FLY-OUT's outline, which is a grey rim rather than a shadow.
 
@@ -666,6 +699,9 @@
                  backdrop. -->
             <SolidColorBrush
                 x:Key="MpvShellContentVeilBrush"
+                Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush
+                x:Key="MpvShellPaneVeilBrush"
                 Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush
                 x:Key="MpvShellBarVeilBrush"

@@ -67,12 +67,19 @@ namespace mpv_winui
         /// The RELATIONSHIP between the three blocks - pane darkest, content
         /// lightest, bar between - is identical in both sets.
         ///
-        /// Four surfaces, and each one is a pair: Body carries the right-hand
+        /// Five surfaces, and each one is a pair: Body carries the right-hand
         /// part of the title row, the content view carries the band above the
-        /// page, the content base is the fill the page itself sees, and the bar
-        /// is the third block. The PANE is deliberately not in this list - a
-        /// fly-out pane showing the desktop through it is the one thing the
-        /// requirement rules out, and it stays opaque in both sets.
+        /// page, the content base is the fill the page itself sees, the bar is
+        /// the third block, and the pane is the column down the left edge plus
+        /// the title row's share of it.
+        ///
+        /// The pane joined this list later, and the reason it can: its veil is
+        /// the same construction as the other four - an opaque fill and a
+        /// translucent one on the same rectangle, one visible at a time - so the
+        /// pane shows the backdrop without anything being repainted from code.
+        /// What the pane must NOT become is a hole: the veil is a coat over the
+        /// backdrop, never a Transparent surface, so the wallpaper is still read
+        /// through a tint that keeps the nav labels legible.
         /// </summary>
         private void ApplyShellBackdropVeil()
         {
@@ -82,7 +89,39 @@ namespace mpv_winui
             SwitchSurface(ShellBodyVeil, hasBackdrop);
             SwitchSurface(ShellContentBase, !hasBackdrop);
             SwitchSurface(ShellContentVeil, hasBackdrop);
+            ApplyPaneSurfaces();
             ApplyShellBarSurfaces();
+
+            // The framework's own pane fill is the second half of this: the column
+            // above is BEHIND the NavigationView, so with the pane still painted
+            // opaquely by the template the column's veil would only ever be seen
+            // through it. Transparent hands the pane's appearance back to the
+            // column, and the pair above then decides which of the two fills the
+            // backdrop is seen through.
+            if (FindByName(ShellNav, "RootSplitView") is SplitView split)
+            {
+                ApplyPaneBackground(split);
+            }
+        }
+
+        /// <summary>
+        /// Which of the pane's two fills is the one on screen.
+        ///
+        /// <para>Two questions, one writer. The pane is off screen when it has no width
+        /// and it is a veil when a backdrop is in play, and both facts land on the same
+        /// rectangle - so answering them in two places is what produces a pane that is
+        /// opaque in one shape and translucent in the other, or a veil left visible over
+        /// a closed rail. ApplyPaneWidth calls this for the width and
+        /// ApplyShellBackdropVeil calls it for the backdrop; neither writes a Visibility
+        /// itself.</para>
+        /// </summary>
+        private void ApplyPaneSurfaces()
+        {
+            var hasBackdrop = _styleManager?.HasBackdrop == true;
+            var onScreen = _paneWidth > 0;
+
+            SwitchSurface(ShellNavColumn, onScreen && !hasBackdrop);
+            SwitchSurface(ShellNavColumnVeil, onScreen && hasBackdrop);
         }
 
         /// <summary>

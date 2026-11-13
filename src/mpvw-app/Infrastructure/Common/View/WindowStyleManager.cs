@@ -37,9 +37,26 @@ public sealed class WindowStyleManager : IDisposable
     public void Setup()
     {
         _theme = GetThemeType();
-        UpdateTitleBarColors(_theme);
+
+        // The theme is APPLIED before anything is asked what colour it should be.
+        //
+        // Reversed, this is a real defect and it was reported as one: under the Auto
+        // setting _theme is ElementTheme.Default, so UpdateTitleBarColors has to ask the
+        // content root what theme it actually resolved to - and on the very first call
+        // that has not happened yet, because SetContentTheme is what sets RequestedTheme.
+        // The old order therefore decided the caption glyphs from the pre-application
+        // theme, and on the launches where that disagreed with the settled one the
+        // minimise/maximise/close glyphs came out black on a dark title bar. Measured on
+        // the live window: pure (0,0,0) glyphs on a (35,35,35) bar.
         SetContentTheme(_theme);
+        UpdateTitleBarColors(_theme);
         UpdateUiFont();
+
+        // And then again whenever the resolved theme changes underneath us. Under Auto
+        // nothing calls UpdateTheme - GetThemeType keeps answering Default, so its
+        // "unchanged" guard fires - so this is the only path that notices the content
+        // root flipping from the framework default to the system's actual preference.
+        _contentRoot.ActualThemeChanged += OnActualThemeChanged;
 
         ApplyBackdrop();
         _uiSettings.ColorValuesChanged += OnColorValuesChanged;
@@ -157,6 +174,24 @@ public sealed class WindowStyleManager : IDisposable
     public void Cleanup()
     {
         _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
+        _contentRoot.ActualThemeChanged -= OnActualThemeChanged;
+    }
+
+    /// <summary>
+    /// The content root settled on a different theme than the one already painted.
+    ///
+    /// <para>Under Auto this is the normal path, not the exception: RequestedTheme starts
+    /// as Default and the element resolves it against the system preference a moment
+    /// later, so the window paints one frame in the framework's default theme and then
+    /// switches. Everything decided through <see cref="EffectiveTheme"/> has to be redone
+    /// with the new answer - the caption glyphs and the window class background here, and
+    /// the pane, search field and card captions in the shell (see
+    /// MainWindow.ApplyShellThemeSurfaces).</para>
+    /// </summary>
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        UpdateTitleBarColors(_theme);
+        ApplyResizeBackground();
     }
 
     private void OnColorValuesChanged(UISettings sender, object args)

@@ -137,6 +137,23 @@ namespace mpv_winui
             // settings window did: the backdrop was there the whole time, under
             // an opaque fill.
             ApplyShellBackdropVeil();
+
+            // Under the Auto setting RequestedTheme is Default, and the element resolves
+            // it against the system preference a frame or two later. Everything below
+            // that asks the theme a question has to be asked again when that answer
+            // arrives, or the window keeps the framework's default surface set for the
+            // rest of its life: measured, a pane painting (240,243,249) while the content
+            // beside it was (45,46,44), and a collapsing pane that cross-faded light to
+            // dark mid-slide. Subscribed here rather than in SetupStyle because it is the
+            // shell's surfaces that have to be repainted, not the window manager's.
+            if (Content is FrameworkElement themeRoot)
+            {
+                themeRoot.ActualThemeChanged += (_, _) =>
+                {
+                    ApplyShellBackdropVeil();
+                    ApplyShellThemeSurfaces();
+                };
+            }
         }
 
         // ------------------------------------------------------- shell chrome
@@ -584,7 +601,12 @@ namespace mpv_winui
 
 
             ShellNavColumn.Width = width;
-            ShellNavColumn.Visibility = width > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Visibility is NOT written here. Whether the pane is a base fill or a
+            // veil is a backdrop question, and whether it is on screen at all is a width
+            // question; a method that answers only the second cannot answer the pair.
+            // ApplyPaneSurfaces answers both, and this just tells it the width.
+            _paneWidth = width;
+            ApplyPaneSurfaces();
 
             // Seed the settled width while nothing is running, so the very first transition has a
             // real place to start from. Once a transition has run, the animation owns it.
@@ -613,6 +635,14 @@ namespace mpv_winui
                 : new CornerRadius(0);
 
             ShellNavColumn.CornerRadius = corner;
+
+            // The veil is the same rectangle and gets the same number, so the two can
+            // never disagree about where the pane ends. Its Visibility is NOT written
+            // here: the backdrop switch owns that (ApplyShellBackdropVeil), and a second
+            // writer is how this file's edges drifted apart before. A width of zero
+            // paints nothing, which is all a closed pane needs from this side.
+            ShellNavColumnVeil.Width = width;
+            ShellNavColumnVeil.CornerRadius = corner;
 
             // ONE edge per shape. The straight rule marks the two in-layout shapes; the stroked
             // outline marks the fly-out, because only the fly-out turns a corner and a straight
@@ -876,8 +906,18 @@ namespace mpv_winui
         }
 
         /// <summary>
-        /// Paints the pane in the shell's own pane colour, for the theme the window is
-        /// actually on.
+        /// Nothing painted, for the surfaces the shell draws itself.
+        ///
+        /// <para>Shared rather than built per call because ApplyPaneBackground runs on
+        /// every theme change and every backdrop change, and a fresh brush each time
+        /// would make the SplitView restyle itself for no visible reason.</para>
+        /// </summary>
+        private static readonly SolidColorBrush TransparentBrush =
+            new(Microsoft.UI.Colors.Transparent);
+
+        /// <summary>
+        /// Paints the pane for the theme the window is actually on - or, when a backdrop
+        /// is in play, paints nothing and lets the shell's own column show it.
         ///
         /// <para>The brush has to be resolved per element theme, not through
         /// <c>Application.Current.Resources</c>. That indexer answers for the APPLICATION
@@ -895,6 +935,24 @@ namespace mpv_winui
         /// </summary>
         private void ApplyPaneBackground(SplitView split)
         {
+            // With a backdrop the template must paint NOTHING: the pane's appearance is
+            // the ShellNavColumn / ShellNavColumnVeil pair, which lives in the window's
+            // own grid and is the only place the two fills can be swapped without a
+            // brush being resolved from code. An opaque PaneBackground here would cover
+            // the veil completely and the pane would go straight back to being a block.
+            //
+            // Without one, the opaque brush stays: it is the same colour the column
+            // shows, so the two painters agree and nothing changes on that path.
+            if (_styleManager?.HasBackdrop == true)
+            {
+                // An explicit transparent brush, not null: null hands the decision back
+                // to the template, whose NavigationViewDefaultPaneBackground alias is
+                // pinned to MpvShellPaneBrush - measured, the pane stayed (30,32,36)
+                // across its whole width with nothing of the veil showing.
+                split.PaneBackground = TransparentBrush;
+                return;
+            }
+
             var theme = _styleManager?.EffectiveTheme ?? ElementTheme.Default;
             split.PaneBackground = ThemeResource.Brush(theme, "MpvShellPaneBrush");
         }
