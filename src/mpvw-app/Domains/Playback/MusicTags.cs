@@ -12,6 +12,7 @@ namespace mpv_winui.Domains.Playback
     /// rather than a placeholder.
     /// </summary>
     internal readonly record struct MusicTags(
+        string Title,
         string Album,
         string Artist,
         string AlbumArtist,
@@ -20,6 +21,6 @@ namespace mpv_winui.Domains.Playback
         int? Year)
     {
         public static MusicTags Empty { get; } = new(
-            string.Empty, string.Empty, string.Empty, string.Empty, null, null);
+            string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, null, null);
     }
 }

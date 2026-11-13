@@ -2646,6 +2646,28 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private const double PeekCardMinWidth = 200;
 
+        /// <summary>The gap between the picture and the words, matching the markup.</summary>
+        private const double PeekTextGap = 6;
+
+        /// <summary>The card's own padding, matching the markup's 6,6.</summary>
+        private const double PeekCardPadding = 6;
+
+        /// <summary>
+        /// The narrowest the words may be squeezed to before the card simply overflows its
+        /// share. Two characters of a title and an ellipsis is not a caption, so the card
+        /// stops giving before this.
+        /// </summary>
+        private const double PeekTextMinWidth = 60;
+
+        /// <summary>
+        /// What separates an artist from an album on the peek's second line.
+        ///
+        /// The same bullet the library's own artist line uses (LibraryArtistKindLine),
+        /// and uniform across every language file the same way that one is: it is
+        /// punctuation between two names, not a word that needs translating.
+        /// </summary>
+        private const string PeekCreditSeparator = " \u2022 ";
+
         /// <summary>
         /// Puts the playing peek in the status bar, or takes it away.
         ///
@@ -2739,11 +2761,21 @@ namespace mpv_winui.Domains.Playback
                 // beside it is 72.
                 PlayingPeekOverline.Visibility = Visibility.Collapsed;
 
+                // "artist, album" on one line, which is what the official player puts
+                // under a song's name. Either half may be missing: an untagged file has
+                // neither, a single from a compilation has an artist and no album, and a
+                // nameless track still knows what record it is on.
                 var artist = entry?.Artist;
 
-                PlayingPeekSubtitle.Text = string.IsNullOrWhiteSpace(artist)
-                    ? lang.LibraryUnknownArtist
-                    : artist;
+                var album = entry?.Album;
+
+                var credit = string.Join(
+                    PeekCreditSeparator,
+                    new[] { artist, album }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+                PlayingPeekSubtitle.Text = credit.Length > 0
+                    ? credit
+                    : lang.LibraryUnknownArtist;
 
                 PlayingPeekSubtitle.Visibility = Visibility.Visible;
             }
@@ -2764,25 +2796,35 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Sizes the peek card from the bar it sits in.
+        /// Bounds the peek card by the bar it sits in.
         ///
         /// <para>Separate from <see cref="UpdatePlayingPeek"/> because that runs when the
-        /// TRACK changes and this has to run when the WINDOW does: the card is a share of
+        /// TRACK changes and this has to run when the WINDOW does: the bound is a share of
         /// the bar, so a window narrowed after a track started kept the width the old bar
-        /// gave it, and the picture on its right end was pushed out of the window. Measured
-        /// on an 806-DIP client: a 544-wide card, picture cut off at the edge.</para>
+        /// gave it, and the picture was pushed out of the window. Measured on an 806-DIP
+        /// client: a 544-wide card, picture cut off at the edge.</para>
         ///
-        /// <para>The card is a fixed plate, the way the official's is, and the title
-        /// truncates inside it. Sizing the text instead was what let a long file name push
-        /// the card out to whatever the name happened to need, so every track drew a
-        /// different shaped block in the corner of the bar.</para>
+        /// <para><b>A ceiling on the words, not a width on the plate.</b> The card is sized
+        /// by its own contents - a picture and a stack of lines - so measuring the hover
+        /// frame against it gives a frame that hugs what is drawn. Handing the card a fixed
+        /// width instead is what made that frame enclose a stretch of empty bar beside a
+        /// short title: the plate was as wide as the bar allowed whether or not there were
+        /// words to fill it. The share survives as the limit the words may reach, so a long
+        /// title still stops short of the transport buttons.</para>
         /// </summary>
         private void UpdatePeekCardWidth()
         {
-            PlayingPeekCard.Width = Math.Clamp(
+            var share = Math.Clamp(
                 ActualWidth * PeekCardBarShare,
                 PeekCardMinWidth,
                 PeekCardMaxWidth);
+
+            var plate = PlayingPeekArtworkBox.Width;
+
+            // Plate, the gap between the two columns, and the card's own padding.
+            var chrome = plate + PeekTextGap + (PeekCardPadding * 2);
+
+            PlayingPeekText.MaxWidth = Math.Max(share - chrome, PeekTextMinWidth);
         }
 
         /// <summary>

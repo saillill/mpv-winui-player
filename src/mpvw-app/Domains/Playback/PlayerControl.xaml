@@ -672,37 +672,45 @@
 
                               6 all round, and the picture 64 tall. The row this sits in is 80
                               (MpvTransportBarHeight) and the bar keeps 4 under the card, so 76
-                              is all the card may be: 64 + 12. That padding is also what answers
-                              the report that the hover outline hugged the thumbnail - laid out
-                              with the 4,2 it used to carry, the outline traced the picture's own
-                              box, because the picture is the tallest thing in the cell and a
-                              2-DIP inset is not a gap. At 6 it reads as a frame around the pair. -->
+                              is all the card may be: 64 + 12.
+
+                              The six DIP is held by the picture's and the words' own margins,
+                              NOT by a Padding on this Border, and that is the whole of the
+                              second report that the hover outline still hugged the thumbnail.
+                              Padding insets a Border's CHILDREN, so the Grid inside it - and
+                              the outline that spans that Grid - was already narrowed by the
+                              six; the outline therefore traced the picture's own box exactly,
+                              and the six DIP of room appeared OUTSIDE it, where nothing draws.
+                              Measured on the shipped build: outline 196.0 x 64.0 DIP, clearance
+                              to the cover 0.0 DIP. Margins on the children put the Grid back at
+                              the card's full size, so the outline - still spanning both columns -
+                              becomes the card's edge and the six DIP finally sits between the
+                              two. Same 64 + 12 = 76 of height, same total width. -->
                         <Border
                             x:Name="PlayingPeekCard"
-                            Padding="6,6"
                             Background="Transparent"
-                            CornerRadius="6"
+                            CornerRadius="8"
                             PointerEntered="PlayingPeekCard_PointerEntered"
                             PointerExited="PlayingPeekCard_PointerExited">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <!--  Right-aligned, so the words stand next to the picture
-                                      instead of drifting to the card's far end. The star
-                                      column is there so the block may take whatever the
-                                      card has left; without an alignment of its own it
-                                      stretched and every word hugged the LEFT edge, which
-                                      is what made a short title read as a line floating in
-                                      the middle of nowhere. The ink still starts at the
-                                      block's left edge, because a trimmed title has to lose
-                                      its END, not its beginning. -->
+                                <!--  The words sit immediately right of the picture, which is
+                                      the way the official player's own now-playing block reads.
+                                      Both columns are Auto, so the card is as wide as what it
+                                      actually holds and the hover frame on hover traces that
+                                      rather than a plate the bar handed out beforehand. The
+                                      title still truncates, but against the text block's own
+                                      MaxWidth (set in code from the card's ceiling), so a very
+                                      long name shortens the card just as it shortens the line
+                                      rather than the frame enclosing empty space. -->
                                 <StackPanel
                                     x:Name="PlayingPeekText"
-                                    Grid.Column="0"
-                                    Margin="0,0,6,0"
-                                    HorizontalAlignment="Right"
+                                    Grid.Column="1"
+                                    Margin="6,0,6,0"
+                                    HorizontalAlignment="Left"
                                     VerticalAlignment="Center"
                                     Spacing="{StaticResource MpvSpaceXs}">
                                     <TextBlock
@@ -728,7 +736,8 @@
                                       square, a video's still is 16:9; the code sets both numbers. -->
                                 <Border
                                     x:Name="PlayingPeekArtworkBox"
-                                    Grid.Column="1"
+                                    Grid.Column="0"
+                                    Margin="{StaticResource MpvSpaceCompactThickness}"
                                     Width="114"
                                     Height="64"
                                     VerticalAlignment="Center"
@@ -768,7 +777,7 @@
                                     x:Name="PlayingPeekHoverWash"
                                     Grid.ColumnSpan="2"
                                     Background="{ThemeResource MpvCardHoverScrimBrush}"
-                                    CornerRadius="6"
+                                    CornerRadius="8"
                                     IsHitTestVisible="False"
                                     Visibility="Collapsed" />
                                 <Border

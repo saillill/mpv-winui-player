@@ -379,8 +379,9 @@ namespace mpv_winui.Domains.Playback.Controls
                 return;
             }
 
-            // Both kinds of card show one line, and that line is the plain FILE
-            // NAME - extension included.
+            // One line, and which line it is depends on whether the file carries
+            // a title: a tagged song shows the tag, everything else shows the
+            // plain FILE NAME - extension included.
             //
             // Reported as "drop the date string and the repeated title, keep the
             // top line, and make it the normal file name; audio cards the same,
@@ -402,9 +403,20 @@ namespace mpv_winui.Domains.Playback.Controls
             // extension stays on - the report asked for the file name, and for a
             // folder of camera exports the extension is half of what tells two
             // clips apart.
+            //
+            // The title TAG is the one exception, and it is why the entry carries
+            // two names rather than one. A tag is what the file says it is, so a
+            // song called "Cinderella step" in its own frames must not be captioned
+            // "03. Cinderella step.flac"; but the value the old report rejected was
+            // a MEDIA title, and a media title is a record of the player's guess
+            // ("Crossfire HD 2025.09.17 - 16.09.03.01"). Only a tag pass can fill
+            // TagTitle, and that pass visits music alone, so a video can never
+            // reach this branch and keeps its file name.
             var fileName = FileNameOf(entry.Path);
 
-            TitleText.Text = string.IsNullOrEmpty(fileName) ? entry.Title : fileName;
+            TitleText.Text = !string.IsNullOrWhiteSpace(entry.TagTitle)
+                ? entry.TagTitle
+                : (string.IsNullOrEmpty(fileName) ? entry.Title : fileName);
 
             // The length, on the second line. Assigned from the entry's own
             // DurationText rather than formatted here: that property already owns

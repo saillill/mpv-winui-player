@@ -88,6 +88,7 @@ namespace mpv_winui.Domains.Playback
                 }
 
                 return new MusicTags(
+                    properties.Title ?? string.Empty,
                     properties.Album ?? string.Empty,
                     shellArtist,
                     shellAlbumArtist,

@@ -27,10 +27,29 @@ namespace mpv_winui.Domains.Playback
         public string Path { get; init; } = string.Empty;
 
         /// <summary>
-        /// What to show as the card's caption: the media title mpv recorded, or
-        /// the file name when the file carried no title.
+        /// The entry's own name: the media title mpv recorded, or the file name
+        /// when the file carried no title.
+        ///
+        /// Not necessarily what a card prints - the card's caption has its own
+        /// rule and reads <see cref="TagTitle"/> first. This is the name the
+        /// now-playing peek shows, and the one the library is searched and
+        /// sorted by.
         /// </summary>
         public string Title { get; init; } = string.Empty;
+
+        /// <summary>
+        /// The title tag a tag pass actually read out of the file, or empty.
+        ///
+        /// Separate from <see cref="Title"/> because a card has to tell "this file
+        /// carries a title" from "the player had some name for it": a media title
+        /// can be a date string, a tag title is the song. Only the tag one belongs
+        /// on a music card.
+        ///
+        /// Filled only by the music tag pass (<see cref="FromFileWithTags"/> and
+        /// <see cref="WithTags"/>), which never visits a video, so a video cannot
+        /// reach it and keeps its file name.
+        /// </summary>
+        public string TagTitle { get; init; } = string.Empty;
 
         /// <summary>
         /// The folder the file lives in.
@@ -283,6 +302,7 @@ namespace mpv_winui.Domains.Playback
                 {
                 Path = Path,
                 Title = Title,
+                TagTitle = TagTitle,
                 Subtitle = Subtitle,
                 IsVideo = IsVideo,
                 Time = Time,
@@ -334,6 +354,7 @@ namespace mpv_winui.Domains.Playback
             {
                 Path = Path,
                 Title = Title,
+                TagTitle = TagTitle,
                 Subtitle = Subtitle,
                 IsVideo = IsVideo,
                 Time = Time,
@@ -384,6 +405,7 @@ namespace mpv_winui.Domains.Playback
             {
                 Path = Path,
                 Title = tags.Title ?? Title,
+                TagTitle = tags.Title ?? TagTitle,
                 Subtitle = Subtitle,
                 IsVideo = IsVideo,
                 Time = Time,
@@ -500,7 +522,14 @@ namespace mpv_winui.Domains.Playback
             return new LibraryEntry
             {
                 Path = entry.Path,
-                Title = entry.Title,
+
+                // The tag wins over the name the file happens to carry. A track
+                // whose frames say "i Love" and whose file is called
+                // "001-i Love_29224152.flac" is the tag's, not the directory's;
+                // FromHistory could only ever offer the file name because it
+                // reads no tags at all. Untagged files keep that name.
+                Title = string.IsNullOrWhiteSpace(tags.Title) ? entry.Title : tags.Title,
+                TagTitle = tags.Title ?? string.Empty,
                 Subtitle = entry.Subtitle,
                 IsVideo = entry.IsVideo,
                 Time = entry.Time,
