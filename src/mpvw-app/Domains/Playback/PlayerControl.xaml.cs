@@ -2601,14 +2601,21 @@ namespace mpv_winui.Domains.Playback
 
         private const double PeekPlateWide = 128;
 
-        /// <summary>The ceiling on the peek's text column, in DIP.</summary>
-        private const double PeekTextMaxWidth = 360;
+        /// <summary>
+        /// How much of the bar the card may claim, as a share of its width. The official
+        /// player's own card is 442 of 1130, which is 39 %; a third is what was asked for
+        /// here and what the title needs before it starts truncating.
+        /// </summary>
+        private const double PeekCardBarShare = 1.0 / 3.0;
 
-        /// <summary>The floor, for the narrowest bar where two words still beat nothing.</summary>
-        private const double PeekTextMinWidth = 96;
+        /// <summary>The ceiling on the card, so a wide window does not draw a banner.</summary>
+        private const double PeekCardMaxWidth = 440;
 
-        /// <summary>How much of the bar the peek may claim before its text starts shrinking.</summary>
-        private const double PeekTextBarShare = 0.45;
+        /// <summary>
+        /// The floor. Below this the picture and the two words beside it cannot both be
+        /// legible, so the card stops shrinking before the text does.
+        /// </summary>
+        private const double PeekCardMinWidth = 200;
 
         /// <summary>
         /// Puts the playing peek in the status bar, or takes it away.
@@ -2674,12 +2681,14 @@ namespace mpv_winui.Domains.Playback
 
             PlayingPeekArtworkBox.Height = PeekPlateSize;
 
-            // The text gets a budget rather than one fixed width. A constant MaxWidth is
-            // what let a long file name run to the window edge on a wide bar and squeeze
-            // the plate on a narrow one: no single number is right at both ends.
-            var share = (ActualWidth * PeekTextBarShare) - PlayingPeekArtworkBox.Width - 12;
-
-            PlayingPeekText.MaxWidth = Math.Clamp(share, PeekTextMinWidth, PeekTextMaxWidth);
+            // The card is a fixed plate, the way the official's is, and the title truncates
+            // inside it. Sizing the text instead was what let a long file name push the card
+            // out to whatever the name happened to need, so every track drew a different
+            // shaped block in the corner of the bar.
+            PlayingPeekCard.Width = Math.Clamp(
+                ActualWidth * PeekCardBarShare,
+                PeekCardMinWidth,
+                PeekCardMaxWidth);
 
             PlayingPeekArtwork.Source = artwork;
 
@@ -2746,12 +2755,12 @@ namespace mpv_winui.Domains.Playback
             PlayingPeekHoverWash.Visibility = state;
         }
 
-        /// <summary>The pointer reached the thumbnail: light it, the way a library card lights.</summary>
-        private void PlayingPeekArtworkBox_PointerEntered(object sender, PointerRoutedEventArgs e) =>
+        /// <summary>The pointer reached the card: light it, the way a library card lights.</summary>
+        private void PlayingPeekCard_PointerEntered(object sender, PointerRoutedEventArgs e) =>
             ApplyPeekHover(true);
 
-        /// <summary>The pointer left the thumbnail. The title beside it is not part of the frame.</summary>
-        private void PlayingPeekArtworkBox_PointerExited(object sender, PointerRoutedEventArgs e) =>
+        /// <summary>The pointer left the card. Picture and title go dark together.</summary>
+        private void PlayingPeekCard_PointerExited(object sender, PointerRoutedEventArgs e) =>
             ApplyPeekHover(false);
 
         /// <summary>The peek was pressed: the shell decides where that goes.</summary>

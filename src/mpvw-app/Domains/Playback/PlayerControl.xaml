@@ -635,104 +635,125 @@
                       the title across the volume strip. The bar comes back through
                       ApplyControlBarStyle, the one place that owns every child's Visibility.
 
-                      The block is one button - plate, title, caption - so a press anywhere on
-                      it means "take me back to the picture". -->
+                      The card is ONE rounded plate holding the title and the picture, the way
+                      the official player draws its own peek: measured there, the plate is
+                      442 x 80 in a 1130 x 117 bar with its picture inset 4 on every side, and
+                      it sits 4 from the side edge and 4 from the bottom - the two equal.
+
+                      The layout is that card mirrored, because this bar keeps its buttons on
+                      the left and the official keeps them on the right: text first, picture
+                      last. Everything is inside the card, so the whole of it is one button and
+                      a press anywhere on it means "take me back to the picture". -->
                 <Border
                     x:Name="PlayingPeek"
                     Grid.Column="2"
-                    Padding="12,0"
+                    Margin="12,0,0,4"
                     HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
                     Background="Transparent"
                     Visibility="Collapsed">
                     <Button
                         x:Name="PlayingPeekButton"
                         Padding="0"
-                        VerticalAlignment="Center"
                         Background="Transparent"
                         BorderThickness="0"
                         Click="PlayingPeek_Click"
                         Style="{StaticResource MpvPeekButtonStyle}">
-                        <StackPanel
-                            Orientation="Horizontal"
-                            Spacing="{StaticResource MpvSpaceM}">
-                            <!--  The thumbnail plate, and the hover highlight it wears.
+                        <!--  The plate itself: a low-alpha white lift off the bar, which is what
+                              the official card measures - (48,52,63) on a (37,39,49) bar, a
+                              difference no opaque colour gets without also covering the
+                              backdrop the bar is showing through.
 
-                                  The frame is drawn ON TOP of the picture. Behind it a stroke
-                                  would sit under an opaque UniformToFill Image, report Visible
-                                  and put no pixels on screen - measured on the library card,
-                                  which is why HoverFrame there is the last child, above the
-                                  content. In a Grid that is document order, so the frame is
-                                  last here.
-
-                                  The wash is drawn ABOVE the picture, unlike the card's. That
-                                  one spans a tile and a caption band, so it can sit behind the
-                                  picture and still be seen on the band; this plate is entirely
-                                  covered by its own artwork, and a scrim behind it would be a
-                                  no-op that left only the outline to show for a hover.
-
-                                  Both carry IsHitTestVisible="False" so the plate keeps
-                                  receiving PointerEntered and PointerExited - the handlers are
-                                  on this Border rather than the Button because the Button also
-                                  holds the title, and the frame is about the thumbnail. -->
-                            <Border
-                                x:Name="PlayingPeekArtworkBox"
-                                Width="128"
-                                Height="72"
-                                VerticalAlignment="Center"
-                                Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
-                                CornerRadius="4"
-                                PointerEntered="PlayingPeekArtworkBox_PointerEntered"
-                                PointerExited="PlayingPeekArtworkBox_PointerExited">
-                                <Grid>
-                                    <FontIcon
-                                        x:Name="PlayingPeekFallbackIcon"
-                                        FontSize="{StaticResource MpvTransportIconSize}"
-                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    <Image
-                                        x:Name="PlayingPeekArtwork"
-                                        Stretch="UniformToFill"
+                              4,2 rather than a uniform 4: the picture keeps its own 72, and two
+                              rows of 80 are what the bar has left over after the timeline row
+                              has taken its 36. A card padded 4 all round would need 84. -->
+                        <Border
+                            x:Name="PlayingPeekCard"
+                            Padding="4,2"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            CornerRadius="6"
+                            PointerEntered="PlayingPeekCard_PointerEntered"
+                            PointerExited="PlayingPeekCard_PointerExited">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel
+                                    x:Name="PlayingPeekText"
+                                    Grid.Column="0"
+                                    Margin="4,0,12,0"
+                                    VerticalAlignment="Center"
+                                    Spacing="{StaticResource MpvSpaceXs}">
+                                    <TextBlock
+                                        x:Name="PlayingPeekOverline"
+                                        FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextTrimming="CharacterEllipsis"
                                         Visibility="Collapsed" />
-                                    <Border
-                                        x:Name="PlayingPeekHoverWash"
-                                        Background="{ThemeResource MpvCardHoverScrimBrush}"
-                                        CornerRadius="4"
-                                        IsHitTestVisible="False"
+                                    <TextBlock
+                                        x:Name="PlayingPeekTitle"
+                                        FontSize="{StaticResource MpvTransportPeekTitleFontSize}"
+                                        FontWeight="Bold"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        x:Name="PlayingPeekSubtitle"
+                                        FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextTrimming="CharacterEllipsis"
                                         Visibility="Collapsed" />
-                                    <Border
-                                        x:Name="PlayingPeekHoverFrame"
-                                        BorderBrush="{ThemeResource MpvCardFrameBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="4"
-                                        IsHitTestVisible="False"
-                                        Visibility="Collapsed" />
-                                </Grid>
-                            </Border>
+                                </StackPanel>
+                                <!--  The picture, which is what the card is FOR. A song's cover is
+                                      square, a video's still is 16:9; the code sets both numbers. -->
+                                <Border
+                                    x:Name="PlayingPeekArtworkBox"
+                                    Grid.Column="1"
+                                    Width="128"
+                                    Height="72"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
+                                    CornerRadius="4">
+                                    <Grid>
+                                        <FontIcon
+                                            x:Name="PlayingPeekFallbackIcon"
+                                            FontSize="{StaticResource MpvTransportIconSize}"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Image
+                                            x:Name="PlayingPeekArtwork"
+                                            Stretch="UniformToFill"
+                                            Visibility="Collapsed" />
+                                    </Grid>
+                                </Border>
+                                <!--  The hover highlight, over the whole card rather than over the
+                                      picture alone: the card is now the thing being pointed at, and
+                                      the wash has to cover the title too or it reads as a light
+                                      spot stuck to one end of the plate.
 
-                            <StackPanel
-                                x:Name="PlayingPeekText"
-                                MaxWidth="360"
-                                VerticalAlignment="Center"
-                                Spacing="{StaticResource MpvSpaceXs}">
-                                <TextBlock
-                                    x:Name="PlayingPeekOverline"
-                                    FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    TextTrimming="CharacterEllipsis"
+                                      Both are drawn last and span both columns, so the wash tints
+                                      the picture as well as the plate - a scrim behind an opaque
+                                      UniformToFill Image puts no pixels on screen, which is what
+                                      the library card measured the hard way.
+
+                                      IsHitTestVisible is False on both so the card underneath keeps
+                                      firing PointerEntered and PointerExited. -->
+                                <Border
+                                    x:Name="PlayingPeekHoverWash"
+                                    Grid.ColumnSpan="2"
+                                    Background="{ThemeResource MpvCardHoverScrimBrush}"
+                                    CornerRadius="6"
+                                    IsHitTestVisible="False"
                                     Visibility="Collapsed" />
-                                <TextBlock
-                                    x:Name="PlayingPeekTitle"
-                                    FontSize="{StaticResource MpvTransportPeekTitleFontSize}"
-                                    FontWeight="Bold"
-                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                    TextTrimming="CharacterEllipsis" />
-                                <TextBlock
-                                    x:Name="PlayingPeekSubtitle"
-                                    FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    TextTrimming="CharacterEllipsis"
+                                <Border
+                                    x:Name="PlayingPeekHoverFrame"
+                                    Grid.ColumnSpan="2"
+                                    BorderBrush="{ThemeResource MpvCardFrameBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    IsHitTestVisible="False"
                                     Visibility="Collapsed" />
-                            </StackPanel>
-                        </StackPanel>
+                            </Grid>
+                        </Border>
                     </Button>
                 </Border>
 
