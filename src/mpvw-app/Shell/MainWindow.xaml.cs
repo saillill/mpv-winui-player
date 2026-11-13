@@ -447,7 +447,7 @@ namespace mpv_winui
             // resource attempts could not reach.
             if (FindByName(ShellNav, "RootSplitView") is SplitView split)
             {
-                split.PaneBackground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvShellPaneBrush"];
+                ApplyPaneBackground(split);
             }
 
             // The pane's corners are set on the SPLIT VIEW, not on the NavigationView.
@@ -873,6 +873,30 @@ namespace mpv_winui
             }
 
             return Bezier(Y1, Y2, t);
+        }
+
+        /// <summary>
+        /// Paints the pane in the shell's own pane colour, for the theme the window is
+        /// actually on.
+        ///
+        /// <para>The brush has to be resolved per element theme, not through
+        /// <c>Application.Current.Resources</c>. That indexer answers for the APPLICATION
+        /// theme, and the shell puts <c>RequestedTheme</c> on the window's content root - so a
+        /// window on Light under a Dark system got the Dark pane and the whole left column
+        /// stayed near-black beside a near-white page. Measured on the Light capture:
+        /// <c>(30,32,36)</c> across the pane column while the content read
+        /// <c>(242,244,249)</c>.</para>
+        ///
+        /// <para>A second writer, because this value is not markup: the SplitView is built by
+        /// the NavigationView's template, so <c>{ThemeResource}</c> cannot reach it and the
+        /// assignment has to be repeated when the theme changes. Besides
+        /// <see cref="HookPaneLayout"/> (which runs once per pane shape), callers are the
+        /// window's own theme update and the search field's repaint.</para>
+        /// </summary>
+        private void ApplyPaneBackground(SplitView split)
+        {
+            var theme = _styleManager?.EffectiveTheme ?? ElementTheme.Default;
+            split.PaneBackground = ThemeResource.Brush(theme, "MpvShellPaneBrush");
         }
 
         private void ShellNav_PaneOpened(NavigationView sender, object args)
@@ -1311,29 +1335,124 @@ namespace mpv_winui
         private void ApplySearchFieldSurface()
         {
             // The field's colours come from App.xaml, which defines the TextControl* theme
-            // keys the template's Focused state animates from. They have to live at
-            // application scope: the same keys inside Styles.xaml's theme dictionaries lose
-            // to XamlControlsResources' own copies, which is why every earlier attempt made
-            // the field go transparent on click.
+            // keys the template's Focused state animates from. Those pins cannot move down
+            // into Styles.xaml: a key inside a merged dictionary's ThemeDictionaries loses to
+            // XamlControlsResources' own copy, which is why every earlier attempt made the
+            // field go transparent on click. They are right for a dark window and wrong for
+            // a light one, so what code does is re-shade them AT THE CONTROL, where lookup
+            // stops before it ever reaches App.Resources - see ApplySearchFieldInner.
             //
-            // What is left for code is the SHAPE: the corner radius, and the resting rule.
-            // The resting thickness cannot come from TextControlBorderThemeThickness,
+            // What is left for this method is the SHAPE: the corner radius, and the resting
+            // rule. The resting thickness cannot come from TextControlBorderThemeThickness,
             // because the TextBox style applies that setter once and a theme key resolved at
             // that moment cannot be a per-state rule; measured, the resting field had no
             // bottom edge at all.
-            var resting = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MpvSearchRuleRestBrush"];
+            var theme = _styleManager?.EffectiveTheme ?? ElementTheme.Default;
+            var resting = ThemeResource.Brush(theme, "MpvSearchRuleRestBrush");
+
+            // The FILL is per theme too, and for the same reason the rule is.
+            //
+            // App.xaml pins the TextControl* keys to a dark #2A2D33 at application scope,
+            // because a same-named key inside Styles.xaml's theme dictionaries loses to
+            // XamlControlsResources' own copy - the field went transparent on focus for
+            // exactly that reason. That pin is right for a dark window and wrong for a
+            // light one: measured on the Light capture, the box stayed (42,45,51) with
+            // black placeholder text on it, since the glyphs follow the ELEMENT theme.
+            //
+            // Assigned here rather than moved into a themed dictionary because this is the
+            // same contest the rule already wins - a local value set after the template is
+            // applied outranks the Style setter. This is the OUTER half only: the box the
+            // template actually paints with is the inner TextBox, which ApplySearchFieldInner
+            // handles along with the five per-state keys.
+            var fill = ThemeResource.Brush(theme, "MpvSearchBoxFillBrush");
 
             ShellLibrarySearch.CornerRadius = new CornerRadius(4);
             ShellLibrarySearch.BorderBrush = resting;
             ShellLibrarySearch.BorderThickness = new Thickness(0, 0, 0, 1);
 
-            if (FindDescendant<TextBox>(ShellLibrarySearch) is TextBox inner)
+            ShellLibrarySearch.Background = fill;
+
+            if (!_searchFieldInnerHooked)
             {
-                inner.CornerRadius = new CornerRadius(4);
-                inner.BorderBrush = resting;
-                inner.BorderThickness = new Thickness(0, 0, 0, 1);
+                _searchFieldInnerHooked = true;
+
+                // Once: the template appears at first layout, which is after this runs
+                // in the constructor. Not tied to a theme change - a theme change goes
+                // through UpdateTheme, which calls this method again with the template
+                // already there.
+                ShellLibrarySearch.Loaded += (_, _) => ApplySearchFieldInner();
+            }
+
+            ApplySearchFieldInner();
+        }
+
+        /// <summary>
+        /// Whether the deferred first-layout repaint has been hooked. A field on the
+        /// window, because the subscription must not stack: ApplySearchFieldSurface runs
+        /// once per language re-apply as well.
+        /// </summary>
+        private bool _searchFieldInnerHooked;
+
+        /// <summary>
+        /// The inner TextBox half of <see cref="ApplySearchFieldSurface"/>.
+        ///
+        /// <para>Split out because the template does not exist yet when the shell is
+        /// built: <c>FindDescendant&lt;TextBox&gt;</c> answered null during the
+        /// constructor, so the fill set on the AutoSuggestBox had nothing under it and
+        /// the field stayed on App.xaml's application-scope #2A2D33 - measured on the
+        /// Light capture as (42,45,51) across the whole search box. This runs from the
+        /// control's Loaded event, which ApplySearchFieldSurface subscribes once.</para>
+        ///
+        /// <para>On the TextBox as well as on the AutoSuggestBox above it: the box is what
+        /// actually paints the field - the AutoSuggestBox hands its slot to the control
+        /// it is given - so filling only the outer one leaves the inner one's
+        /// app-scope fill covering it.</para>
+        /// </summary>
+        private void ApplySearchFieldInner()
+        {
+            if (FindDescendant<TextBox>(ShellLibrarySearch) is not TextBox inner)
+            {
+                return;
+            }
+
+            var theme = _styleManager?.EffectiveTheme ?? ElementTheme.Default;
+            var resting = ThemeResource.Brush(theme, "MpvSearchRuleRestBrush");
+            var fill = ThemeResource.Brush(theme, "MpvSearchBoxFillBrush");
+
+            inner.CornerRadius = new CornerRadius(4);
+            inner.BorderBrush = resting;
+            inner.BorderThickness = new Thickness(0, 0, 0, 1);
+            inner.Background = fill;
+
+            // The resting fill above is a local value and outranks the Style setter, but
+            // the FOCUSED fill is not: that state reads TextControlBackgroundFocused, and
+            // App.xaml pins it at application scope to the dark #2A2D33. Measured on the
+            // Light capture, clicking the field put (42,45,51) straight back for as long as
+            // it held focus. An element-scope entry wins over the application one, because
+            // a template child's lookup walks up the visual tree and stops at the
+            // AutoSuggestBox long before it reaches App.Resources.
+            foreach (var key in SearchFieldFillKeys)
+            {
+                ShellLibrarySearch.Resources[key] = fill;
             }
         }
+
+        /// <summary>
+        /// The five state keys the framework's TextBox template resolves its own fill
+        /// from, in every state one can reach this field in.
+        ///
+        /// <para>One entry per state rather than only the focused one: the pointer-over and
+        /// disabled states read their own keys, and setting some of them would make the
+        /// field change shade when the cursor crossed it.</para>
+        /// </summary>
+        private static readonly string[] SearchFieldFillKeys =
+        {
+            "TextControlBackground",
+            "TextControlBackgroundRest",
+            "TextControlBackgroundFocused",
+            "TextControlBackgroundPointerOver",
+            "TextControlBackgroundDisabled",
+        };
 
         /// <summary>First descendant of the given type, or null.</summary>
         private static T? FindDescendant<T>(Microsoft.UI.Xaml.DependencyObject root)

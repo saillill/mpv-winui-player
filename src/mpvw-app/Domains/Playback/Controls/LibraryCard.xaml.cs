@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Domains.Playback.Cards;
+using mpv_winui.Infrastructure.Common.View;
 using mpv_winui.Infrastructure.Motion;
 
 namespace mpv_winui.Domains.Playback.Controls
@@ -176,6 +177,13 @@ namespace mpv_winui.Domains.Playback.Controls
             RootButton.PointerEntered += (_, _) => ShowOverlay();
             RootButton.PointerExited += (_, _) => HideOverlay();
             RootButton.PointerCanceled += (_, _) => HideOverlay();
+
+            // The caption colour is a code-side write, so nothing repaints it when the
+            // theme changes - markup would have followed on its own. Caught here rather
+            // than left until the next recycle, because a card that stays on screen
+            // through a theme switch would otherwise keep the old theme's text: that is
+            // exactly how white titles ended up on a light page.
+            ActualThemeChanged += (_, _) => ApplyCaptionEmphasis();
         }
 
         /// <summary>
@@ -504,6 +512,23 @@ namespace mpv_winui.Domains.Playback.Controls
         }
 
         /// <summary>
+        /// Repaints the caption for whatever entry the card is currently showing.
+        ///
+        /// <para>The entry-taking overload is what the callers that have one in hand
+        /// use; this one exists for the theme-change path, which has no entry - only
+        /// a card that is already bound and needs its colour renewed.</para>
+        /// </summary>
+        private void ApplyCaptionEmphasis()
+        {
+            if (Entry is not { } entry)
+            {
+                return;
+            }
+
+            ApplyCaptionEmphasis(entry);
+        }
+
+        /// <summary>
         /// Picks the one colour both caption lines wear, from the entry's state.
         ///
         /// Selected and playing share a colour on purpose: the report asked for
@@ -527,10 +552,14 @@ namespace mpv_winui.Domains.Playback.Controls
 
             var emphasised = playing || entry.IsSelected;
 
-            var brush = (Brush)Application.Current.Resources[
-                emphasised
-                    ? "AccentTextFillColorPrimaryBrush"
-                    : "TextFillColorPrimaryBrush"];
+            // Per ELEMENT theme. Application.Current.Resources answers for the app
+            // theme, and under Light-on-Dark that handed this card the dark theme's
+            // white text for a near-white card: the recent-watch titles were white on
+            // white, with the capture reading min (242,244,249) and zero dark pixels in
+            // the whole title band.
+            var brush = ThemeResource.Brush(
+                this,
+                emphasised ? "AccentTextFillColorPrimaryBrush" : "TextFillColorPrimaryBrush");
 
             TitleText.Foreground = brush;
             SubtitleText.Foreground = brush;

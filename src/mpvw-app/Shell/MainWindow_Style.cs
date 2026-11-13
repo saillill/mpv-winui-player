@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using mpv_winui.Infrastructure.Common.View;
 
 namespace mpv_winui
@@ -10,6 +11,26 @@ namespace mpv_winui
             base.UpdateTheme();
             _windowsManager.UpdateTheme();
             ApplyShellBackdropVeil();
+            ApplyShellThemeSurfaces();
+        }
+
+        /// <summary>
+        /// Repaints the two shell surfaces whose colour is written from code.
+        ///
+        /// <para>Everything else here is markup and follows the element theme by itself.
+        /// These two are assignments - the pane lives inside a template, and the search
+        /// field's rule has to beat a Style setter - so a theme change does not reach them
+        /// on its own. Without this, switching the theme in Settings left the pane and the
+        /// search rule in the old theme until the next restart.</para>
+        /// </summary>
+        private void ApplyShellThemeSurfaces()
+        {
+            if (FindByName(ShellNav, "RootSplitView") is SplitView split)
+            {
+                ApplyPaneBackground(split);
+            }
+
+            ApplySearchFieldSurface();
         }
 
         public override void UpdateBackdrop()

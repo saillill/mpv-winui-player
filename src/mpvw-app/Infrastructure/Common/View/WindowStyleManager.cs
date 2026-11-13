@@ -130,6 +130,18 @@ public sealed class WindowStyleManager : IDisposable
     /// </summary>
     public bool HasBackdrop => _window.SystemBackdrop is not null;
 
+    /// <summary>
+    /// The theme the window is actually painting, with Auto resolved.
+    ///
+    /// <para><see cref="GetThemeType"/> answers <see cref="ElementTheme.Default"/> under the
+    /// Auto setting on purpose - that is what lets {ThemeResource} follow a contrast theme - so
+    /// it cannot be handed to a code-side brush lookup, which needs a concrete dictionary.
+    /// Auto is resolved through the content root's <see cref="FrameworkElement.ActualTheme"/>,
+    /// the same way <see cref="UpdateTitleBarColors"/> decides its glyph colour.</para>
+    /// </summary>
+    public ElementTheme EffectiveTheme
+        => _theme == ElementTheme.Default ? _contentRoot.ActualTheme : _theme;
+
     public void UpdateTheme(ElementTheme theme)
     {
         if (_theme == theme)
@@ -185,7 +197,11 @@ public sealed class WindowStyleManager : IDisposable
     /// </summary>
     private void ApplyResizeBackground()
     {
-        if (Application.Current.Resources["MpvShellContentBrush"] is not SolidColorBrush fill)
+        // Resolved through the EFFECTIVE theme, not the application's: this is the
+        // window's own background, and under Light-on-Dark the application indexer
+        // answered with the dark fill, so a light window flashed dark on every live
+        // resize - the opposite of the mitigation's purpose.
+        if (ThemeResource.Brush(EffectiveTheme, "MpvShellContentBrush") is not SolidColorBrush fill)
         {
             return;
         }
