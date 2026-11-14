@@ -156,15 +156,18 @@ namespace mpv_winui.Domains.Playback
             /// user or by the width tier) so no action is ever unreachable.
             /// </summary>
             /// <summary>
-            /// True when the current track is audio, so the bar can drop the keys
-            /// that only mean something with a picture.
+            /// True when the current track is audio, so the quick-control panel can
+            /// offer the music pages instead of the picture pages.
             ///
-            /// Zoom, aspect and PiP all act on the video frame. With an audio file
-            /// they are either inert or - worse - they resize a window that has
-            /// nothing to show, which is the "remove the video-only buttons that
-            /// have no value on the music page" request. Kept as a flag on the
-            /// control rather than a second visibility table so it composes with
-            /// the tier rules instead of overriding them.
+            /// It used to also strip zoom / aspect / PiP / fullwindow off the bar,
+            /// on the reasoning that they act on a video frame. That was wrong
+            /// about what the bar is for: the bar carries the window's controls,
+            /// and PiP and full screen mean the same thing with a song playing as
+            /// with a film - the only difference is that there is no picture to
+            /// scale. Measured on the music page the right half had collapsed to a
+            /// single full-screen glyph, which is the "the music screen is missing
+            /// most of its buttons" report. Both modes now show the same set; only
+            /// the panel's pages differ.
             /// </summary>
             public bool IsAudioOnly
             {
@@ -184,20 +187,11 @@ namespace mpv_winui.Domains.Playback
 
             private bool _audioOnly;
 
-            /// <summary>Ids that only make sense with a video frame.</summary>
-            private static readonly string[] VideoOnlyIds = ["aspect", "pip", "fullwindow"];
-
             private void ApplyControlBarVisibility(ControlBarTier tier, IReadOnlySet<string> userHidden)
             {
                 foreach (var (id, elements) in AdaptiveControlMap())
                 {
                     var visible = ControlBarAdaptiveLayout.IsVisible(id, tier, userHidden);
-
-                    // Audio drops the frame-only keys whatever the tier says.
-                    if (visible && _audioOnly && VideoOnlyIds.Contains(id, StringComparer.OrdinalIgnoreCase))
-                    {
-                        visible = false;
-                    }
 
                     // The settings channel only knows "volume" and hides the
                     // mute button and its slider together; the tier treats the

@@ -73,8 +73,10 @@ namespace mpv_winui.Domains.Playback
 
             _musicPageVisible = true;
 
-            // The bar drops zoom / aspect / PiP / fullwindow while this is up: none
-            // of them means anything without a frame.
+            // The bar keeps its whole control set: PiP and full screen act on the
+            // window, not on a picture, so a song leaves them meaningful. What
+            // this flag changes is which pages the panel offers, not which
+            // buttons the bar draws.
             PlayerControl.IsAudioOnly = true;
 
             LibraryHost.Visibility = Visibility.Collapsed;
