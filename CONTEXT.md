@@ -34,15 +34,15 @@ _Avoid_: 模式、界面、view
 
 **控制栏（transport bar）**:
 横贯窗口底部的播放控制条，代码里是 `PlayerControl`，页面里的实例叫 `ShellPlayerBar`。高度是固定 token `MpvShellBarRowLength`，**不随窗口宽度缩放**。
-_Avoid_: 状态栏（代码注释里的历史叫法，已废弃）、播放条、底部栏、`ControlPanelGrid`（只是栏内一层 Grid）
+_Avoid_: 状态栏（代码注释里的历史叫法，已废弃）、播放条、底部栏、`ControlPanelGrid`（只是栏内一层 Grid）。代码标识符保持 `transport`。
 
 **控制面板（quick-control panel）**:
 从控制栏弹出的小窗，560×460，带 声音 / 画面 / 字幕 分页。它是弹层，不是控制栏的一部分。
 _Avoid_: 快捷面板、设置面板（那是 `SettingsWindow`）、状态栏
 
-**播放中卡片（playing peek）**:
+**播放中卡片（PlayingPeek）**:
 库视图播放中时出现在控制栏右端的那张卡：缩略图 + 标题 + 副标题，悬停才浮出高亮框。它只在 LibraryWhilePlaying 存在，Playing 状态下让位给按钮组。
-_Avoid_: 悬浮框（"悬浮"在本项目指浮层）、悬停高亮框（那只是它的一个状态）、缩略图
+_Avoid_: 悬浮框（"悬浮"在本项目指浮层）、悬停高亮框（那只是它的一个状态）、缩略图、peek（仅作代码标识符，不当名字用）
 
 **播放浮层（popup layer）**:
 Popup / Flyout / ContentDialog / InfoBar 的统称 —— 一切浮在页面之上、各自有自己关闭规则的东西。
@@ -75,12 +75,12 @@ _Avoid_: 音乐页、`MusicHost`
 _Avoid_: 图块、网格、tile
 
 **队列（queue）**:
-mpv 自己 `playlist` 属性的镜像，唯一真相是 `PlaylistItems`。所有"接下来播什么"都问它。
-_Avoid_: 播放列表（那个词专指命名播放列表）、列表
+mpv 自己 `playlist` 属性的镜像，唯一真相是 `PlaylistItems`。所有"接下来播什么"都问它；导航里那一节叫"播放队列"。
+_Avoid_: 列表、播放列表
 
 **命名播放列表（named playlist）**:
-用户自己命名、存成 `.m3u` 的曲目集合。
-_Avoid_: 播放列表（口语可以，写代码不行）、歌单
+用户自己命名、存成 `.m3u` 的曲目集合；导航里那一节就叫"播放列表"。
+_Avoid_: 歌单、曲目单
 
 ### 画面模式
 
