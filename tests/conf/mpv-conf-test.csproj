@@ -60,7 +60,6 @@
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\LibraryIndexLetter.cs" Link="Player\LibraryIndexLetter.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\Cards\**\*.cs" Link="Player\Cards\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\IndexRailHover.cs" Link="Player\IndexRailHover.cs" />
-        <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\SpectrumAnalyzer.cs" Link="Player\Audio\SpectrumAnalyzer.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\AlbumColorExtractor.cs" Link="Player\Audio\AlbumColorExtractor.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,

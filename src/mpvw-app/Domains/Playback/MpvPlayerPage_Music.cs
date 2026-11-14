@@ -17,7 +17,7 @@ using Windows.UI;
 namespace mpv_winui.Domains.Playback
 {
     /// <summary>
-    /// The music page: artwork, title, artist, lyrics and the rhythm strip.
+    /// The music page: artwork, title, artist, lyrics.
     ///
     /// A separate surface from the video page, not the video page with a poster:
     /// audio has no frame, so every video affordance - the swap chain letterbox,
@@ -66,8 +66,6 @@ namespace mpv_winui.Domains.Playback
 
                 PlayerControl.IsAudioOnly = false;
 
-                StopRhythm();
-
                 return;
             }
 
@@ -82,8 +80,6 @@ namespace mpv_winui.Domains.Playback
             LibraryHost.Visibility = Visibility.Collapsed;
 
             ApplyMusicMetadata();
-
-            StartRhythm();
 
             _lyrics = await LyricsLoader.LoadAsync(path, MusicTitle.Text);
 
@@ -504,148 +500,6 @@ namespace mpv_winui.Domains.Playback
             if (e.ClickedItem is LyricLine line && line.Time > TimeSpan.Zero)
             {
                 _mediaPlayer?.Position(line.Time.TotalSeconds);
-            }
-        }
-
-        // ------------------------------------------------------- rhythm strip
-
-        private AudioCapture? _audioCapture;
-
-        private readonly List<Border> _rhythmBars = [];
-
-        private bool _rhythmRendering;
-
-        /// <summary>
-        /// Starts the real spectrum.
-        ///
-        /// The bars are real: WASAPI loopback captures what the machine is playing,
-        /// <see cref="SpectrumAnalyzer"/> turns each block into sixteen
-        /// logarithmically spaced band levels, and this draws them.
-        ///
-        /// It used to be sixteen Storyboards with hand-picked periods and phases -
-        /// a synthetic pulse. That is replaced rather than kept as a fallback
-        /// because a fallback here is a second behaviour, and the fake one is
-        /// indistinguishable from the real one to anyone who has not measured it.
-        ///
-        /// If capture cannot start (no render device, no loopback) the bars stay
-        /// flat and the page is otherwise unaffected: a visualiser that cannot
-        /// hear is a still image, not an error.
-        /// </summary>
-        private void StartRhythm()
-        {
-            if (_audioCapture is not null)
-            {
-                return;
-            }
-
-            MusicRhythmStrip.Children.Clear();
-
-            _rhythmBars.Clear();
-
-            var columns = MusicRhythmStrip.ColumnDefinitions.Count;
-
-            var accent = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
-
-            for (var i = 0; i < columns; i++)
-            {
-                var bar = new Border
-                {
-                    VerticalAlignment = VerticalAlignment.Bottom,
-                    CornerRadius = new CornerRadius(2),
-                    Background = accent,
-
-                    // Resting height: a floor of 2 rather than 0 so a silent band is
-                    // a line on the baseline instead of nothing at all, which would
-                    // make the strip vanish between tracks.
-                    Height = 2,
-                };
-
-                Grid.SetColumn(bar, i);
-
-                MusicRhythmStrip.Children.Add(bar);
-
-                _rhythmBars.Add(bar);
-            }
-
-            MusicRhythmStrip.Visibility = Visibility.Visible;
-
-            _audioCapture = new AudioCapture();
-
-            if (!_audioCapture.Start(columns))
-            {
-                // Capture is unavailable; leave the bars at rest rather than
-                // pretending. Disposing stops it from being started twice.
-                _audioCapture.Dispose();
-                _audioCapture = null;
-                return;
-            }
-
-            if (!_rhythmRendering)
-            {
-                _rhythmRendering = true;
-
-                CompositionTarget.Rendering += OnRhythmRendering;
-            }
-        }
-
-        private void StopRhythm()
-        {
-            if (_rhythmRendering)
-            {
-                _rhythmRendering = false;
-
-                CompositionTarget.Rendering -= OnRhythmRendering;
-            }
-
-            _audioCapture?.Dispose();
-
-            _audioCapture = null;
-
-            _rhythmBars.Clear();
-
-            MusicRhythmStrip.Children.Clear();
-        }
-
-        /// <summary>
-        /// One frame of the strip.
-        ///
-        /// The levels arrive already smoothed (the analyser's decay), so this only
-        /// maps dB onto pixels. Running it from Rendering rather than a timer keeps
-        /// it in step with the compositor and stops it when the window is hidden.
-        /// </summary>
-        private void OnRhythmRendering(object? sender, object e)
-        {
-            var levels = _audioCapture?.LatestLevels();
-
-            if (levels is null || levels.Length != _rhythmBars.Count)
-            {
-                return;
-            }
-
-            // The strip's own height is the scale: a bar at 0 dB fills it, one at
-            // -60 dB sits on the baseline. Measured from the Grid rather than
-            // hardcoded so a different row height cannot clip the peaks.
-            var available = MusicRhythmStrip.ActualHeight;
-
-            if (available <= 4)
-            {
-                return;
-            }
-
-            const double floorDb = -60.0;
-
-            for (var i = 0; i < levels.Length; i++)
-            {
-                // 0 dB is full height; -60 dB is the 2px floor. Clamped because a
-                // clipped sample can exceed 0.
-                var normalised = Math.Clamp((levels[i] - floorDb) / -floorDb, 0.0, 1.0);
-
-                // Squared so the quiet half of the range is visible: dB is already
-                // logarithmic, and a straight map spends most of the height in the
-                // top 10 dB.
-                var height = 2.0 + (normalised * normalised * (available - 2.0));
-
-                _rhythmBars[i].Height = height;
             }
         }
     }

@@ -12,9 +12,9 @@ src/mpvw-app/Domains/MpvConf/Option/MpvConfOptionControl.xaml:84:RAW-SIZE
 src/mpvw-app/Domains/MpvConf/Option/MpvConfOptionControl.xaml:99:RAW-SIZE
 src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2465:RAW-SIZE
 src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:2471:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3485:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3527:RAW-SIZE
-src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3533:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3453:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3495:RAW-SIZE
+src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml:3501:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:53:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:71:RAW-SIZE
 src/mpvw-app/Domains/Playback/PiPWindow.xaml:97:RAW-SIZE

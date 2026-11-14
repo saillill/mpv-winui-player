@@ -804,6 +804,7 @@
                 <CommandBar
                     x:Name="RightCommandBar"
                     Grid.Column="2"
+                    Margin="0,0,12,0"
                     Height="{StaticResource MpvTransportBarHeight}"
                     HorizontalAlignment="Right"
                     DefaultLabelPosition="Collapsed"

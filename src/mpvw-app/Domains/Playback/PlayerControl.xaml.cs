@@ -2752,9 +2752,12 @@ namespace mpv_winui.Domains.Playback
 
             PlayingPeekFallbackIcon.Visibility = hasArtwork ? Visibility.Collapsed : Visibility.Visible;
 
-            // Person for a song, filmstrip for a video: the two glyphs the library uses for
-            // the same two kinds.
-            PlayingPeekFallbackIcon.Glyph = isMusic ? "\uF5BE" : "\uE8B2";
+            // Double note for a song, film frame for a video: the same two codepoints the
+            // navigation pane uses for the same two kinds, and both of them exist in the
+            // system symbol font this icon inherits. The pair it replaced was taken from
+            // the bundled icon font, which this FontIcon does not use - a song with no
+            // artwork drew nothing at all.
+            PlayingPeekFallbackIcon.Glyph = isMusic ? "\uE8D6" : "\uE8B2";
 
             var title = entry?.Title;
 

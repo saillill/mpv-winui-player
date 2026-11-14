@@ -2793,8 +2793,6 @@ namespace mpv_winui.Domains.Playback
         {
             MusicHost.Visibility = Visibility.Collapsed;
 
-            StopRhythm();
-
             _musicPageVisible = false;
 
             // Any album is abandoned rather than kept: coming back to the library
@@ -2905,8 +2903,6 @@ namespace mpv_winui.Domains.Playback
             // Coming back has to rebuild that place (below), so the music page is put away
             // on its own and the browse state is left intact.
             MusicHost.Visibility = Visibility.Collapsed;
-
-            StopRhythm();
 
             _musicPageVisible = false;
 

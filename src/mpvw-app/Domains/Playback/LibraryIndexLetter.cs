@@ -241,6 +241,6 @@ internal static class LibraryIndexLetter
 /// Deliberately free of any UI type: the rail's appearance (bold for a letter with
 /// content, dim for one without) is the control's decision, so this record can be linked
 /// into the test project and asserted without a WinUI runtime. The same rule keeps
-/// SpectrumAnalyzer and AlbumColorExtractor testable.
+/// AlbumColorExtractor testable.
 /// </summary>
 internal sealed record LibraryIndexBucket(string Letter, bool HasContent);

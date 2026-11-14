@@ -2587,7 +2587,8 @@
                                 <FontIcon
                                     x:Name="AlbumArtworkFallbackIcon"
                                     FontSize="64"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    Glyph="&#xE93C;" />
                             </Border>
                             <Border CornerRadius="8">
                                 <Image
@@ -3153,7 +3154,6 @@
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <!-- The page wash: the cover's own colour, darkened, over the
@@ -3170,7 +3170,6 @@
                      brush here rather than leaving the previous album's colour. -->
                 <Rectangle
                     x:Name="MusicPageWash"
-                    Grid.RowSpan="2"
                     Fill="{ThemeResource MpvMusicPageBrush}" />
 
                 <!-- The glow behind the cover: the saturated hue at low opacity,
@@ -3210,7 +3209,8 @@
                             <FontIcon
                                 x:Name="MusicArtworkFallbackIcon"
                                 FontSize="96"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Glyph="&#xE93C;" />
                         </Border>
                         <Border CornerRadius="12">
                             <Border.Shadow>
@@ -3337,38 +3337,6 @@
                                 Visibility="Collapsed" />
                         </Grid>
                     </Grid>
-                </Grid>
-
-                <!-- The rhythm strip: bars between the page and the transport bar
-                     that move with the audio, which is the "音乐律动" the request
-                     asks for at the seam. A hand-built level meter rather than a
-                     visualiser script: it needs to sit in this app's own layout,
-                     and mpv's af visualiser draws into the video frame, not into
-                     XAML. Driven by the audio peak mpv already reports. -->
-                <Grid
-                    x:Name="MusicRhythmStrip"
-                    Grid.Row="1"
-                    Height="36"
-                    Padding="48,0,48,0"
-                    ColumnSpacing="{StaticResource MpvSpaceXs}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
                 </Grid>
             </Grid>
 
