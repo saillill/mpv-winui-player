@@ -344,7 +344,7 @@
                              glyph in this bar to 16 DIP whatever the style
                              said)
                            ContentViewboxCollapsedMargin  0,12 = (44 - 20) / 2
-                           AppBarThemeCompactHeight       64   (the collapsed
+                           AppBarThemeCompactHeight       84   (the collapsed
                              content root's MinHeight, and - this is the part
                              that bit - the height of the template's Grid.Clip.
                              At 44 the clip cut the bottom 12 DIP off the 56
@@ -360,7 +360,7 @@
                     <Thickness x:Key="AppBarButtonInnerBorderMargin">0</Thickness>
                     <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
                     <x:Double x:Key="AppBarButtonContentHeight">20</x:Double>
-                    <x:Double x:Key="AppBarThemeCompactHeight">80</x:Double>
+                    <x:Double x:Key="AppBarThemeCompactHeight">84</x:Double>
                     <x:Double x:Key="AppBarMoreButtonColumnMinWidth">0</x:Double>
                 </Grid.Resources>
                 <Grid.ColumnDefinitions>
@@ -386,7 +386,7 @@
                         <Thickness x:Key="AppBarButtonInnerBorderMargin">0</Thickness>
                         <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
                         <x:Double x:Key="AppBarButtonContentHeight">20</x:Double>
-                        <x:Double x:Key="AppBarThemeCompactHeight">80</x:Double>
+                        <x:Double x:Key="AppBarThemeCompactHeight">84</x:Double>
                         <x:Double x:Key="AppBarMoreButtonColumnMinWidth">0</x:Double>
                     </CommandBar.Resources>
 
@@ -622,7 +622,7 @@
                         <Thickness x:Key="AppBarButtonInnerBorderMargin">0</Thickness>
                         <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
                         <x:Double x:Key="AppBarButtonContentHeight">20</x:Double>
-                        <x:Double x:Key="AppBarThemeCompactHeight">80</x:Double>
+                        <x:Double x:Key="AppBarThemeCompactHeight">84</x:Double>
                         <x:Double x:Key="AppBarMoreButtonColumnMinWidth">0</x:Double>
                     </CommandBar.Resources>
                 </CommandBar>
@@ -670,22 +670,24 @@
                               pointer may land, and everything visible about it lives in the
                               hover frame below.
 
-                              6 all round, and the picture 64 tall. The row this sits in is 80
-                              (MpvTransportBarHeight) and the bar keeps 4 under the card, so 76
-                              is all the card may be: 64 + 12.
+                              4 all round the picture, and the picture 72 tall. The row this
+                              sits in is 84 (MpvTransportBarHeight) and the bar keeps 4 under
+                              the card, so 80 is all the card may be: 72 + 8. That is the
+                              official's own card to the DIP - measured there, an 80-tall plate
+                              holding a picture inset 4 on every side, in a 117 bar.
 
-                              The six DIP is held by the picture's and the words' own margins,
-                              NOT by a Padding on this Border, and that is the whole of the
-                              second report that the hover outline still hugged the thumbnail.
+                              The inset is held by the picture's and the words' own margins,
+                              NOT by a Padding on this Border, and that is the whole of an
+                              earlier report that the hover outline still hugged the thumbnail.
                               Padding insets a Border's CHILDREN, so the Grid inside it - and
                               the outline that spans that Grid - was already narrowed by the
-                              six; the outline therefore traced the picture's own box exactly,
-                              and the six DIP of room appeared OUTSIDE it, where nothing draws.
-                              Measured on the shipped build: outline 196.0 x 64.0 DIP, clearance
-                              to the cover 0.0 DIP. Margins on the children put the Grid back at
-                              the card's full size, so the outline - still spanning both columns -
-                              becomes the card's edge and the six DIP finally sits between the
-                              two. Same 64 + 12 = 76 of height, same total width. -->
+                              inset; the outline therefore traced the picture's own box exactly,
+                              and the room appeared OUTSIDE it, where nothing draws. Measured on
+                              that build: outline 196.0 x 64.0 DIP, clearance to the cover 0.0
+                              DIP. Margins on the children put the Grid back at the card's full
+                              size, so the outline - still spanning both columns - becomes the
+                              card's edge and the inset finally sits between the two. Same
+                              72 + 8 = 80 of height. -->
                         <Border
                             x:Name="PlayingPeekCard"
                             Background="Transparent"
@@ -705,14 +707,20 @@
                                       title still truncates, but against the text block's own
                                       MaxWidth (set in code from the card's ceiling), so a very
                                       long name shortens the card just as it shortens the line
-                                      rather than the frame enclosing empty space. -->
+                                      rather than the frame enclosing empty space.
+
+                                      The words keep 12 to their left where the picture keeps 4,
+                                      so the gap between the two pieces is 16 - a third wider
+                                      than the 12 it used to be, and four times the inset round
+                                      the card, because the picture and the words beside it have
+                                      to read as two rather than as one block. -->
                                 <StackPanel
                                     x:Name="PlayingPeekText"
                                     Grid.Column="1"
-                                    Margin="6,0,6,0"
+                                    Margin="12,0,4,0"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center"
-                                    Spacing="{StaticResource MpvSpaceXs}">
+                                    Spacing="{StaticResource MpvSpaceS}">
                                     <TextBlock
                                         x:Name="PlayingPeekOverline"
                                         FontSize="{StaticResource MpvTransportPeekCaptionFontSize}"
@@ -722,7 +730,7 @@
                                     <TextBlock
                                         x:Name="PlayingPeekTitle"
                                         FontSize="{StaticResource MpvTransportPeekTitleFontSize}"
-                                        FontWeight="Bold"
+                                        FontWeight="SemiBold"
                                         Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                         TextTrimming="CharacterEllipsis" />
                                     <TextBlock
@@ -737,9 +745,9 @@
                                 <Border
                                     x:Name="PlayingPeekArtworkBox"
                                     Grid.Column="0"
-                                    Margin="{StaticResource MpvSpaceCompactThickness}"
-                                    Width="114"
-                                    Height="64"
+                                    Margin="{StaticResource MpvSpaceXsThickness}"
+                                    Width="128"
+                                    Height="72"
                                     VerticalAlignment="Center"
                                     Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
                                     CornerRadius="4">
@@ -765,7 +773,7 @@
                                       UniformToFill Image puts no pixels on screen, which is what
                                       the library card measured the hard way.
 
-                                      The outline is the card's own edge, six DIP outside the
+                                      The outline is the card's own edge, four DIP outside the
                                       picture on every side. It used to sit two from the picture
                                       vertically, which is why it read as traced round the
                                       thumbnail rather than as a frame round the pair - see the
@@ -809,7 +817,7 @@
                         <Thickness x:Key="AppBarButtonInnerBorderMargin">0</Thickness>
                         <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">0,12</Thickness>
                         <x:Double x:Key="AppBarButtonContentHeight">20</x:Double>
-                        <x:Double x:Key="AppBarThemeCompactHeight">80</x:Double>
+                        <x:Double x:Key="AppBarThemeCompactHeight">84</x:Double>
                         <x:Double x:Key="AppBarMoreButtonColumnMinWidth">0</x:Double>
                     </CommandBar.Resources>
 

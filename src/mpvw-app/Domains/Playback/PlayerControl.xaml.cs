@@ -2610,14 +2610,15 @@ namespace mpv_winui.Domains.Playback
         /// <summary>
         /// The peek plate: a song's cover is square, a video's still is 16:9.
         ///
-        /// <para>64 rather than the 72 the official bar draws, because the card has to keep
-        /// six DIP of its own padding around the picture and the row it sits in is 80. The
-        /// official's own cover is 69 in a 117 bar, so this is within a few DIP of the thing
-        /// it is modelled on and the difference is spent on the gap that was asked for.</para>
+        /// <para>72, which is what the official bar draws and what this row has room for: an
+        /// 80-tall plate holding a picture inset 4 on every side, in a 117 bar. The row here
+        /// is 84, the card keeps 4 under the bar's own bottom edge, so the card may be 80 - and
+        /// 80 less the 4 above the picture and the 4 below it is 72.</para>
         /// </summary>
-        private const double PeekPlateSize = 64;
+        private const double PeekPlateSize = 72;
 
-        private const double PeekPlateWide = 114;
+        /// <summary>16:9 of <see cref="PeekPlateSize"/>, for a video's still.</summary>
+        private const double PeekPlateWide = 128;
 
         /// <summary>
         /// How much of the bar the card may claim, as a share of its width.
@@ -2646,11 +2647,20 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private const double PeekCardMinWidth = 200;
 
-        /// <summary>The gap between the picture and the words, matching the markup.</summary>
-        private const double PeekTextGap = 6;
+        /// <summary>
+        /// The gap between the picture and the words: the 4 the picture keeps to its right
+        /// plus the 12 the words keep to their left. Measured between the two boxes, not read
+        /// off a single margin - the two margins add up, which is how a "wider gap" can be
+        /// asked for and not happen.
+        /// </summary>
+        private const double PeekTextGap = 16;
 
-        /// <summary>The card's own padding, matching the markup's 6,6.</summary>
-        private const double PeekCardPadding = 6;
+        /// <summary>
+        /// The card's own inset - the picture's margin on every side, and the words' margin
+        /// on the right. Held by the children's margins rather than by a Padding on the card,
+        /// for the reason spelled out in the markup above the card.
+        /// </summary>
+        private const double PeekCardPadding = 4;
 
         /// <summary>
         /// The narrowest the words may be squeezed to before the card simply overflows its

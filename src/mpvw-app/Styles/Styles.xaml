@@ -1774,8 +1774,9 @@
          place to move. Three variants because the three contexts genuinely differ, not because the
          numbers drifted. -->
     <!-- The spacing tokens above are x:Double, which a Margin cannot take - a Margin is
-         a Thickness and a Double there is a load-time type error, not a coercion. This is
-         the same 8 as MpvSpaceS in the form Margin needs. -->
+         a Thickness and a Double there is a load-time type error, not a coercion. These are
+         the same 4 and 8 as MpvSpaceXs and MpvSpaceS in the form Margin needs. -->
+    <Thickness x:Key="MpvSpaceXsThickness">4</Thickness>
     <Thickness x:Key="MpvSpaceSThickness">8</Thickness>
     <Thickness x:Key="MpvSpaceCompactThickness">6</Thickness>
     <Thickness x:Key="MpvActionButtonPadding">16,6</Thickness>
@@ -1949,25 +1950,28 @@
 
          MpvTransportBarHeight is the BUTTON ROW's height, not the whole bar's.
 
-         80 is a deliberate step ABOVE the 62.9 DIP measured off the official
-         player's button row at 175% scaling. That row is the tallest band in its
-         bar because the media thumbnail sits in it; ours now carries a 40 DIP
-         thumbnail of its own in the 56 DIP play button's row, and at 72 the
-         peek's two text lines were the tallest thing in the bar and set its
-         height instead of the row. 80 clears both without a second measurement.
+         84, and the number is arithmetic rather than a margin over a
+         measurement: the peek's picture is 72 tall, the card keeps 4 above it
+         and 4 below, and the card itself keeps 4 to the bar's bottom edge.
+         72 + 4 + 4 + 4 = 84, exactly. Nothing else in the row is that tall -
+         the play button is 56 - so the picture is what sets this height.
 
-         The bar is two rows now - the timeline row (slider and both times
-         inline) and this button row - instead of the three it used to be, and
-         that is the whole of the height difference that was reported: measured,
-         the old bar was 125.0 DIP against the official's 116.5, and 25 DIP of
-         that was the times sitting in a row of their own. -->
+         It was 80 while the picture was 64 (64 + 6 + 6 + 4): the 8 DIP the
+         picture gained went in, and 4 came back out of the margins round it.
+
+         The bar is two rows - the timeline row (slider and both times inline)
+         and this button row - rather than the three it used to be. This row is
+         still well above the 62.9 DIP the official player's own button row
+         measures at 175% scaling; that row is the shorter of the two because
+         its thumbnail is smaller, and the row has to clear whichever of
+         picture, buttons and play ring is tallest. -->
     <!-- The transport bar and the playing page's tool keys share these three.
          They were independent before: the bar's buttons were 44x44 with a 20px
          glyph, and the tool keys were 36x36 with an 18px glyph and no radius at
          all, so the same class of control had two sizes on one screen. -->
     <x:Double x:Key="MpvTransportButtonSize">44</x:Double>
     <x:Double x:Key="MpvTransportIconSize">20</x:Double>
-    <x:Double x:Key="MpvTransportBarHeight">80</x:Double>
+    <x:Double x:Key="MpvTransportBarHeight">84</x:Double>
     <x:Double x:Key="MpvTransportTimeFontSize">12</x:Double>
     <!-- The peek's own type scale, and the second version of it.
 
@@ -2202,11 +2206,16 @@
          pass on. The bar is two rows with no padding: the timeline row is 36 - a
          32 line lifted 4 off the top of the row, which is what puts the seek bar
          where the official player draws it - and the button row is
-         MpvTransportBarHeight, which is 80, so 116 is the full bar and this row
-         reserves exactly that. 116 is also the official's own measured height, 117
-         to the pixel. The two numbers and this one have to be changed together,
-         which is why the arithmetic is spelled out here rather than left to the
-         reader.
+         MpvTransportBarHeight, which is 84, so 120 is the full bar and this row
+         reserves exactly that.
+
+         All 4 DIP of the last growth went into the button row, which is what
+         keeps the seek bar where it was: the timeline row still holds its 36 at
+         the top of the bar, so the slider keeps its 4 DIP offset and does not
+         move down inside a taller bar. The row is anchored to the window's
+         bottom edge, so the bar grows upwards and the slider rises with it.
+         The two numbers and this one have to be changed together, which is why
+         the arithmetic is spelled out here rather than left to the reader.
 
          A GridLength, not an x:Double, and that distinction cost a crash:
          RowDefinition.Height is typed GridLength, so a StaticResource pointing at
@@ -2214,7 +2223,7 @@
          0xc000027b / Microsoft.UI.Xaml.dll with no managed stack, the exact
          signature this repo's own notes call a stowed exception. The title row
          gets the same treatment so the two cannot be typed differently. -->
-    <GridLength x:Key="MpvShellBarRowLength">116</GridLength>
+    <GridLength x:Key="MpvShellBarRowLength">120</GridLength>
 
     <!-- The playlist side panel: the width the official player's own panel has
          (a shade narrower than the navigation pane, since it shows a list of rows
