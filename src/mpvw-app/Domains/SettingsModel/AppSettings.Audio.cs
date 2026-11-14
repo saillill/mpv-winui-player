@@ -130,5 +130,20 @@ namespace mpv_winui.Domains.SettingsModel
             get => _dataSetting.GetValue(nameof(Replaygain), "no");
             set => _dataSetting.SetValue(nameof(Replaygain), value);
         }
+
+        /// <summary>
+        /// Level offset applied ahead of the equalizer, in dB.
+        ///
+        /// Boosting a band adds energy, so a curve that lifts anything clips
+        /// unless the whole signal is pulled down first. This is the knob that
+        /// pays for a lifted curve; zero is flat and matches a flat preset.
+        /// It composes into the same mpv 'af' chain as the bands, because 'af'
+        /// is one string holding one filter graph.
+        /// </summary>
+        public double EqPreamp
+        {
+            get => _dataSetting.GetValue(nameof(EqPreamp), 0.0);
+            set => _dataSetting.SetValue(nameof(EqPreamp), value);
+        }
     }
 }

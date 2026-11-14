@@ -58,7 +58,19 @@ public sealed partial class PlayerControl
         // superequalizer gains order: 10 bands (31Hz..16kHz), where the
         // first value is the "bass" band and last the "treble".
         var gains = string.Join(":", _eqGains.Select(g => g.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
-        MediaPlayer.Command(["set", "af", $"lavfi=[superequalizer@eq:{gains}]"]);
+
+        // A lifted curve adds energy, so the level offset is placed ahead of
+        // the bands rather than after them: the whole signal is pulled down
+        // and then the curve is applied to it. It goes in the same 'af' string
+        // because 'af' holds one filter graph and the second 'set af' would
+        // replace the first. At zero the string is byte-identical to what it
+        // was before this knob existed.
+        var preamp = AppContext.AppSetting.EqPreamp;
+        var chain = Math.Abs(preamp) < 0.05
+            ? $"superequalizer@eq:{gains}"
+            : $"volume={preamp.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}dB,superequalizer@eq:{gains}";
+
+        MediaPlayer.Command(["set", "af", $"lavfi=[{chain}]"]);
     }
 
     private void EqualizerReset_Click(object sender, RoutedEventArgs e)

@@ -18,6 +18,16 @@ namespace mpv_winui.Domains.Playback
     {
         private bool _panelBuilt;
 
+        /// <summary>
+        /// Which page set the built panel holds.
+        ///
+        /// The tabs are assembled once and reused, but a song needs four
+        /// different pages and a picture needs three, so the panel has to be
+        /// thrown away when the kind of media changes - keeping the old tabs
+        /// would leave, say, a brightness slider attached to a song.
+        /// </summary>
+        private bool? _panelBuiltForAudio;
+
         /// <summary>The page stack the tab strip swaps between.
         ///
         /// This grid is also the panel's height container. The Pivot it
@@ -44,6 +54,29 @@ namespace mpv_winui.Domains.Playback
         /// player popups so they all sit the same distance off their button.
         /// </summary>
         private const double PopupGap = 8;
+
+        /// <summary>
+        /// Drops the built panel when the kind of media changes.
+        ///
+        /// Cheap to call repeatedly: it only acts on an actual flip, and the
+        /// next open rebuilds the tabs. Rebuilding eagerly would pay for four
+        /// pages nobody asked to see.
+        /// </summary>
+        internal void RefreshControlPanelForMediaKind()
+        {
+            if (_panelBuiltForAudio == _audioOnly)
+            {
+                return;
+            }
+
+            _panelBuilt = false;
+            _panelBuiltForAudio = null;
+
+            if (ControlPanelPopup.IsOpen)
+            {
+                EnsureControlPanel();
+            }
+        }
 
         private void OnLanguageChanged()
         {
@@ -212,6 +245,8 @@ namespace mpv_winui.Domains.Playback
             }
             _panelBuilt = true;
 
+            _panelBuiltForAudio = _audioOnly;
+
             // Wire the host once per build; the section builders read these
             // on demand (mpv commands, equalizer state, gain list).
             ControlPanelHost.MediaPlayer = _mediaPlayer;
@@ -240,12 +275,23 @@ namespace mpv_winui.Domains.Playback
                 VerticalAlignment = VerticalAlignment.Stretch,
             };
             _panelPageHost = pageHost;
-            var pages = new (string Text, string Glyph, Action<StackPanel> Build)[]
-            {
-                (lang.SettingsCategoryAudio, "\uF472", root => ControlPanelHost.BuildAudio(root)),
-                (lang.SettingsCategoryVideo, "\uF84D", root => ControlPanelHost.BuildVideo(root)),
-                (lang.SettingsCategorySubtitles, "\uEBCD", root => ControlPanelHost.BuildSubtitles(root)),
-            };
+            // A song has no picture to adjust, and a film has no ReplayGain
+            // to normalise: the two sets are about different things, so the
+            // panel builds one or the other rather than greying rows out.
+            var pages = _audioOnly
+                ? new (string Text, string Glyph, Action<StackPanel> Build)[]
+                {
+                    (lang.SettingsCategoryPlayback, "\uF608", root => ControlPanelHost.BuildMusicPlay(root)),
+                    (lang.PanelQuality, "\uEB30", root => ControlPanelHost.BuildMusicQuality(root)),
+                    (lang.PanelEqualizer, "\uF407", root => ControlPanelHost.BuildMusicEqualizer(root)),
+                    (lang.PanelLyrics, "\uF6EC", root => ControlPanelHost.BuildMusicLyrics(root)),
+                }
+                : new (string Text, string Glyph, Action<StackPanel> Build)[]
+                {
+                    (lang.SettingsCategoryAudio, "\uF472", root => ControlPanelHost.BuildAudio(root)),
+                    (lang.SettingsCategoryVideo, "\uF84D", root => ControlPanelHost.BuildVideo(root)),
+                    (lang.SettingsCategorySubtitles, "\uEBCD", root => ControlPanelHost.BuildSubtitles(root)),
+                };
             var items = new List<SelectorBarItem>(pages.Length);
             var scrollers = new List<ScrollViewer>(pages.Length);
             foreach (var (text, glyph, build) in pages)

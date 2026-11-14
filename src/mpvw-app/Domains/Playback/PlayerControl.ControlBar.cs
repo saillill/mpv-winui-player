@@ -151,11 +151,6 @@ namespace mpv_winui.Domains.Playback
             }
 
             /// <summary>
-            /// Applies the resolved visibility to every control-bar button and
-            /// shows the overflow button whenever something is hidden (by the
-            /// user or by the width tier) so no action is ever unreachable.
-            /// </summary>
-            /// <summary>
             /// True when the current track is audio, so the quick-control panel can
             /// offer the music pages instead of the picture pages.
             ///
@@ -182,11 +177,20 @@ namespace mpv_winui.Domains.Playback
                     _audioOnly = value;
 
                     ApplyControlBarStyle();
+
+                    // The panel's tabs are the other half of this flag: a song
+                    // gets the four music pages instead of the picture ones.
+                    RefreshControlPanelForMediaKind();
                 }
             }
 
             private bool _audioOnly;
 
+            /// <summary>
+            /// Applies the resolved visibility to every control-bar button and
+            /// shows the overflow button whenever something is hidden (by the
+            /// user or by the width tier) so no action is ever unreachable.
+            /// </summary>
             private void ApplyControlBarVisibility(ControlBarTier tier, IReadOnlySet<string> userHidden)
             {
                 foreach (var (id, elements) in AdaptiveControlMap())

@@ -95,4 +95,16 @@ public sealed partial class QuickControlPanel : UserControl
     public void BuildVideo(StackPanel root) => BuildPanelVideo(root);
 
     public void BuildSubtitles(StackPanel root) => BuildPanelSubtitles(root);
+
+    /// <summary>Playback page for a song: shuffle, repeat, speed, gapless.</summary>
+    public void BuildMusicPlay(StackPanel root) => BuildPanelMusicPlay(root);
+
+    /// <summary>Quality page for a song: device, exclusive, rate, ReplayGain.</summary>
+    public void BuildMusicQuality(StackPanel root) => BuildPanelMusicQuality(root);
+
+    /// <summary>Equalizer page for a song: preset, bands, level offset.</summary>
+    public void BuildMusicEqualizer(StackPanel root) => BuildPanelMusicEqualizer(root);
+
+    /// <summary>Lyrics page for a song: the sync slider and what it does.</summary>
+    public void BuildMusicLyrics(StackPanel root) => BuildPanelMusicLyrics(root);
 }

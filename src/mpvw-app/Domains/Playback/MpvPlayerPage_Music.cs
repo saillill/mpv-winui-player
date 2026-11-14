@@ -358,11 +358,18 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
+            // The sync slider is one number for two symptoms: mpv's position is
+            // the file's own clock, so a positive audio delay makes the sound
+            // arrive later while the words stay on their timestamps - which is
+            // exactly a lyric offset of the same size, with the opposite sign.
+            // Subtracting here makes the words wait with the audio.
+            var position = positionSeconds - AppContext.AppSetting.AudioDelay;
+
             var index = -1;
 
             for (var i = 0; i < _lyrics.Count; i++)
             {
-                if (_lyrics[i].Time.TotalSeconds <= positionSeconds)
+                if (_lyrics[i].Time.TotalSeconds <= position)
                 {
                     index = i;
                 }

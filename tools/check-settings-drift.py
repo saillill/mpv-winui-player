@@ -142,6 +142,11 @@ UNMAPPED_OK = {
     # about reset semantics, not about whether the value reaches mpv.
     "LoopFile",             # controlled by the status-bar repeat button
     "LoopPlaylist",         # controlled by the bundled mpv.conf
+    # The equalizer's level offset. mpv has no eq-preamp option: the value is
+    # folded into the same `af=lavfi=[superequalizer@eq:...]` string the ten
+    # bands use, because `af` is one filter graph. Read by
+    # PlayerControl.Flyouts.cs when it rebuilds that string.
+    "EqPreamp",
 }
 
 

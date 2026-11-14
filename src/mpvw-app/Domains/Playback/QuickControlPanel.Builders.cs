@@ -18,6 +18,43 @@ public sealed partial class QuickControlPanel
     internal static readonly FontFamily PanelIconFont = new(IconFonts.FluentSystemIconsUri);
 
     /// <summary>
+    /// The ten frequencies the equalizer really has.
+    ///
+    /// superequalizer is a fixed ten-band filter running 31 Hz to 16 kHz, so
+    /// these are the band centres whether the label says so or not. The audio
+    /// page used to label the same ten sliders 60/170/310/600/1K/3K/6K/12K/14K/
+    /// 16K, which was simply a different set of numbers on top of the same
+    /// gains - two places to change and no way to tell which was right. The
+    /// filter's own centres win.
+    /// </summary>
+    internal static readonly string[] EqBandLabels =
+    [
+        "31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k",
+    ];
+
+    /// <summary>
+    /// The preset curves offered by the panel and the flyout.
+    ///
+    /// Listed here rather than in each builder so the two surfaces cannot drift
+    /// apart, and in the filter's own band order.
+    /// </summary>
+    internal static readonly (string Id, double[] Gains)[] EqPresets =
+    [
+        ("flat", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ("rock", [4, 3, 2, 0, 0, -1, -1, 1, 3, 5]),
+        ("pop", [2, 1, 0, -1, -1, 0, 1, 2, 3, 3]),
+        ("jazz", [3, 2, 1, 1, 0, 0, 1, 2, 2, 3]),
+        ("classical", [4, 3, 2, 1, 0, -1, -1, 0, 2, 4]),
+        ("electronic", [5, 4, 3, 1, 0, -1, 0, 2, 3, 4]),
+        ("hiphop", [5, 4, 3, 1, 0, 0, 0, 1, 2, 3]),
+        ("acoustic", [4, 3, 2, 0, -1, -1, 0, 1, 2, 3]),
+        ("vocal", [0, -2, 0, 3, 4, 4, 3, 2, 0, 0]),
+        ("bass", [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]),
+        ("treble", [0, 0, 0, 0, 0, 1, 2, 3, 4, 5]),
+        ("metal", [4, 2, 0, -1, -1, -1, 0, 2, 3, 4]),
+    ];
+
+    /// <summary>
     /// One of the shared popup metrics from Styles.xaml.
     ///
     /// The panel, the track selector and the volume strip are one visual family,
@@ -29,6 +66,135 @@ public sealed partial class QuickControlPanel
     /// a static would pin the first copy of the dictionary.
     /// </summary>
     internal static double PopupMetric(string key) => (double)Application.Current.Resources[key];
+
+    /// <summary>
+    /// Audio output device picker.
+    ///
+    /// Two pages need it - the picture page's audio tab and the music page's
+    /// quality tab - and a device list is the kind of thing that silently
+    /// diverges when it is written twice. The label falls back to the device
+    /// name because mpv reports an empty description for some endpoints.
+    /// </summary>
+    private ComboBox PanelAudioDeviceSelector()
+    {
+        var box = new ComboBox
+        {
+            MinWidth = 160,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            PlaceholderText = AppContext.AppLang.SettingsAudioDevice,
+        };
+        AutomationProperties.SetName(box, AppContext.AppLang.SettingsAudioDevice);
+        var devices = AppContext.GetAudioDevices?.Invoke();
+        if (devices is not null)
+        {
+            foreach (var device in devices)
+            {
+                var label = string.IsNullOrWhiteSpace(device.Description) ? device.Name : device.Description;
+                box.Items.Add(new ComboBoxItem { Content = label, Tag = device.Name });
+            }
+        }
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is ComboBoxItem { Tag: string name })
+            {
+                MediaPlayer?.Command("set", "audio-device", name);
+            }
+        };
+        return box;
+    }
+
+    /// <summary>
+    /// Selector for one of a fixed set of mpv values.
+    ///
+    /// mpv takes strings for almost every enumerated option, so the caller
+    /// supplies the pairs and the tag carries the value that goes on the
+    /// command line - never the label, which is translated.
+    /// </summary>
+    private static ComboBox PanelChoiceSelector(string automationName, params (string Value, string Label)[] choices)
+    {
+        var box = new ComboBox
+        {
+            MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            PlaceholderText = automationName,
+        };
+        AutomationProperties.SetName(box, automationName);
+        foreach (var (value, label) in choices)
+        {
+            box.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+        }
+        return box;
+    }
+
+    /// <summary>
+    /// Preset dropdown for the ten equalizer bands.
+    ///
+    /// Shared by the audio page and the music page's equalizer page: both
+    /// write the same ten gains, and a preset list written twice would let
+    /// the two pages offer different curves for them.
+    /// </summary>
+    private ComboBox PanelEqPresetSelector()
+    {
+        var box = new ComboBox
+        {
+            MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            PlaceholderText = AppContext.AppLang.PanelPresetFont,
+        };
+        AutomationProperties.SetName(box, AppContext.AppLang.PanelPresetFont);
+        foreach (var preset in EqPresets)
+        {
+            box.Items.Add(new ComboBoxItem { Content = EqPresetLabel(preset.Id), Tag = preset.Gains });
+        }
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is ComboBoxItem { Tag: double[] gains })
+            {
+                ApplyPanelPreset(gains);
+            }
+        };
+        return box;
+    }
+
+    /// <summary>
+    /// The ten vertical band sliders, one per superequalizer band.
+    ///
+    /// Also shared, for the same reason as the preset list: the two pages
+    /// must move the same gains. Each slider writes straight into EqGains and
+    /// asks the bar to rebuild the filter, so there is one copy of the state
+    /// no matter which page is open.
+    /// </summary>
+    private Grid PanelEqBandGrid()
+    {
+        var bands = EqualizerBands;
+        bands.Clear();
+        for (var i = 0; i < EqBandLabels.Length; i++)
+        {
+            var index = i;
+            var band = new EqualizerBand(EqBandLabels[i], EqGains[i]);
+            band.ValueChanged += value =>
+            {
+                EqGains[index] = value;
+                ApplyEqualizer?.Invoke();
+            };
+            bands.Add(band);
+        }
+        var grid = new Grid();
+        for (var i = 0; i < bands.Count; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var cell = new ContentControl
+            {
+                Content = bands[i],
+                ContentTemplate = (DataTemplate)Resources["EqualizerBandTemplate"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(cell, i);
+            grid.Children.Add(cell);
+        }
+        return grid;
+    }
 
     private Border PanelOptionCard(UIElement content) => new()
     {
@@ -145,7 +311,14 @@ public sealed partial class QuickControlPanel
         };
         // Fixed label column keeps every slider at the same start x and the
         // same width across the video/subtitle rows.
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+        //
+        // 132 rather than 96: the music pages carry longer names than the
+        // picture ones, and the translated ReplayGain labels run to about a
+        // hundred and thirty pixels. Centred in 96 they were clipped rather
+        // than shortened - the row read "eplayGain ...", missing its first
+        // letter. The column grows leftwards, so every slider still starts on
+        // the same line.
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(132) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.Children.Add(new TextBlock
         {
@@ -154,17 +327,28 @@ public sealed partial class QuickControlPanel
             // large gap before the slider, right side felt cramped.
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
+            // No clipping: a label that still does not fit wraps instead of
+            // losing its first or last letter.
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
         });
         Grid.SetColumn(content, 1);
         grid.Children.Add(content);
         return grid;
     }
 
-    private Slider PanelPropertySlider(string property, double min, double max, double step, string? automationName = null)
+    private Slider PanelPropertySlider(string property, double min, double max, double step, string? automationName = null, Action<double>? onChanged = null, double? initial = null)
     {
         // Natural height: forcing 20px clipped the slider template's lower
         // half inside the card (user-reported cut).
+        //
+        // The value is set BEFORE the handler is attached, and that ordering is
+        // the whole point: a Slider starts at 0, so a range that does not
+        // contain 0 clamps the moment Minimum is assigned, which raised
+        // ValueChanged and wrote the clamped value to mpv. Opening the music
+        // panel set speed to 0.5 and played the track at half speed.
         var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = step };
+        slider.Value = Math.Clamp(initial ?? min, min, max);
         // WinUI reads the track thickness from SliderTrackThemeHeight.
         slider.Resources["SliderTrackThemeHeight"] = 8.0;
         if (!string.IsNullOrEmpty(automationName))
@@ -177,7 +361,9 @@ public sealed partial class QuickControlPanel
             {
                 return;
             }
-            MediaPlayer?.Command("set", property, slider.Value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
+            var value = slider.Value;
+            MediaPlayer?.Command("set", property, value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
+            onChanged?.Invoke(value);
         };
         return slider;
     }
@@ -186,9 +372,9 @@ public sealed partial class QuickControlPanel
     /// Horizontal slider row: label | slider | live value | reset. The fixed
     /// label column keeps every slider at the same start x and width.
     /// </summary>
-    private Grid PanelSliderRow(string label, string property, double min, double max, double step)
+    private Grid PanelSliderRow(string label, string property, double min, double max, double step, Action<double>? onChanged = null, double? initial = null)
     {
-        var slider = PanelPropertySlider(property, min, max, step, label);
+        var slider = PanelPropertySlider(property, min, max, step, label, onChanged, initial);
         var value = new TextBlock
         {
             FontSize = PopupMetric("MpvPopupCaptionFontSize"),
@@ -229,6 +415,7 @@ public sealed partial class QuickControlPanel
                 PanelUpdating = false;
             }
             MediaPlayer?.Command("set", property, "0");
+            onChanged?.Invoke(0);
         };
 
         var sliderArea = new Grid

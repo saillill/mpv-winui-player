@@ -807,6 +807,18 @@ namespace mpv_winui.Lexicon.Language
         public string KeyKeypad { get; set; } = "Keypad";
         public string KeyBackspace { get; set; } = "Backspace key";
         public string PanelEqualizer { get; set; } = "Equalizer";
+    /// <summary>Page title: audio quality (device, ReplayGain, rate, gapless).</summary>
+    public string PanelQuality { get; set; } = "Audio quality";
+    /// <summary>Page title: the lyrics page of the quick-control panel.</summary>
+    public string PanelLyrics { get; set; } = "Lyrics";
+    /// <summary>One slider for audio delay and lyric offset, in milliseconds.</summary>
+    public string PanelAvSync { get; set; } = "Audio / lyric sync";
+    /// <summary>ReplayGain preamp, the gain added before normalisation.</summary>
+    public string PanelRgPreamp { get; set; } = "ReplayGain preamp";
+    /// <summary>ReplayGain anti-clipping toggle.</summary>
+    public string PanelRgClip { get; set; } = "Prevent clipping";
+    /// <summary>Equalizer preamp: a fixed gain in front of the ten bands.</summary>
+    public string PanelEqPreamp { get; set; } = "Equalizer preamp";
         public string PanelDelay { get; set; } = "Audio / subtitle delay";
         public string PanelMasterVolume { get; set; } = "Master volume";
         public string PanelBrightness { get; set; } = "Brightness";
