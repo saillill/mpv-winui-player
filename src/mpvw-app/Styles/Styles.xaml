@@ -199,10 +199,17 @@
                  #E0E0E0-ish over a #F3F3F3 page, i.e. a tenth of black. MpvCardFrameBrush
                  is the card HOVER frame at three to five times this weight - a permanent
                  edge at that strength boxes every other row in, which is not what the
-                 reference does. On hover the row's edge switches to MpvCardFrameBrush. -->
+                 reference does. On hover the row's edge switches to MpvCardFrameBrush.
+
+                 Raised from #1C000000 (11 percent) after the light theme was reported as
+                 having no visible outline at all: measured on the screenshot, the page read
+                 (217,220,225) and the card's edge went straight from the page to the
+                 picture with no stroke in between. The official player draws its card at
+                 (208,209,211) over (248,249,252), a delta of 40 levels; 16 percent of black
+                 over this page is the same delta. -->
             <SolidColorBrush
                 x:Key="MpvRowFrameBrush"
-                Color="#1C000000" />
+                Color="#29000000" />
 
             <!-- See the dark dictionary: the disc is a step away from its card, and the
                  ring a step from the disc - the same three levels, at light values. -->
@@ -269,13 +276,36 @@
                 Color="#1A000000" />
             <SolidColorBrush
                 x:Key="MpvCardCoverStrokeBrush"
-                Color="#14000000" />
+                Color="#2E000000" />
             <SolidColorBrush
                 x:Key="MpvCardFrameBrush"
-                Color="#33000000" />
+                Color="#4D000000" />
             <SolidColorBrush
                 x:Key="MpvCardButtonRingBrush"
                 Color="#73000000" />
+            <!-- The framework's resting edge, raised for the same reason as the
+                 card strokes above: it ships at six percent of black, which over
+                 this page lands within two levels of the page and reads as no edge
+                 at all. Not everything uses it - a Button's own border resolves
+                 through ButtonBorderBrush, a gradient over the two ControlStroke
+                 COLOUR keys, so buttons are left to the shell, which outlines the
+                 one button it draws itself. Only the default weight is raised: the
+                 secondary one draws dividers, and those were not the report. -->
+            <SolidColorBrush
+                x:Key="ControlStrokeColorDefaultBrush"
+                Color="#29000000" />
+            <!-- What a Button actually draws its resting edge with. It resolves
+                 through a gradient over the two ControlStrokeColor COLOURS above,
+                 so overriding the brush alone left every button unoutlined; this
+                 key replaces the gradient outright. Flat rather than gradient: the
+                 official's outline is one even grey, and the elevation a gradient
+                 implies is already carried by the fill difference.
+                 Text fields are NOT included on purpose - the search box's border
+                 is transparent by an earlier decision, its fill and its accent rule
+                 are the only edges it has. -->
+            <SolidColorBrush
+                x:Key="ButtonBorderBrush"
+                Color="#29000000" />
             <!-- The corner discs' surface. WHITE in the light theme, which is
                  what 「在浅色模式下按钮应该是白色」 asked for; it used to be one
                  near-black brush shared by both themes, so the buttons punched a

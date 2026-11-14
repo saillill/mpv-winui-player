@@ -1,9 +1,18 @@
 using Microsoft.UI.Xaml;
 
+using mpv_winui.Infrastructure.Motion;
+
 namespace mpv_winui.Domains.Playback
 {
     public sealed partial class MpvPlayerPage
     {
+        /// <summary>
+        /// What the last call to <see cref="RefreshStageSurfaces"/> decided, or null
+        /// before the first one. Only a CHANGE from a known answer is a transition;
+        /// the first call is just the page being built.
+        /// </summary>
+        private bool? _pictureShown;
+
         /// <summary>
         /// Puts the swap chain and the tint behind it back in step with whether
         /// the picture is on screen.
@@ -43,17 +52,70 @@ namespace mpv_winui.Domains.Playback
         {
             var showPicture = _playbackActive && !_libraryVisible;
 
-            if (PlayerView is not null)
+            var previous = _pictureShown;
+
+            _pictureShown = showPicture;
+
+            // The first call places the surfaces; it is not a transition. Everything
+            // after it that changes the answer is, and those are the ones that fade -
+            // including the one the peek card causes when it sends the page back to
+            // the picture, which used to be the only visible half of a cross-fade
+            // because the library was already animating out underneath it.
+            var transition = previous is not null && previous != showPicture;
+
+            var animate = transition && MotionGate.Resolve();
+
+            // The tint goes UP before a fade-in and comes DOWN after a fade-out, in
+            // both cases so that the picture never crosses a lighter surface on its
+            // way. Collapsing it the instant the answer changes would swap the tint
+            // for the shell's surface halfway through, which reads as a flash.
+            if (showPicture && VideoSurfaceBase is not null)
             {
-                PlayerView.Opacity = showPicture ? 1.0 : 0.0;
+                VideoSurfaceBase.Visibility = Visibility.Visible;
             }
 
-            if (VideoSurfaceBase is not null)
+            if (PlayerView is null)
             {
-                VideoSurfaceBase.Visibility = showPicture
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
+                if (!showPicture && VideoSurfaceBase is not null)
+                {
+                    VideoSurfaceBase.Visibility = Visibility.Collapsed;
+                }
+
+                return;
             }
+
+            if (!animate)
+            {
+                MotionBehaviors.Reset(PlayerView);
+
+                PlayerView.Opacity = showPicture ? 1.0 : 0.0;
+
+                if (!showPicture && VideoSurfaceBase is not null)
+                {
+                    VideoSurfaceBase.Visibility = Visibility.Collapsed;
+                }
+
+                return;
+            }
+
+            if (showPicture)
+            {
+                // From nothing, so the picture arrives over the library that is
+                // fading out underneath it rather than appearing between two frames.
+                PlayerView.Opacity = 0.0;
+
+                MotionBehaviors.FadeIn(PlayerView);
+
+                return;
+            }
+
+            MotionBehaviors.FadeOut(PlayerView, () =>
+            {
+                if (_pictureShown == false && VideoSurfaceBase is not null)
+                {
+                    VideoSurfaceBase.Visibility = Visibility.Collapsed;
+                }
+            });
         }
     }
 }

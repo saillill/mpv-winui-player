@@ -63,6 +63,10 @@ namespace mpv_winui.Domains.Playback
                 MainWindow.HasActiveVideo = true;
                 MainWindow.CurrentVideoAspect = (double)args.VideoWidth / args.VideoHeight;
 
+                // A new file may size the window to itself once. What the previous
+                // file left behind is not the user's answer to this one.
+                MainWindow.ForgetUserSize();
+
                 // Publish the ratio and then honour it — the actual fit runs on
                 // the UI thread via ScheduleAspectFit(): AppWindow calls are
                 // thread-affine and media info arrives on the mpv event thread,

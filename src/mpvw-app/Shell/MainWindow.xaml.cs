@@ -1107,6 +1107,48 @@ namespace mpv_winui
             _paneOpenedByToggle = false;
 
             UpdateShellPaneChrome();
+
+            // A mode change is driven by the window crossing a threshold, and the
+            // framework relays the template out on its own schedule. Measured, the
+            // column has been read as the rail width for one frame after the mode
+            // already said Expanded - and if nothing asks again the shell's column
+            // stays a rail under a pane that has already widened. Ask again once the
+            // layout pass has run, and once more if the first answer was still short.
+            VerifyPaneWidthForMode();
+        }
+
+        /// <summary>
+        /// Re-reads the pane width after a mode change, twice, so that an Expanded
+        /// mode cannot be left sitting on a rail-width column.
+        /// </summary>
+        /// <remarks>
+        /// This is a re-ASK, not a second opinion: MeasurePaneWidth is the one place
+        /// that decides, and calling UpdateShellPaneChrome is what makes the column
+        /// follow it. Queued at Background priority so the framework's own layout for
+        /// the new mode has run first.
+        /// </remarks>
+        private void VerifyPaneWidthForMode(int attempt = 0)
+        {
+            DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () =>
+                {
+                    UpdateShellPaneChrome();
+
+                    var mode = ShellNav.DisplayMode;
+
+                    var shortOfExpanded = mode == NavigationViewDisplayMode.Expanded
+                        && _paneWidth < ShellNav.OpenPaneLength - 1;
+
+                    // A rail under an Expanded mode is the reported shape; one retry
+                    // covers the frame where the framework has not relaid out yet, and
+                    // a third is not worth it - if it is still short, the width really
+                    // is short.
+                    if (shortOfExpanded && attempt < 1)
+                    {
+                        VerifyPaneWidthForMode(attempt + 1);
+                    }
+                });
         }
 
         /// <summary>
@@ -1170,6 +1212,19 @@ namespace mpv_winui
                 && !(FloatingByToggle))
             {
                 return 0;
+            }
+
+            // Expanded is the one mode whose pane is open by definition: above the
+            // threshold the pane is permanent and the framework keeps it at its full
+            // width. Every probe below reads a number the framework owns and animates,
+            // and any of them can still answer with the RAIL for a few frames after the
+            // mode changes - which is exactly the reported shape: window wide enough for
+            // the full pane, a rail on screen, and no key anywhere, because Expanded is
+            // also the mode that draws no key. Answering from the mode cannot disagree
+            // with the mode.
+            if (ShellNav.DisplayMode == NavigationViewDisplayMode.Expanded)
+            {
+                return ShellNav.OpenPaneLength;
             }
 
             // The pane's width AS THE FRAMEWORK IS ANIMATING IT.
@@ -1339,7 +1394,20 @@ namespace mpv_winui
             // title row is the only place left.
             var inPane = !noPane && mode == NavigationViewDisplayMode.Compact;
 
-            var inTitleRow = noPane || mode == NavigationViewDisplayMode.Minimal;
+            // Expanded normally draws no key at all, because its pane is always open
+            // and a key whose only job is to open something already open is noise.
+            // "Normally" is the whole of it: if the column did not reach the pane's
+            // open width, the pane is on screen as a rail and there is nothing to
+            // press - measured, that state has no key in either place. So Expanded
+            // only counts as answered while the column is actually the full width.
+            var shortExpanded = mode == NavigationViewDisplayMode.Expanded
+                && paneWidth < ShellNav.OpenPaneLength - 1;
+
+            // The playing page takes the pane away entirely (ApplyShellPageChrome
+            // sets IsPaneVisible false). A key there opens a pane the page has just
+            // said it does not want, so the title row offers nothing while playing.
+            var inTitleRow = !_pageIsPlaying
+                && (noPane || mode == NavigationViewDisplayMode.Minimal || shortExpanded);
 
             // Expanded is the third answer: the pane is always open at its full width, so
             // a key whose only job was to open it would be an affordance for something

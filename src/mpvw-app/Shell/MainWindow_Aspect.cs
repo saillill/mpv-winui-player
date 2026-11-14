@@ -72,8 +72,52 @@ namespace mpv_winui
         /// <summary>True between WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE.</summary>
         public static bool IsDragResizing { get; private set; }
 
+        /// <summary>
+        /// Called from the window's size-changed handler with every new size, so the
+        /// fit can tell the user's resize from its own.
+        /// </summary>
+        internal static void NoteWindowSize(int width, int height)
+        {
+            if (width == _expectedWidth && height == _expectedHeight)
+            {
+                return;
+            }
+
+            if (!HasActiveVideo)
+            {
+                return;
+            }
+
+            UserSizedWindow = true;
+        }
+
+        /// <summary>Lets the fit size the window again: a new file, or the setting re-armed.</summary>
+        internal static void ForgetUserSize() => UserSizedWindow = false;
+
         /// <summary>Ignores aspect deviations below this fraction (rounding and DPI noise).</summary>
         private const double FitTolerance = 0.01;
+
+        /// <summary>
+        /// The size this class last asked for. The window reports every resize back,
+        /// including the one a fit just caused, so the fit has to recognise its own
+        /// work or it would read itself as the user.
+        /// </summary>
+        private static int _expectedWidth;
+
+        private static int _expectedHeight;
+
+        /// <summary>
+        /// True once the user has sized the window by hand while a video is loaded.
+        /// </summary>
+        /// <remarks>
+        /// The lock exists to fit a fresh video into the window, not to hold the
+        /// window hostage afterwards: reported as "if I drag the window longer it
+        /// snaps back". So the fit applies once per file, and any resize the user
+        /// performs afterwards is final until the next file starts or the setting is
+        /// switched on again. <c>force</c> bypasses this, which is what turning the
+        /// setting on does.
+        /// </remarks>
+        public static bool UserSizedWindow { get; private set; }
 
         private void InstallAspectRatioSubclass()
         {
@@ -107,7 +151,12 @@ namespace mpv_winui
 
             if (value is true)
             {
-                DispatcherQueue.TryEnqueue(() => ApplyVideoAspectToWindow(force: true));
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    ForgetUserSize();
+
+                    ApplyVideoAspectToWindow(force: true);
+                });
             }
         }
 
@@ -245,6 +294,15 @@ namespace mpv_winui
                 return;
             }
 
+            if (!force && UserSizedWindow)
+            {
+                // The user has dragged this window to a size they want while the
+                // video plays. Fitting the video into it again would undo that, and
+                // the video is already being drawn into whatever panel it now has.
+                Trace("skipped: the user sized this window");
+                return;
+            }
+
             if (AppWindow.Presenter is not OverlappedPresenter presenter
                 || presenter.State != OverlappedPresenterState.Restored)
             {
@@ -345,6 +403,10 @@ namespace mpv_winui
             }
 
             Trace("applied", $"aspect={aspect:0.###} {size.Width}x{size.Height} -> {targetW}x{targetH} panel {panelW:0}x{panelH:0}->{targetPanelW:0}x{targetPanelH:0} extraH={extraH:0}");
+            _expectedWidth = targetW;
+
+            _expectedHeight = targetH;
+
             AppWindow.MoveAndResize(new RectInt32(x, y, targetW, targetH));
         }
 

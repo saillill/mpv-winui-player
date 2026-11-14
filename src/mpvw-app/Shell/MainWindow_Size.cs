@@ -106,6 +106,11 @@ namespace mpv_winui
                         _y = sender.Position.Y;
                         _w = sender.Size.Width;
                         _h = sender.Size.Height;
+
+                        // The aspect fit listens here too: this is the only place
+                        // that sees every size, and it is where the difference
+                        // between the fit's own resize and the user's is decided.
+                        NoteWindowSize(sender.Size.Width, sender.Size.Height);
                     }
                 }
             }
