@@ -22,6 +22,7 @@
 | 08 | 字幕渲染 | [`08-subtitles.md`](08-subtitles.md) | 93 | 渲染交给 libass，UI 已有 30 个设置项；双字幕半成品 |
 | 09 | 播放列表 | [`09-playlist.md`](09-playlist.md) | 98 | 队列已在 `MpvPlayerPage_Playlist.cs`，diff 刷新/导入导出都有 |
 | — | 国际化（暂缓） | [`10-i18n-interface.md`](10-i18n-interface.md) | — | **不做翻译**，仅记录接口形态 |
+| 11 | 播放页美术与排版 | [`11-playing-page-design.md`](11-playing-page-design.md) + [`11-cases/`](11-cases/) | 310 | 五案例**源码级**拆解（官方实测 + feishin + elisa + dopamine + tauon + Fusion）与我们的逐行基线。**已证伪**：官方没有两列也没有歌词列；Dopamine 不是 WPF |
 
 ---
 
