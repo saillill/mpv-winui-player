@@ -83,11 +83,21 @@ namespace mpv_winui
                 return;
             }
 
-            if (!HasActiveVideo)
-            {
-                return;
-            }
+            // Recorded whatever the playback state is, deliberately.
 
+            // It used to be gated on HasActiveVideo, which reads like sense - an
+            // aspect ratio only matters while a video is loaded - and was the one
+            // hole left in this guard. A file is reported at 0x0 the moment it
+            // finishes, so HasActiveVideo goes false exactly when the user is most
+            // likely to be resizing, and the resize was thrown away. The next file
+            // then arrived with the flag true and the fit, now armed again, pulled
+            // the window back: reported as "when the video finishes it goes back to
+            // the previous width". Measured - `aspect fit: applied 2880x2188 ->
+            // 2880x1990` 330ms after the resize, with no `user sized` line before it.
+
+            // Nothing is lost by recording it always: the fit is only reached while
+            // a video is loaded, so a flag set with nothing playing simply means the
+            // next file does not resize a window the user has already placed.
             UserSizedWindow = true;
         }
 

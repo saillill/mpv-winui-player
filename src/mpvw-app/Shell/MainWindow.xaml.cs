@@ -1600,9 +1600,21 @@ namespace mpv_winui
             var resting = ThemeResource.Brush(theme, "MpvSearchRuleRestBrush");
             var fill = ThemeResource.Brush(theme, "MpvSearchBoxFillBrush");
 
+            // A box, not a rule under one.
+
+            // The field used to be bounded by its fill alone, with a single darker
+            // line along the bottom. Measured against the official player that reads
+            // as a hole: it draws a full 1px box in (226,229,234) - the same pale grey
+            // as its pane divider - and the box is what makes the field look like a
+            // field at rest. Reported as "the outline is still not there", which was
+            // true of this surface and of nothing else on the page.
+
+            // The darker resting rule stays, on the AutoSuggestBox above this one:
+            // that border draws just outside the inner box, so the two stack into
+            // the pale box plus darker baseline the official has.
             inner.CornerRadius = new CornerRadius(4);
-            inner.BorderBrush = resting;
-            inner.BorderThickness = new Thickness(0, 0, 0, 1);
+            inner.BorderBrush = ThemeResource.Brush(theme, "MpvFieldEdgeBrush");
+            inner.BorderThickness = new Thickness(1);
             inner.Background = fill;
 
             // The resting fill above is a local value and outranks the Style setter, but

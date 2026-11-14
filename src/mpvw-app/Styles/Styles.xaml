@@ -102,15 +102,26 @@
             <!-- The pane's right edge. See the dark dictionary for why it exists and
                  why it is its own key rather than a borrowed card brush.
 
-                 A tenth of black here: on the light theme the pane (#E4E4E4) and the
-                 content (#F3F3F3) differ by one step, and a heavier line would read as
-                 a border between two panels rather than as the pane's own edge. -->
+                 Measured, not chosen. It was ten percent of a pale grey, which over
+                 this pane composited to within ONE level of the pane itself - reported
+                 as "the outline is still not there", and correct: at one level nobody
+                 can see it. The official player's own divider reads (227,229,234) at
+                 two pixels, so this is that colour at full strength; opaque, because a
+                 translucent line over a surface the same colour as itself has no
+                 strength to give. -->
             <SolidColorBrush
                 x:Key="MpvShellSeamBrush"
-                Color="#1AE2E5EA" />
+                Color="#E3E5EA" />
             <SolidColorBrush
                 x:Key="MpvShellPaneEdgeBrush"
                 Color="#C8CBD0" />
+            <!-- The search field's box. Sampled from the official player, which
+                 outlines its field in (226,229,234) - the same pale grey as the
+                 pane divider, and 25 levels away from the white fill it surrounds
+                 so the box reads as a box. -->
+            <SolidColorBrush
+                x:Key="MpvFieldEdgeBrush"
+                Color="#E2E5EA" />
 
             <!--  The search field.
 
@@ -496,6 +507,9 @@
             <SolidColorBrush
                 x:Key="MpvShellPaneEdgeBrush"
                 Color="#3A3D42" />
+            <SolidColorBrush
+                x:Key="MpvFieldEdgeBrush"
+                Color="#3A3D42" />
 
             <!--  The field's fill, one step above the pane.
 
@@ -717,6 +731,9 @@
                 Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush
                 x:Key="MpvShellPaneEdgeBrush"
+                Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush
+                x:Key="MpvFieldEdgeBrush"
                 Color="{ThemeResource SystemColorWindowTextColor}" />
 
             <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="{ThemeResource SystemColorWindowColor}" />

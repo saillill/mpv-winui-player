@@ -63,9 +63,12 @@ namespace mpv_winui.Domains.Playback
                 MainWindow.HasActiveVideo = true;
                 MainWindow.CurrentVideoAspect = (double)args.VideoWidth / args.VideoHeight;
 
-                // A new file may size the window to itself once. What the previous
-                // file left behind is not the user's answer to this one.
-                MainWindow.ForgetUserSize();
+                // Deliberately NO ForgetUserSize() here. Media info is re-reported
+                // constantly - every reconfig, every advance, every loop wrap - so
+                // re-arming the fit from this handler meant a window the user had
+                // sized was fitted back to the video's ratio within 250 ms, over and
+                // over. The re-arm lives in ShowVideoForNextOpen instead, which is
+                // the one place the user says "play this".
 
                 // Publish the ratio and then honour it — the actual fit runs on
                 // the UI thread via ScheduleAspectFit(): AppWindow calls are

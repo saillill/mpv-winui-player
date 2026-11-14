@@ -2361,7 +2361,22 @@ namespace mpv_winui.Domains.Playback
         /// Called from the open menu and from a drop: the two ways the user says
         /// "show me this file" while the page may already be playing something.
         /// </summary>
-        internal void ShowVideoForNextOpen() => _forceShowVideo = true;
+        internal void ShowVideoForNextOpen()
+        {
+            _forceShowVideo = true;
+
+            // A file the user asked for may size the window to itself once. This is
+            // the one moment that is true: everything else that starts playback -
+            // an auto-advance, a loop wrapping round, mpv re-reporting the same
+            // stream - is the SAME session continuing, and re-arming the fit there
+            // is what pulled a hand-sized window back to the video's ratio. Reported
+            // as "when the video finishes it goes back to the previous width": the
+            // finished file's playlist advanced, the re-arm fired on the new file's
+            // media info, and a quarter of a second later the window had been fitted
+            // again. Measured in the log as `aspect fit: applied` 300 ms after
+            // `media info changed ... file=A002_C018_0922BW_002.mp4`.
+            MainWindow.ForgetUserSize();
+        }
 
         private void MpvPlayerPage_LibraryFileStarted()
         {
