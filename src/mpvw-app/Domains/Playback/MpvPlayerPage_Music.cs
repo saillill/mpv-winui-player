@@ -48,6 +48,9 @@ namespace mpv_winui.Domains.Playback
 
         private int _currentLyricIndex = -1;
 
+        /// <summary>How many rows each suggestion slice shows.</summary>
+        private const int SuggestionCount = 4;
+
         /// <summary>
         /// Decides which page the current track belongs on and shows it.
         ///
@@ -330,7 +333,84 @@ namespace mpv_winui.Domains.Playback
             {
                 MusicLyricsView.Visibility = Visibility.Collapsed;
 
-                MusicLyricsEmpty.Text = AppContext.AppLang.MusicNoLyrics;
+                ShowMusicSuggestions();
+
+                return;
+            }
+
+            MusicSuggestPanel.Visibility = Visibility.Collapsed;
+
+            MusicLyricsEmpty.Visibility = Visibility.Collapsed;
+
+            MusicLyricsView.Visibility = Visibility.Visible;
+
+            MusicLyricsView.ItemsSource = lines;
+        }
+
+        /// <summary>
+        /// Redraws the suggestion slices after the queue moved.
+        ///
+        /// Called from the playlist diff, which fires two to six times a second
+        /// while a track is on air, so the two cheap cases leave immediately: the
+        /// page is not up, or it is up showing lyrics, which own the column.
+        /// </summary>
+        private void RefreshMusicSuggestions()
+        {
+            if (!_musicPageVisible || _lyrics.Count > 0)
+            {
+                return;
+            }
+
+            ShowMusicSuggestions();
+        }
+
+        /// <summary>
+        /// Fills the reading column when there is no lyric file to read.
+        ///
+        /// The reference players never leave that space empty, and the two things
+        /// they put in it are the two things a listener asks at that moment: what
+        /// plays next, and what else is on this record. Both slices are read from
+        /// the same sources the rest of the page already trusts - the queue from
+        /// mpv playlist, the album from the library filter the album page uses -
+        /// so neither can drift from the surface that owns it.
+        ///
+        /// Called from ApplyLyrics (a track with no words) and from the playlist
+        /// diff (the queue changed under us while the page is up).
+        /// </summary>
+        private void ShowMusicSuggestions()
+        {
+            var lang = AppContext.AppLang;
+
+            var upNext = new List<PlaylistItem>();
+
+            var currentIndex = -1;
+
+            for (var i = 0; i < _allPlaylistItems.Count; i++)
+            {
+                if (_allPlaylistItems[i].IsCurrent)
+                {
+                    currentIndex = i;
+
+                    break;
+                }
+            }
+
+            // No current row means mpv has not told us yet; the head of the
+            // list is then the honest answer rather than nothing at all.
+            var start = currentIndex < 0 ? 0 : currentIndex + 1;
+
+            for (var i = start; i < _allPlaylistItems.Count && upNext.Count < SuggestionCount; i++)
+            {
+                upNext.Add(_allPlaylistItems[i]);
+            }
+
+            var album = SameAlbumTracks();
+
+            if (upNext.Count == 0 && album.Count == 0)
+            {
+                MusicSuggestPanel.Visibility = Visibility.Collapsed;
+
+                MusicLyricsEmpty.Text = lang.MusicNoLyrics;
 
                 MusicLyricsEmpty.Visibility = Visibility.Visible;
 
@@ -339,9 +419,88 @@ namespace mpv_winui.Domains.Playback
 
             MusicLyricsEmpty.Visibility = Visibility.Collapsed;
 
-            MusicLyricsView.Visibility = Visibility.Visible;
+            MusicUpNextHeading.Text = lang.MusicUpNext;
 
-            MusicLyricsView.ItemsSource = lines;
+            MusicUpNextView.ItemsSource = upNext;
+
+            // The heading stays even when the queue ended here: a caption with no
+            // heading above it reads as a stray line, and "nothing queued" is an
+            // answer to the question the heading asks.
+            MusicUpNextEmpty.Text = lang.MusicUpNextEmpty;
+
+            MusicUpNextEmpty.Visibility = upNext.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            MusicUpNextView.Visibility = upNext.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+            MusicAlbumMoreHeading.Text = lang.MusicAlbumMore;
+
+            MusicAlbumMoreView.ItemsSource = album;
+
+            MusicAlbumMoreHeading.Visibility = album.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+            MusicAlbumMoreView.Visibility = album.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+            MusicSuggestPanel.Visibility = Visibility.Visible;
+        }
+
+        /// <summary>
+        /// The rest of the current track album, by the same key the album page
+        /// groups on.
+        ///
+        /// An empty album tag is a REAL bucket in this app ("unknown album"), so
+        /// the comparison uses the same substitution the grid and the album page
+        /// use - a track with no tag must find its own kind, not nothing.
+        /// </summary>
+        /// <returns>The tracks, capped, never including the one on air.</returns>
+        private List<LibraryEntry> SameAlbumTracks()
+        {
+            var lang = AppContext.AppLang;
+
+            var path = _mediaPlayer?.GetCurrentPath();
+
+            if (string.IsNullOrEmpty(path))
+            {
+                return [];
+            }
+
+            var current = _libraryAll.FirstOrDefault(
+                entry => string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase));
+
+            if (current is null)
+            {
+                return [];
+            }
+
+            var album = string.IsNullOrWhiteSpace(current.Album) ? lang.LibraryUnknownAlbum : current.Album;
+
+            return _libraryAll
+                .Where(entry => MediaKinds.IsAudio(entry.Path))
+                .Where(entry => !string.Equals(entry.Path, path, StringComparison.OrdinalIgnoreCase))
+                .Where(entry => string.Equals(
+                    string.IsNullOrWhiteSpace(entry.Album) ? lang.LibraryUnknownAlbum : entry.Album,
+                    album,
+                    StringComparison.CurrentCultureIgnoreCase))
+                .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
+                .Take(SuggestionCount)
+                .ToList();
+        }
+
+        /// <summary>Opens a queued track by its mpv playlist index, as the queue panel does.</summary>
+        private void MusicUpNextView_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is PlaylistItem item)
+            {
+                _mediaPlayer?.PlaylistPlayIndex(item.Index);
+            }
+        }
+
+        /// <summary>Opens a same-album track through the one path a card click uses.</summary>
+        private void MusicAlbumMoreView_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is LibraryEntry entry)
+            {
+                PlayLibraryEntry(entry);
+            }
         }
 
         /// <summary>

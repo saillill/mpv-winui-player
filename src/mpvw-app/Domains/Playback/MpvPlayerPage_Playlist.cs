@@ -207,6 +207,11 @@ namespace mpv_winui.Domains.Playback
                 _allPlaylistItems.RemoveAt(_allPlaylistItems.Count - 1);
                 PlaylistItems.RemoveAt(PlaylistItems.Count - 1);
             }
+
+            // The music page lists what plays next from this same collection, so
+            // it has to be told when the queue moved: an auto-advance is exactly
+            // the case where the slice it drew is already wrong.
+            RefreshMusicSuggestions();
         }
 
         private static bool PlaylistItemChanged(PlaylistItem a, PlaylistItem b)

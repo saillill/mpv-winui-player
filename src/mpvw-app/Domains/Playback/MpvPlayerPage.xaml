@@ -3335,7 +3335,116 @@
                                 TextAlignment="Center"
                                 TextWrapping="Wrap"
                                 Visibility="Collapsed" />
-                        </Grid>
+                                <!-- 接下来播放 and the rest of the album: what the reading
+                                     column shows when there is no lyric file to read. The queue
+                                     slice answers "what plays next" from mpv own playlist, so it
+                                     cannot disagree with the transport bar; the album slice
+                                     repeats the album page filter, so it cannot disagree with
+                                     that page either. -->
+                                <StackPanel
+                                    x:Name="MusicSuggestPanel"
+                                    HorizontalAlignment="Stretch"
+                                    VerticalAlignment="Center"
+                                    Spacing="{StaticResource MpvSpaceS}"
+                                    Visibility="Collapsed">
+                                    <TextBlock
+                                        x:Name="MusicUpNextHeading"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <ListView
+                                        x:Name="MusicUpNextView"
+                                        MaxHeight="220"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        IsItemClickEnabled="True"
+                                        ItemClick="MusicUpNextView_ItemClick"
+                                        SelectionMode="None">
+                                        <ListView.ItemContainerStyle>
+                                            <Style
+                                                BasedOn="{StaticResource DefaultListViewItemStyle}"
+                                                TargetType="ListViewItem">
+                                                <Setter Property="Margin" Value="0" />
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            </Style>
+                                        </ListView.ItemContainerStyle>
+                                        <ListView.ItemTemplate>
+                                            <DataTemplate x:DataType="local:PlaylistItem">
+                                                <Grid Height="40" ColumnSpacing="{StaticResource MpvSpaceM}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock
+                                                        Grid.Column="0"
+                                                        VerticalAlignment="Center"
+                                                        Text="{x:Bind Filename, Mode=OneTime}"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{x:Bind DurationText, Mode=OneTime}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListView.ItemTemplate>
+                                    </ListView>
+                                    <TextBlock
+                                        x:Name="MusicUpNextEmpty"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Visibility="Collapsed" />
+                                    <TextBlock
+                                        x:Name="MusicAlbumMoreHeading"
+                                        Margin="0,8,0,0"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        Visibility="Collapsed" />
+                                    <ListView
+                                        x:Name="MusicAlbumMoreView"
+                                        MaxHeight="220"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        IsItemClickEnabled="True"
+                                        ItemClick="MusicAlbumMoreView_ItemClick"
+                                        SelectionMode="None"
+                                        Visibility="Collapsed">
+                                        <ListView.ItemContainerStyle>
+                                            <Style
+                                                BasedOn="{StaticResource DefaultListViewItemStyle}"
+                                                TargetType="ListViewItem">
+                                                <Setter Property="Margin" Value="0" />
+                                                <Setter Property="Padding" Value="0" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            </Style>
+                                        </ListView.ItemContainerStyle>
+                                        <ListView.ItemTemplate>
+                                            <DataTemplate x:DataType="local:LibraryEntry">
+                                                <Grid Height="40" ColumnSpacing="{StaticResource MpvSpaceM}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock
+                                                        Grid.Column="0"
+                                                        VerticalAlignment="Center"
+                                                        Text="{x:Bind Title, Mode=OneTime}"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{x:Bind DurationText, Mode=OneTime}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListView.ItemTemplate>
+                                    </ListView>
+                                </StackPanel>
+                            </Grid>
                     </Grid>
                 </Grid>
             </Grid>

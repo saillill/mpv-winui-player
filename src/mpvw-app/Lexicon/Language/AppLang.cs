@@ -221,6 +221,15 @@ namespace mpv_winui.Lexicon.Language
     // The music page.
     public string MusicNoLyrics { get; set; } = "No lyrics found for this track.";
     public string MusicPage { get; set; } = "Now playing";
+    /// <summary>Heading over the queue slice on the music page.</summary>
+    public string MusicUpNext { get; set; } = "Up next";
+
+    /// <summary>Heading over the same-album slice on the music page.</summary>
+    public string MusicAlbumMore { get; set; } = "More from this album";
+
+    /// <summary>Shown instead of the queue slice when the queue ends here.</summary>
+    public string MusicUpNextEmpty { get; set; } = "Nothing queued after this track.";
+
 
     // The music library's three tabs.
     public string MusicTabSongs { get; set; } = "Songs";
