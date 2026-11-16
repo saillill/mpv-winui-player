@@ -133,6 +133,55 @@ public class AlbumColorExtractorTests
     }
 
     [Test]
+    public void AGreyscaleCoverDoesNotBecomeMaterialBlue()
+    {
+        // The scorer does not report "nothing survived". When every candidate is
+        // too grey or too rare it answers with Material's default blue, a colour
+        // that never appeared in the picture. Accepting that answer would paint a
+        // black and white sleeve blue, which is the loudest possible way to be
+        // wrong, so the extractor checks that the winner was actually one of its
+        // inputs. This test exists to keep that check from being tidied away as
+        // redundant with the empty-list test above.
+        foreach (var (r, g, b) in new[] { ((byte)0, (byte)0, (byte)0), ((byte)128, (byte)128, (byte)128), ((byte)255, (byte)255, (byte)255) })
+        {
+            var palette = AlbumColorExtractor.Extract(Solid(32, 32, r, g, b), 32, 32);
+
+            Assert.That(palette.Accent, Is.Not.EqualTo(0xFF4285F4u),
+                $"a greyscale cover ({r},{g},{b}) was tinted with the scorer's default blue");
+            Assert.That(palette.Accent, Is.EqualTo(0u));
+        }
+    }
+
+    [Test]
+    public void ADullFieldDoesNotSwallowASmallSaturatedPatch()
+    {
+        // The reason this replaced a plain histogram: the old code returned the
+        // most common bucket, so a mostly grey sleeve with one saturated corner
+        // came back grey. Material's scorer weights chroma as well as area, which
+        // is what makes a vivid minority colour win.
+        //
+        // Only the extreme case is asserted. At three percent the red survives as
+        // its own cluster and wins outright; at thirty percent it merges with the
+        // grey into one muddy cluster that still leans red. In between, the
+        // quantizer sometimes folds the two together and the hue is lost, so a
+        // tolerance picked from any single point in that band would be a
+        // measurement of one picture rather than a property of the algorithm.
+        var pixels = Solid(48, 48, 128, 128, 128);
+
+        for (var i = 0; i < 48 * 48 * 3 / 100; i++)
+        {
+            pixels[(i * 4) + 0] = 30;
+            pixels[(i * 4) + 1] = 30;
+            pixels[(i * 4) + 2] = 220;
+        }
+
+        var palette = AlbumColorExtractor.Extract(pixels, 48, 48);
+
+        Assert.That(HueOf(palette.Accent), Is.EqualTo(0.0).Within(10.0),
+            $"a three percent red patch should still name the sleeve, got #{palette.Accent:X8}");
+    }
+
+    [Test]
     public void ABlackCoverYieldsNothing()
     {
         Assert.That(AlbumColorExtractor.Extract(Solid(32, 32, 0, 0, 0), 32, 32).Accent,

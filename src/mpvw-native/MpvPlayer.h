@@ -263,7 +263,7 @@ namespace winrt::mpv_winrt::implementation
         // MediaInfo, loaded on demand for the music page. Held open for the
         // current file only: Open/Close around each read keeps this from
         // pinning a removable drive.
-        bool ReadMediaInfoTags(const std::string& path);
+        bool ReadMediaInfoTags(const std::wstring& path);
         winrt::hstring m_coverArtBase64;
         winrt::hstring m_coverArtMime;
         winrt::hstring m_coverArtForPath;

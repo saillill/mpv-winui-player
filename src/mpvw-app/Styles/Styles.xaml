@@ -2305,6 +2305,20 @@
           bounding-box match at -3 was worse, not better: a Latin cap-height block centred on
           a round disc looks high, so the useful answer is a measured one-pixel bias. -->
     <Thickness x:Key="MpvShellTitleMargin">11,-1,0,0</Thickness>
+    <!--  The lyric column's own size.
+
+          17 is the measured ink height of the reference's lyric body, and it is
+          deliberately larger than the caption ramp: the lyric is the subject of the
+          music page, not annotation under it. It sits between Body (14) and
+          Subtitle (20) because at 14 an interlude of four lines reads as a footnote,
+          and at 20 a two-line translation pair eats the column. -->
+    <x:Double x:Key="MpvLyricFontSize">17</x:Double>
+
+    <!-- The translated line under an original one. One step down and drawn at
+         reduced opacity, so the pair reads as one entry: the reference's
+         translation sits at the same size, and at 17 the two lines compete for
+         the same status instead of stacking. -->
+    <x:Double x:Key="MpvLyricTranslationFontSize">14</x:Double>
 
     <!-- The hero block's two tiers: the album page's cover + title + subtitle, and the
          artist page's portrait + name + stats line.

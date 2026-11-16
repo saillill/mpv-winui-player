@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -39,6 +40,18 @@ namespace mpv_winui.Domains.Playback
         private IReadOnlyList<LyricLine> _lyrics = [];
 
         /// <summary>
+        /// The file the music page is showing, remembered from the moment it was
+        /// asked for.
+        ///
+        /// Not <c>_mediaPlayer.GetCurrentPath()</c>: the page is opened from
+        /// start-file, so at the moment the artwork is wanted mpv has not published
+        /// a path yet - the property is still empty and every cover lookup answers
+        /// "nothing playing". The player can still read a named file's tags, which
+        /// is what the library grid already relies on.
+        /// </summary>
+        private string? _musicPath;
+
+        /// <summary>
         /// The current cover's colours, or <c>None</c> when it has no usable hue.
         ///
         /// Held so the album page and a re-entered music page can tint from the
@@ -47,6 +60,21 @@ namespace mpv_winui.Domains.Playback
         private AlbumColorExtractor.Palette _palette = AlbumColorExtractor.None;
 
         private int _currentLyricIndex = -1;
+
+        /// <summary>
+        /// The glide the lyric list is currently following.
+        ///
+        /// A spring rather than <c>ScrollViewer.ChangeView</c>'s animation: a new
+        /// line can arrive while the previous glide is still running, and ChangeView
+        /// would restart from wherever it got to with its own fixed duration and
+        /// easing. A spring re-aimed mid-flight keeps its velocity and bends, which
+        /// is what a list scrolling under a fixed reading line has to look like.
+        /// </summary>
+        private LyricSpring _lyricScroll;
+
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _lyricScrollTimer;
+
+        private long _lastLyricScrollTick;
 
         /// <summary>How many rows each suggestion slice shows.</summary>
         private const int SuggestionCount = 4;
@@ -83,6 +111,14 @@ namespace mpv_winui.Domains.Playback
             PlayerControl.IsAudioOnly = true;
 
             LibraryHost.Visibility = Visibility.Collapsed;
+
+            // Kept because the artwork has to be asked for BY PATH.
+            //
+            // TryGetCoverArt reads mpv's own `path` property, and this method runs
+            // from start-file - after the load was accepted but before mpv has
+            // published the file. Asking by path is what the library grid already
+            // does for exactly the same reason.
+            _musicPath = path;
 
             ApplyMusicMetadata();
 
@@ -181,13 +217,16 @@ namespace mpv_winui.Domains.Playback
         /// <summary>
         /// Paints the page with the cover's colour.
         ///
-        /// Two surfaces, two opacities: the wash is the darkened hue over the whole
-        /// page, and the glow is the saturated hue behind the cover, so the artwork
-        /// sits in light that came from itself.
+        /// Two layers now, and they do different jobs: the backdrop is the cover
+        /// itself, blurred until it is a field of light, and the scrim is a flat
+        /// theme fill over it that buys the contrast back for the text. The scrim's
+        /// opacity is the measured one - at 0.42 a bright sleeve still clears WCAG
+        /// AA under the lyric column without flattening the colour out of the wall,
+        /// which 0.50 does.
         ///
-        /// With no palette both go back to the theme's own page brush rather than
-        /// to a hardcoded grey - a coverless track should look like the rest of the
-        /// app, not like a special case.
+        /// With no cover both layers stay collapsed and the theme's own page brush
+        /// shows through, rather than a hardcoded grey - a coverless track should
+        /// look like the rest of the app, not like a special case.
         /// </summary>
         private void ApplyPalette()
         {
@@ -195,47 +234,51 @@ namespace mpv_winui.Domains.Playback
             {
                 MusicPageWash.Fill = (Brush)Application.Current.Resources["MpvMusicPageBrush"];
 
-                MusicArtworkGlow.Fill = (Brush)Application.Current.Resources["MpvMusicArtworkFallbackBrush"];
+                MusicBackdrop.Visibility = Visibility.Collapsed;
 
-                MusicArtworkGlow.Opacity = 0.0;
+                MusicBackdropScrim.Opacity = 0.0;
 
                 return;
             }
 
-            // The theme's own colours, then the cover's tint on top. Reading the base from
-            // resources is what makes the wash follow Light/Dark; using the extracted colour
-            // directly is why it used to ignore the theme completely.
+            // The theme's own colour, then the cover's tint on top. Reading the base
+            // from resources is what makes the wash follow Light/Dark; using the
+            // extracted colour directly is why it used to ignore the theme.
             MusicPageWash.Fill = ArtworkPalette.Tinted(
                 _palette.Surface,
                 ThemeColor("MpvMusicPageBrush"),
                 WashTintWeight);
 
-            MusicArtworkGlow.Fill = ArtworkPalette.Tinted(
-                _palette.Accent,
-                ThemeColor("MpvMusicArtworkFallbackBrush"),
-                GlowTintWeight);
-
-            // Faint: it is light coming off the cover, not a second picture.
-            MusicArtworkGlow.Opacity = 0.22;
+            MusicBackdropScrim.Opacity = BackdropScrimOpacity;
         }
+
+        /// <summary>
+        /// How much of the theme's own colour is laid over the blurred cover.
+        ///
+        /// Measured, not chosen. At 0.373 - the value the system player uses - the
+        /// wall is bright enough that a dimmed neighbouring lyric line falls to
+        /// 4.3:1, under WCAG AA; at 0.50 the wall has lost so much of the cover's
+        /// colour that two albums look alike. 0.42 is the highest scrim that keeps
+        /// the wall's own colour and the lowest that keeps body text legible on a
+        /// white sleeve.
+        /// </summary>
+        private const double BackdropScrimOpacity = 0.42;
+
+        /// <summary>
+        /// The rendered wall, kept so its reading column can be measured. Null until a
+        /// cover has been blurred, in which case the palette falls back to the cover's
+        /// average - the only number available before a wall exists.
+        /// </summary>
+        private BackdropResult? _backdrop;
 
         /// <summary>
         /// How far the page wash moves from the theme colour toward the cover's colour.
         ///
-        /// Small on purpose. The wash sits behind body text, so it has to keep the theme's
-        /// contrast; 0.30 is enough for two albums to look different and not enough to escape the
-        /// theme, which is what "以官方主题画刷为基底进行偏移" asks for.
+        /// Small on purpose. The wash sits behind the blurred backdrop as its base, and
+        /// it is also what shows when there is no cover at all; 0.30 is enough for two
+        /// albums to look different and not enough to escape the theme.
         /// </summary>
         private const double WashTintWeight = 0.30;
-
-        /// <summary>
-        /// How far the artwork glow moves toward the cover's colour.
-        ///
-        /// Higher than the wash because the glow IS the cover's light - it carries no text and sits
-        /// at 0.22 opacity behind the artwork, so the cover's hue is the subject rather than a tint
-        /// on a background.
-        /// </summary>
-        private const double GlowTintWeight = 0.55;
 
         /// <summary>
         /// The colour of a theme brush by key.
@@ -264,7 +307,7 @@ namespace mpv_winui.Domains.Playback
         /// itself and hands back the original JPEG/PNG, which is the same picture
         /// without depending on the render path.
         ///
-        /// Three states, and the glow tracks the artwork: a real cover, a
+        /// Three states, and the backdrop tracks the artwork: a real cover, a
         /// coverless track (placeholder glyph, flat page), and a failure to read
         /// (same as coverless, because the user cannot act on the difference).
         /// </summary>
@@ -287,7 +330,12 @@ namespace mpv_winui.Domains.Playback
                     return;
                 }
 
-                if (!_mediaPlayer.TryGetCoverArt(out var stream) || stream is null)
+                var got = _musicPath is { Length: > 0 }
+                    ? _mediaPlayer.TryGetCoverArtForPath(_musicPath, out var stream)
+                    : _mediaPlayer.TryGetCoverArt(out stream);
+
+
+                if (!got || stream is null)
                 {
                     return;
                 }
@@ -297,9 +345,18 @@ namespace mpv_winui.Domains.Playback
                 // colour, and the thumbnail decode here is 48x48.
                 _palette = await ArtworkPalette.FromStreamAsync(stream);
 
+
                 ApplyPalette();
 
+                // The backdrop is a second read of the same picture and it owns the
+                // stream afterwards, so it goes before BitmapImage gets it: the
+                // renderer seeks to zero itself, and BitmapImage needs the stream
+                // where the renderer left it - at the end of the image.
+                await ApplyBackdrop(stream);
+
                 var bitmap = new BitmapImage();
+
+                stream.Seek(0);
 
                 await bitmap.SetSourceAsync(stream);
 
@@ -308,6 +365,8 @@ namespace mpv_winui.Domains.Playback
                 MusicArtwork.Visibility = Visibility.Visible;
 
                 MusicArtworkFallbackIcon.Visibility = Visibility.Collapsed;
+
+                ApplyLyricColors();
             }
             catch (Exception ex)
             {
@@ -315,6 +374,217 @@ namespace mpv_winui.Domains.Playback
                 // away: all of them mean "show the placeholder".
                 _logger.Warn(ex, "music: cover art unavailable");
             }
+        }
+
+        /// <summary>
+        /// Blurs the cover into the page's own background.
+        ///
+        /// Fire and forget is not an option here - the stream is shared with the
+        /// artwork decode that follows - but the render is small enough that the
+        /// await costs one frame rather than a visible pause.
+        /// </summary>
+        private async Task ApplyBackdrop(IRandomAccessStream stream)
+        {
+            var width = MusicHost.ActualWidth;
+
+            var height = MusicHost.ActualHeight;
+
+            // A blurred backdrop hides its cropping, so the page's own shape is the
+            // right target: the cover fills the window rather than fitting inside it.
+            var aspect = width > 0 && height > 0 ? width / height : 16.0 / 9.0;
+
+            var backdrop = await CoverBackdrop.CreateAsync(
+                stream,
+                aspect,
+                ThemeColor("MpvMusicPageBrush"),
+                BackdropScrimOpacity);
+
+            if (backdrop is null)
+            {
+                MusicBackdrop.Source = null;
+
+                MusicBackdrop.Visibility = Visibility.Collapsed;
+
+                return;
+            }
+
+            MusicBackdrop.Source = backdrop.Value.Source;
+
+            MusicBackdrop.Visibility = Visibility.Visible;
+
+            MusicBackdrop.Opacity = 1.0;
+
+            // The wall is not one colour, and one number for it answers the wrong
+            // question: this sleeve runs from 0.02 in the corner to 0.5 in the sky.
+            // Keep the render so the column that carries the text can be measured on
+            // its own.
+            _backdrop = backdrop.Value;
+        }
+
+        /// <summary>
+        /// Sizes the two blocks and hands the lyric column its colours.
+        ///
+        /// One layout rule for every window: <see cref="MusicStageLayout"/> already
+        /// knows the minimums, so there is no breakpoint list here and no
+        /// second opinion about when the sleeve stops growing.
+        /// </summary>
+        private void ApplyStageLayout()
+        {
+            var width = MusicHost.ActualWidth;
+
+            var height = MusicHost.ActualHeight;
+
+            if (!(width > 0) || !(height > 0))
+            {
+                return;
+            }
+
+            // MusicHost already sits in the shell row above the control bar, so its
+            // measured height is the stage. Subtracting the bar a second time made
+            // the sleeve 249 instead of 301 at this window size, which is why it
+            // read as a thumbnail beside the text rather than as the other half of
+            // the page.
+            var layout = MusicStageLayout.Compute(width, height);
+
+            if (layout == StageLayout.Empty)
+            {
+                return;
+            }
+
+            MusicSleeve.Width = layout.CoverSide;
+
+            MusicSleeve.Height = layout.CoverSide;
+
+            MusicReading.Width = layout.ReadingWidth;
+
+            MusicStage.ColumnSpacing = layout.Gap;
+
+        }
+
+        /// <summary>
+        /// Re-runs the stage arithmetic whenever the page's own rectangle changes.
+        ///
+        /// Wired in the constructor rather than in <c>ShowMusicPageFor</c>: the page
+        /// is collapsed until a song plays, and a collapsed element has no measured
+        /// size, so the first layout has to happen the moment it becomes visible.
+        /// SizeChanged fires then too, which is why there is no second call site.
+        /// </summary>
+        private void MusicHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
+            ApplyStageLayout();
+
+        /// <summary>
+        /// Recolours the lyric lines for the wall behind them.
+        ///
+        /// A blurred cover is not a theme surface: it can be any colour at any
+        /// brightness, and a fixed theme brush that reads on the app's own grey can
+        /// vanish on a pale sleeve. The wall's luminance is the number the palette
+        /// needs, and it is taken from the cover's own average rather than measured
+        /// off the rendered pixels, which would need a screenshot.
+        ///
+        /// The scrim is what the wall is actually made of, so the luminance is the
+        /// cover's blended toward the theme colour by that same 0.42.
+        /// </summary>
+        private void ApplyLyricColors()
+        {
+            // The header sits on the same wall as the lyrics, so it cannot keep the
+            // theme's Secondary brush.
+            //
+            // Measured on the real page: the artist line landed at 2.68:1, because
+            // TextFillColorSecondaryBrush is solved against the app's own grey surface
+            // and knows nothing about a pale sleeve behind it. Everything on this wall
+            // comes from the one solver instead.
+            // The theme colour has to be the live one, not the palette's own default.
+            //
+            // LyricPalette.WallLuminance defaults its third argument to the dark page
+            // colour, so in the light theme every wall was blended toward a near-black
+            // and read as dark. The solver then picked white text for a paper-white
+            // backdrop: a screenshot of the light theme measured 1.07:1. Reading the
+            // brush here keeps the arithmetic honest in both themes.
+            var pageColor = ThemeColor("MpvMusicPageBrush");
+
+            // Which number the text has to survive depends on what kind of page this is.
+            //
+            // Before the backdrop is rendered there is only the cover's average to go on,
+            // and the average is a fair stand-in for a wall that has not been painted yet.
+            // After it, the range is known and the worst end is used instead: light text
+            // loses first on the brightest patch, dark text on the darkest one. This is
+            // what the light theme was missing - a single mid grey let the artist line
+            // land at 3.0:1 because the patch behind it was brighter than the mean.
+            var wall = ReadingColumnWorst() ?? LyricPalette.WallLuminance(
+                _palette.Accent,
+                BackdropScrimOpacity,
+                (uint)((pageColor.A << 24) | (pageColor.R << 16) | (pageColor.G << 8) | pageColor.B));
+
+            _logger.Info($"[DBG-wall] backdrop={_backdrop is not null} readingW={MusicReading.ActualWidth:F1} hostW={MusicHost.ActualWidth:F1} hostH={MusicHost.ActualHeight:F1} wall={wall:F4} primary={LyricPalette.Strongest(wall):X8} quiet={LyricPalette.Inactive(wall):X8}");
+
+            var primary = ArtworkPalette.Brush(LyricPalette.Strongest(wall));
+
+            var quiet = ArtworkPalette.Brush(LyricPalette.Inactive(wall));
+
+            MusicTitle.Foreground = primary;
+
+            MusicAlbum.Foreground = quiet;
+
+            MusicArtist.Foreground = quiet;
+
+            MusicUpNextHeading.Foreground = quiet;
+
+            MusicAlbumMoreHeading.Foreground = quiet;
+
+            if (_lyrics.Count == 0)
+            {
+                return;
+            }
+
+            var current = ArtworkPalette.Brush(LyricPalette.Active(wall, _palette.Accent));
+
+            foreach (var line in _lyrics)
+            {
+                line.ActiveForeground = current;
+
+                line.InactiveForeground = quiet;
+            }
+        }
+
+        /// <summary>
+        /// The hardest end of the wall as it appears behind the reading column, or null
+        /// while no wall has been rendered or the column has no size yet.
+        ///
+        /// The column, not the page: measuring the whole wall mixes the bright sky on
+        /// the left with the dark corner on the right, and the resulting single colour
+        /// is correct nowhere. Both themes failed that way - the light one put the
+        /// artist line at 3.0:1, the dark one at 1.3:1 - because the number was an
+        /// average of things the text never sits on.
+        /// </summary>
+        private double? ReadingColumnWorst()
+        {
+            if (_backdrop is not { } wall)
+            {
+                return null;
+            }
+            
+            var hostWidth = MusicHost.ActualWidth;
+            
+            var hostHeight = MusicHost.ActualHeight;
+            
+            if (!(hostWidth > 0) || !(hostHeight > 0) || !(MusicReading.ActualWidth > 0))
+            {
+                return null;
+            }
+            
+            var origin = MusicReading
+                .TransformToVisual(MusicHost)
+                .TransformPoint(new Windows.Foundation.Point(0, 0));
+            
+            var (darkest, brightest) = wall.Measure(
+                origin.X / hostWidth,
+                origin.Y / hostHeight,
+                (origin.X + MusicReading.ActualWidth) / hostWidth,
+                (origin.Y + MusicReading.ActualHeight) / hostHeight);
+            
+            _logger.Info($"[DBG-region] x={origin.X:F1} y={origin.Y:F1} w={MusicReading.ActualWidth:F1} h={MusicReading.ActualHeight:F1} dark={darkest:F4} bright={brightest:F4}");
+
+            return LyricPalette.WorstWall(darkest, brightest);
         }
 
         /// <summary>
@@ -345,6 +615,13 @@ namespace mpv_winui.Domains.Playback
             MusicLyricsView.Visibility = Visibility.Visible;
 
             MusicLyricsView.ItemsSource = lines;
+
+            // Colours have to be (re)applied here, not only from UpdateArtwork.
+            //
+            // The cover arrives first: it is read from the file path, while the
+            // lyrics come from a second pass over the disk. Whoever finishes last
+            // has to paint, and the earlier caller sees an empty list and leaves.
+            ApplyLyricColors();
         }
 
         /// <summary>
@@ -509,6 +786,13 @@ namespace mpv_winui.Domains.Playback
         /// Called from the position update, not on a timer of its own: the page
         /// already receives coalesced position events, and a second clock would
         /// drift against them.
+        ///
+        /// The highlight is one flag now. It used to write three numbers per line -
+        /// opacity, scale, and a pop animation - and the opacity was the problem:
+        /// the line colours are chosen by <see cref="LyricPalette"/> to clear a
+        /// contrast floor against this particular backdrop, so dimming them to 0.55
+        /// afterwards put every inactive line back under that floor. Scale is
+        /// computed from the flag instead, and the colour follows from it too.
         /// </summary>
         private void UpdateLyricsHighlight(double positionSeconds)
         {
@@ -545,41 +829,46 @@ namespace mpv_winui.Domains.Playback
 
             if (_currentLyricIndex >= 0 && _currentLyricIndex < _lyrics.Count)
             {
-                _lyrics[_currentLyricIndex].Opacity = 0.55;
-                _lyrics[_currentLyricIndex].Scale = 1.0;
+                _lyrics[_currentLyricIndex].IsCurrent = false;
             }
 
             _currentLyricIndex = index;
 
-            if (index >= 0)
+            if (index < 0)
             {
-                _lyrics[index].Opacity = 1.0;
-                _lyrics[index].Scale = 1.18;
-
-                // The line arriving, not the line leaving: popping the outgoing one
-                // would draw the eye backwards.
-                if (MusicLyricsView.ContainerFromIndex(index) is ListViewItem current)
-                {
-                    MotionBehaviors.SpringPop(current, peak: 1.02f);
-                }
-
-                ScrollLyricsTo(index);
+                return;
             }
+
+            _lyrics[index].IsCurrent = true;
+
+            // A line that arrives 100 ms after the last one should not glide as
+            // long as one that had four seconds of silence before it, so the spring
+            // is retuned from the gap rather than fixed.
+            var interval = index > 0
+                ? (int)(_lyrics[index].Time - _lyrics[index - 1].Time).TotalMilliseconds
+                : (int?)null;
+
+            ScrollLyricsTo(index, SpringParams.ForInterval(interval));
         }
 
         /// <summary>
-        /// Glides the active line to the reading position.
-        ///
-        /// Not <c>ListView.ScrollIntoView</c>: that jumps, and it parks the line at
-        /// whichever edge it had to scroll towards, so the words you are reading
-        /// move out from under your eye on every line. This centres the line, which
-        /// is what a fixed reading position means.
-        ///
-        /// The target is the row's top within the content, minus half the viewport,
-        /// plus half the row - the arithmetic that puts the middle of the line on
-        /// the middle of the frame.
+        /// Where the current line sits in the reading column, as a fraction of its
+        /// height. Above the middle: the words you are about to read get more room
+        /// than the ones you have just read.
         /// </summary>
-        private void ScrollLyricsTo(int index)
+        private const double ReadingPosition = 0.35;
+
+        /// <summary>
+        /// Aims the lyric list at the current line.
+        ///
+        /// The scroll itself is driven by <see cref="LyricSpring"/> on a frame
+        /// timer, not by <c>ScrollViewer.ChangeView</c>'s own animation: that one
+        /// has a fixed duration and an easing curve, so a line arriving early in a
+        /// fast passage would still be gliding when the next one landed, and the
+        /// two motions would fight. A spring that is re-aimed mid-flight bends
+        /// instead of restarting.
+        /// </summary>
+        private void ScrollLyricsTo(int index, SpringParams parameters)
         {
             if (index < 0 || index >= _lyrics.Count)
             {
@@ -593,6 +882,8 @@ namespace mpv_winui.Domains.Playback
                 // one exists, and it is correct here - the list is far enough away
                 // that there is nothing for the eye to track anyway.
                 MusicLyricsView.ScrollIntoView(_lyrics[index]);
+
+                _lyricScroll.Snap(0);
 
                 return;
             }
@@ -608,30 +899,85 @@ namespace mpv_winui.Domains.Playback
                 .TransformToVisual(content)
                 .TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
 
-            var target = rowTop
-                - (scroller.ViewportHeight / 2.0)
-                + (container.ActualHeight / 2.0);
+            var target = rowTop - (scroller.ViewportHeight * ReadingPosition);
 
             var maxOffset = Math.Max(0, scroller.ScrollableHeight);
 
             target = Math.Clamp(target, 0, maxOffset);
 
-            var distance = Math.Abs(target - scroller.VerticalOffset);
-
-            // A small move is not worth animating; the eye cannot see 10 px of
-            // easing and the animation would still cost a frame.
-            if (distance < 12)
+            // A line that repeats its timestamp, or a list that barely moved: the
+            // spring would spend 300 ms travelling under a DIP, which reads as a
+            // stutter rather than as motion.
+            if (Math.Abs(target - scroller.VerticalOffset) < 0.5)
             {
-                scroller.ChangeView(null, target, null, disableAnimation: true);
-
                 return;
             }
 
-            // disableAnimation: false is what makes it a glide. The duration is the
-            // ScrollViewer's own, which is tuned against the platform's motion -
-            // overriding it per call is how a UI ends up with five different
-            // scroll speeds.
-            scroller.ChangeView(null, target, null, disableAnimation: false);
+            _lyricScroll.Target(target, parameters);
+
+            StartLyricScrollTimer();
+        }
+
+        /// <summary>
+        /// The frame clock for the lyric glide.
+        ///
+        /// A <see cref="DispatcherQueueTimer"/> rather than the compositor: this
+        /// build has burned two animation paths already - Compositor
+        /// StartAnimation raises 0xc000027b, and a code-built Storyboard raises
+        /// 0x80070578 from the namescope - so the one mechanism that is known to
+        /// work is a timer writing plain properties.
+        ///
+        /// 16 ms, and the timer stops itself the moment the spring comes to rest:
+        /// a lyric list is idle most of the time, and a timer that kept running
+        /// would wake the UI thread sixty times a second for nothing.
+        /// </summary>
+        private void StartLyricScrollTimer()
+        {
+            if (_lyricScrollTimer is null)
+            {
+                _lyricScrollTimer = DispatcherQueue.CreateTimer();
+
+                _lyricScrollTimer.Interval = TimeSpan.FromMilliseconds(16);
+
+                _lyricScrollTimer.IsRepeating = true;
+
+                _lyricScrollTimer.Tick += LyricScrollTick;
+            }
+
+            if (!_lyricScrollTimer.IsRunning)
+            {
+                _lastLyricScrollTick = 0;
+
+                _lyricScrollTimer.Start();
+            }
+        }
+
+        private void LyricScrollTick(DispatcherQueueTimer sender, object args)
+        {
+            var now = Environment.TickCount64;
+
+            // The first tick after a start has no previous timestamp, and a tick
+            // that arrives after a hitch must not be integrated as one long step -
+            // the spring would jump. 100 ms is the same clamp the reference uses.
+            var elapsed = _lastLyricScrollTick == 0
+                ? 1.0 / 60.0
+                : Math.Min(0.1, (now - _lastLyricScrollTick) / 1000.0);
+
+            _lastLyricScrollTick = now;
+
+            _lyricScroll.Advance(elapsed);
+
+            var scroller = FindScrollViewer(MusicLyricsView);
+
+            if (scroller is not null)
+            {
+                scroller.ChangeView(null, _lyricScroll.Position, null, disableAnimation: true);
+            }
+
+            if (_lyricScroll.AtRest)
+            {
+                sender.Stop();
+            }
         }
 
         /// <summary>

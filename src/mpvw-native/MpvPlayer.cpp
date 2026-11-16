@@ -44,18 +44,29 @@ namespace winrt::mpv_winrt::implementation
         // lazy LoadLibrary means the music page loses its cover on such a build
         // instead of the player failing to start.
         //
-        // The ANSI entry points are used deliberately: MediaInfo_* take wchar_t,
-        // so handing them char* buffers truncates every result at the first NUL -
-        // which reads back as a version string of "O".
+        // The wide entry points, and the only ones that work here.
+        //
+        // MediaInfoA decodes the path it is given with the process ANSI codepage.
+        // Paths reach this file as UTF-8 (winrt::to_string), so any non-ASCII
+        // directory name - which is most of a Chinese music library - is handed
+        // over as bytes that cannot resolve: Open returns 0 and the file looks
+        // untagged. Measured on this machine: the same file opens and returns a
+        // 110536-character cover through MediaInfo_Open and fails through
+        // MediaInfoA_Open.
+        //
+        // The A variants also return ANSI bytes, which is a second, quieter
+        // failure: a tag of "打上花火" came back as 8 bytes that decode to
+        // mojibake, so a library of Chinese titles would lose every name even
+        // once the cover started working. Both directions are UTF-16 here.
         struct MediaInfoApi
         {
             HMODULE Module{nullptr};
             void* (__stdcall* New)(){nullptr};
             void (__stdcall* Delete)(void*){nullptr};
-            size_t(__stdcall* Open)(void*, const char*){nullptr};
+            size_t(__stdcall* Open)(void*, const wchar_t*){nullptr};
             void (__stdcall* Close)(void*){nullptr};
-            const char* (__stdcall* Get)(void*, int, size_t, const char*, int, int){nullptr};
-            const char* (__stdcall* Option)(void*, const char*, const char*){nullptr};
+            const wchar_t* (__stdcall* Get)(void*, int, size_t, const wchar_t*, int, int){nullptr};
+            const wchar_t* (__stdcall* Option)(void*, const wchar_t*, const wchar_t*){nullptr};
 
             bool Ready() const
             {
@@ -74,12 +85,12 @@ namespace winrt::mpv_winrt::implementation
                     return a;
                 }
 
-                a.New = reinterpret_cast<decltype(a.New)>(::GetProcAddress(a.Module, "MediaInfoA_New"));
-                a.Delete = reinterpret_cast<decltype(a.Delete)>(::GetProcAddress(a.Module, "MediaInfoA_Delete"));
-                a.Open = reinterpret_cast<decltype(a.Open)>(::GetProcAddress(a.Module, "MediaInfoA_Open"));
-                a.Close = reinterpret_cast<decltype(a.Close)>(::GetProcAddress(a.Module, "MediaInfoA_Close"));
-                a.Get = reinterpret_cast<decltype(a.Get)>(::GetProcAddress(a.Module, "MediaInfoA_Get"));
-                a.Option = reinterpret_cast<decltype(a.Option)>(::GetProcAddress(a.Module, "MediaInfoA_Option"));
+                a.New = reinterpret_cast<decltype(a.New)>(::GetProcAddress(a.Module, "MediaInfo_New"));
+                a.Delete = reinterpret_cast<decltype(a.Delete)>(::GetProcAddress(a.Module, "MediaInfo_Delete"));
+                a.Open = reinterpret_cast<decltype(a.Open)>(::GetProcAddress(a.Module, "MediaInfo_Open"));
+                a.Close = reinterpret_cast<decltype(a.Close)>(::GetProcAddress(a.Module, "MediaInfo_Close"));
+                a.Get = reinterpret_cast<decltype(a.Get)>(::GetProcAddress(a.Module, "MediaInfo_Get"));
+                a.Option = reinterpret_cast<decltype(a.Option)>(::GetProcAddress(a.Module, "MediaInfo_Option"));
                 return a;
             }();
 
@@ -119,11 +130,14 @@ namespace winrt::mpv_winrt::implementation
             return memory;
         }
 
-        // One General-stream field, or an empty string when absent.
-        std::string ReadMediaInfoField(void* handle, const char* field)
+        // One General-stream field, or an empty wstring when absent.
+        //
+        // Wide in, wide out: the caller hands these strings to winrt::hstring,
+        // which expects UTF-16, and MediaInfo returns what it was asked in.
+        std::wstring ReadMediaInfoField(void* handle, const wchar_t* field)
         {
-            const char* value = MediaInfoInstance().Get(handle, kStreamGeneral, 0, field, kInfoText, 0);
-            return value ? std::string(value) : std::string();
+            const wchar_t* value = MediaInfoInstance().Get(handle, kStreamGeneral, 0, field, kInfoText, 0);
+            return value ? std::wstring(value) : std::wstring();
         }
 
         // MediaInfo returns Cover_Data as base64.
@@ -2874,7 +2888,7 @@ namespace winrt::mpv_winrt::implementation
     // open rather than one per getter. Returns false only when MediaInfo itself
     // is unusable; a file with no cover art caches an empty cover and reads back
     // as "no art", which is a designed outcome.
-    bool MpvPlayer::ReadMediaInfoTags(const std::string& path)
+    bool MpvPlayer::ReadMediaInfoTags(const std::wstring& path)
     {
         auto& api = MediaInfoInstance();
         if (!api.Ready() || path.empty())
@@ -2882,47 +2896,88 @@ namespace winrt::mpv_winrt::implementation
             return false;
         }
 
-        void* handle = api.New();
-        if (!handle)
-        {
-            return false;
-        }
-
         m_coverArtBase64 = winrt::hstring();
         m_coverArtMime = winrt::hstring();
-        m_coverArtForPath = winrt::to_hstring(path);
 
-        // Both options go on the handle BEFORE it is opened, and that order is
+        // The cache key is set on SUCCESS, never before the open.
+        //
+        // It used to be assigned here, above the options, and that is one of the
+        // two reasons the first track of a session always showed the placeholder:
+        // the path was recorded as cached while the read that was about to happen
+        // could not possibly produce a picture, so TryGetCoverArt's string compare
+        // said "already read this one" from then on and never retried.
+        m_coverArtForPath = winrt::hstring();
+
+        // Both options go on each handle BEFORE it is opened, and that order is
         // load-bearing rather than stylistic.
         //
         // MediaInfo parses the container when Open is called. Cover_Data is what
         // asks it to keep the embedded picture, and the request has no effect on
         // a file that has already been parsed: setting it afterwards leaves the
-        // field present but empty for that open. Measured directly - the first
-        // Open in a process returned 0 base64 characters and every later one
-        // returned 46888 for the same file, because the option is stored
-        // process-wide and the first open was the only one that preceded it.
+        // field present but empty for that open.
         //
         // Complete=1 is the neighbour with the same requirement: without it the
         // complete-info fields (and the cover among them) are not gathered.
-        api.Option(handle, "Complete", "1");
-        api.Option(handle, "Cover_Data", "base64");
 
-        if (api.Open(handle, path.c_str()))
+        // Two attempts, each on its OWN handle, because one is not enough for the
+        // first file of a session.
+        //
+        // The options below are process-wide and only bind to an Open that comes
+        // after them. The very first Open in a process therefore parses the
+        // container without them and reports no picture at all; the same file
+        // opened again returns it in full. Measured: 0 base64 characters on the
+        // first Open, 46888 on every later one.
+        //
+        // A fresh handle per attempt is not tidiness: a MediaInfo handle that has
+        // been Closed does not Open again, so retrying on the same one fails
+        // silently and looks exactly like a file with no picture. That is how the
+        // first version of this retry managed to change nothing.
+        bool parsed = false;
+
+        for (int attempt = 0; attempt < 2; ++attempt)
         {
-            const auto coverField = ReadMediaInfoField(handle, "Cover_Data");
+            void* handle = api.New();
 
-            if (!coverField.empty() && coverField.size() <= kMaxCoverArtBytes * 4 / 3 + 4)
+            if (!handle)
             {
-                m_coverArtBase64 = winrt::to_hstring(coverField);
-                m_coverArtMime = winrt::to_hstring(ReadMediaInfoField(handle, "Cover_Mime"));
+                break;
             }
 
-            api.Close(handle);
+            api.Option(handle, L"Complete", L"1");
+            api.Option(handle, L"Cover_Data", L"base64");
+
+            if (api.Open(handle, path.c_str()))
+            {
+                parsed = true;
+
+                const auto coverField = ReadMediaInfoField(handle, L"Cover_Data");
+
+                if (!coverField.empty() && coverField.size() <= kMaxCoverArtBytes * 4 / 3 + 4)
+                {
+                    m_coverArtBase64 = winrt::hstring(coverField);
+                    m_coverArtMime = winrt::hstring(ReadMediaInfoField(handle, L"Cover_Mime"));
+
+                    api.Close(handle);
+                    api.Delete(handle);
+
+                    break;
+                }
+
+                api.Close(handle);
+            }
+
+            api.Delete(handle);
         }
 
-        api.Delete(handle);
-        return true;
+        // Only a successful parse earns the cache key. An unreadable file must
+        // not be remembered as "read, no cover", or the next selection would skip
+        // the retry that a transient failure needs.
+        if (parsed)
+        {
+            m_coverArtForPath = winrt::hstring(path);
+        }
+
+        return parsed;
     }
 
     // The embedded picture as a stream XAML can decode.
@@ -2932,15 +2987,15 @@ namespace winrt::mpv_winrt::implementation
     // to unwrap it.
     bool MpvPlayer::TryGetCoverArt(winrt::Windows::Storage::Streams::IRandomAccessStream& stream)
     {
-        const auto path = winrt::to_string(GetCurrentPath());
+        const auto path = GetCurrentPath();
         if (path.empty())
         {
             return false;
         }
 
-        if (m_coverArtForPath != winrt::to_hstring(path))
+        if (m_coverArtForPath != path)
         {
-            if (!ReadMediaInfoTags(path))
+            if (!ReadMediaInfoTags(std::wstring(path)))
             {
                 return false;
             }
@@ -2971,15 +3026,14 @@ namespace winrt::mpv_winrt::implementation
         winrt::hstring const& path,
         winrt::Windows::Storage::Streams::IRandomAccessStream& stream)
     {
-        const auto narrow = winrt::to_string(path);
-        if (narrow.empty())
+        if (path.empty())
         {
             return false;
         }
 
         if (m_coverArtForPath != path)
         {
-            if (!ReadMediaInfoTags(narrow))
+            if (!ReadMediaInfoTags(std::wstring(path)))
             {
                 return false;
             }
@@ -3007,7 +3061,7 @@ namespace winrt::mpv_winrt::implementation
         auto tags = winrt::single_threaded_map<winrt::hstring, winrt::hstring>();
 
         auto& api = MediaInfoInstance();
-        const auto path = winrt::to_string(GetCurrentPath());
+        const auto path = std::wstring(GetCurrentPath());
         if (!api.Ready() || path.empty())
         {
             return tags;
@@ -3021,16 +3075,16 @@ namespace winrt::mpv_winrt::implementation
 
         if (api.Open(handle, path.c_str()))
         {
-            api.Option(handle, "Complete", "1");
+            api.Option(handle, L"Complete", L"1");
 
-            const std::pair<const char*, const char*> fields[] = {
-                {"Title", "title"},
-                {"Performer", "artist"},
-                {"Album", "album"},
-                {"Album/Performer", "album_artist"},
-                {"Genre", "genre"},
-                {"Recorded_Date", "date"},
-                {"Duration", "duration_ms"},
+            const std::pair<const wchar_t*, const wchar_t*> fields[] = {
+                {L"Title", L"title"},
+                {L"Performer", L"artist"},
+                {L"Album", L"album"},
+                {L"Album/Performer", L"album_artist"},
+                {L"Genre", L"genre"},
+                {L"Recorded_Date", L"date"},
+                {L"Duration", L"duration_ms"},
             };
 
             for (const auto& [field, key] : fields)
@@ -3038,7 +3092,7 @@ namespace winrt::mpv_winrt::implementation
                 const auto value = ReadMediaInfoField(handle, field);
                 if (!value.empty())
                 {
-                    tags.Insert(winrt::to_hstring(key), winrt::to_hstring(value));
+                    tags.Insert(winrt::hstring(key), winrt::hstring(value));
                 }
             }
 

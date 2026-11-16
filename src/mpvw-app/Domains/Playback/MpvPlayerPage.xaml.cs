@@ -88,6 +88,10 @@ namespace mpv_winui.Domains.Playback
 
             _task = CreateAsync();
 
+            // The music page has no breakpoint list; its two blocks are sized from
+            // the page's own rectangle, so every resize is a layout pass.
+            MusicHost.SizeChanged += MusicHost_SizeChanged;
+
             Loaded += MpvPlayerPage_Loaded;
             Unloaded += MpvPlayerPage_Unloaded;
         }

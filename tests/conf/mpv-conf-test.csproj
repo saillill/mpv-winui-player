@@ -17,6 +17,11 @@
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />
+        <!-- AlbumColorExtractor.cs is linked below and now runs on Google's
+             scoring pipeline, so the package that provides it has to be here as
+             well. netstandard2.0 is in its lib set, which is what makes it
+             resolvable from this plain net10.0 target. -->
+        <PackageReference Include="MaterialColorUtilities" Version="0.3.0" />
     </ItemGroup>
 
     <ItemGroup>
@@ -61,6 +66,15 @@
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\Cards\**\*.cs" Link="Player\Cards\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\IndexRailHover.cs" Link="Player\IndexRailHover.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\AlbumColorExtractor.cs" Link="Player\Audio\AlbumColorExtractor.cs" />
+        <!-- The music stage's sleeve and reading-column arithmetic. Linked
+             because the fractions it encodes were measured off a reference
+             player at one window size, and the interesting questions - what
+             happens at 900 wide, does the pair stay centred, does the sleeve
+             collapse - are answerable without a window. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\MusicStageLayout.cs" Link="Player\Audio\MusicStageLayout.cs" />
+        <!-- Lyric text colours are chosen from the measured wall brightness, so the
+             contrast ladder can be asserted without a window. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\LyricPalette.cs" Link="Player\Audio\LyricPalette.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,
              its state file and script-opts. Linked for the usual reason: the
