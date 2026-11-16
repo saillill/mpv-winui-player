@@ -1,4 +1,5 @@
 using mpv_winui.Infrastructure.Common.Media;
+using mpv_winui.Infrastructure.Motion;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -99,6 +100,12 @@ namespace mpv_winui.Domains.Playback
             // changes is the only reliable hook; the shell already does the same
             // thing for its own surfaces.
             ActualThemeChanged += MpvPlayerPage_ActualThemeChanged;
+
+            // The lyric glide is the one motion path on this page that does not go
+            // through MotionBehaviors, so it is the one that would not notice the
+            // setting being flipped mid-glide. MotionGate.Changed is how the
+            // control bar forces its panel to its end state for the same reason.
+            MotionGate.Changed += MpvPlayerPage_MotionGateChanged;
 
             Loaded += MpvPlayerPage_Loaded;
             Unloaded += MpvPlayerPage_Unloaded;

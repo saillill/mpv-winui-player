@@ -577,6 +577,24 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
+        /// Lands any glide that is in flight when reduced motion is turned on.
+        ///
+        /// Only the off direction: turning the setting back on does not restart
+        /// anything, and the next line will glide as usual.
+        /// </summary>
+        private void MpvPlayerPage_MotionGateChanged()
+        {
+            if (_tornDown || MotionGate.IsEnabled)
+            {
+                return;
+            }
+
+            _lyricScrollTimer?.Stop();
+
+            ScrollLyricsInstantly(_currentLyricIndex);
+        }
+
+        /// <summary>
         /// Recolours the lyric lines for the wall behind them.
         ///
         /// A cover is not a theme surface: it can be any colour at any brightness,
@@ -914,11 +932,16 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Where the current line sits in the reading column, as a fraction of its
-        /// height. Above the middle: the words you are about to read get more room
-        /// than the ones you have just read.
+        /// Where the line that is on air sits in the viewport.
+        ///
+        /// Half, per the user's decision. The two reference implementations
+        /// disagree here: AMLL's alignPosition defaults to 0.35 (its JSDoc says
+        /// 0.5, which is wrong), and the other player centres the row and then
+        /// adds 40 DIP. Half is the reading position a person expects from a
+        /// lyrics view, and it also means the same number of lines sit above and
+        /// below whatever is being sung.
         /// </summary>
-        private const double ReadingPosition = 0.35;
+        private const double ReadingPosition = 0.50;
 
         /// <summary>
         /// Aims the lyric list at the current line.
@@ -934,6 +957,16 @@ namespace mpv_winui.Domains.Playback
         {
             if (index < 0 || index >= _lyrics.Count)
             {
+                return;
+            }
+
+            if (!MotionGate.IsEnabled)
+            {
+                // Reduced motion: no glide at all. Shortening the spring would
+                // still be motion; the guidance in Infrastructure/Motion is to
+                // arrive, not to arrive faster.
+                ScrollLyricsInstantly(index);
+
                 return;
             }
 
@@ -981,6 +1014,55 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
+        /// Puts the current line under the reading position without animating.
+        ///
+        /// Deliberately a sibling of <see cref="ScrollLyricsTo"/> rather than a flag
+        /// inside it: the two share nothing but the target arithmetic, and threading
+        /// a "no motion" boolean through the spring path would leave every branch of
+        /// it carrying a dead option.
+        ///
+        /// Every guard below is copied from the animated path on purpose - the
+        /// bounds check, the not-yet-realised fallback, the coordinate base at the
+        /// scroller's own content, and the ScrollableHeight clamp. Only the landing
+        /// differs: Snap plus disableAnimation, one step.
+        /// </summary>
+        private void ScrollLyricsInstantly(int index)
+        {
+            if (index < 0 || index >= _lyrics.Count)
+            {
+                return;
+            }
+
+            if (MusicLyricsView.ContainerFromIndex(index) is not ListViewItem container)
+            {
+                MusicLyricsView.ScrollIntoView(_lyrics[index]);
+
+                _lyricScroll.Snap(0);
+
+                return;
+            }
+
+            var scroller = FindScrollViewer(MusicLyricsView);
+
+            if (scroller?.Content is not UIElement content)
+            {
+                return;
+            }
+
+            var rowTop = container
+                .TransformToVisual(content)
+                .TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+
+            var target = rowTop - (scroller.ViewportHeight * ReadingPosition);
+
+            target = Math.Clamp(target, 0, Math.Max(0, scroller.ScrollableHeight));
+
+            _lyricScroll.Snap(target);
+
+            scroller.ChangeView(null, target, null, disableAnimation: true);
+        }
+
+        /// <summary>
         /// The frame clock for the lyric glide.
         ///
         /// A <see cref="DispatcherQueueTimer"/> rather than the compositor: this
@@ -1016,6 +1098,18 @@ namespace mpv_winui.Domains.Playback
 
         private void LyricScrollTick(DispatcherQueueTimer sender, object args)
         {
+            if (!MotionGate.IsEnabled)
+            {
+                // The setting can be flipped while a glide is in flight, and an
+                // entry check in ScrollLyricsTo cannot un-start one that already
+                // began. Land it instead of letting it finish.
+                _lyricScrollTimer?.Stop();
+
+                ScrollLyricsInstantly(_currentLyricIndex);
+
+                return;
+            }
+
             var now = Environment.TickCount64;
 
             // The first tick after a start has no previous timestamp, and a tick
