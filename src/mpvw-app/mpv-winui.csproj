@@ -170,35 +170,6 @@
         <PackageReference Include="System.Management" Version="10.0.11" />
         <PackageReference Include="TagLibSharp" Version="2.3.0" />
         <!--
-          Win2D, for the blurred cover behind the music page.
-
-          The blur has to be a real Gaussian over the cover bitmap, and neither
-          WinUI nor the Windows App SDK can do that to an element's content:
-          MicaBackdrop and DesktopAcrylicBackdrop sample the desktop wallpaper,
-          AcrylicBrush samples the XAML underneath, and Microsoft.UI.Composition
-          has no blur effect class of its own (BlurEffect and GaussianBlurEffect
-          are absent from its winmd; CompositionEffectBrush is present but needs
-          an effect factory). Win2D's GaussianBlurEffect is that factory.
-
-          Its nuspec asks for Microsoft.WindowsAppSDK.WinUI 1.8.260204000. That
-          is a sub-package, not the 2.5.1 meta-package above, and restore
-          promotes it to the 2.3.9 this tree already uses - the same mechanism
-          the SettingsControls reference relies on. Measured, not assumed.
-
-          1.4.0 is the only line that targets WASDK 1.8; 1.3.x asks for the 1.6
-          meta-package, which would drag the whole version set backwards.
-
-          The package ships a native Microsoft.Graphics.Canvas.dll, so it is
-          platform-specific by nature. A build without a Platform/RuntimeIdentifier
-          fails with WIN2D0001 plus "WindowsAppSDKSelfContained requires a
-          supported Windows architecture"; this project already declares
-          Platforms x64;ARM64 and both RuntimeIdentifiers, so nothing else needs
-          to change. PublishAot was verified separately: a trimmed, AOT-published
-          harness that loads the shared device, blurs a bitmap and quantises a
-          colour publishes and runs successfully.
-        -->
-        <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
-        <!--
           Material Color Utilities, Google's own colour extraction library.
 
           This replaces AlbumColorExtractor's hand-rolled 5-bit histogram. The
