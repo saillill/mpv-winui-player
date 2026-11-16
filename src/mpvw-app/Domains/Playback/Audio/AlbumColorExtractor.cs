@@ -42,7 +42,9 @@ internal static class AlbumColorExtractor
     /// hue. Used for glyphs, bars and the lyric highlight.</param>
     /// <param name="Surface">The same hue pulled down to the tonal band a page
     /// background lives in, so light text can sit on it.</param>
-    internal readonly record struct Palette(uint Accent, uint Surface);
+    /// <param name="Second">A second hue from the same sleeve, or 0 when the
+    /// sleeve yielded only one.</param>
+    internal readonly record struct Palette(uint Accent, uint Surface, uint Second = 0u);
 
     /// <summary>What a cover with nothing usable in it falls back to.</summary>
     internal static readonly Palette None = new(0x00000000u, 0x00000000u);
@@ -122,7 +124,67 @@ internal static class AlbumColorExtractor
 
         var surface = Hct.From(accentHct.Hue, accentHct.Chroma, SurfaceTone).ToInt();
 
-        return new Palette(accent, surface);
+        // The second hue, when the sleeve has one.
+        //
+        // Scorer already thins its output so no two entries sit within a shrinking
+        // hue distance of each other, so scored[1] is a genuinely different colour
+        // in the same picture - measured on the Evangelion sleeve it is the amber
+        // field, the red stripe and the teal, three hues. Taking only scored[0]
+        // and then rotating it with a Material style is what made the page look
+        // invented: a blue sleeve came back magenta at the middle of the gradient,
+        // a hue that sleeve does not contain.
+        var second = 0u;
+
+        for (var i = 1; i < scored.Count; i++)
+        {
+            if (!quantized.ContainsKey(scored[i]))
+            {
+                continue;
+            }
+
+            var candidate = Hct.FromInt(scored[i]);
+
+            if (candidate.Chroma < MinSecondChroma)
+            {
+                continue;
+            }
+
+            if (HueDistance(candidate.Hue, accentHct.Hue) < MinSecondHueGap)
+            {
+                continue;
+            }
+
+            second = scored[i];
+
+            break;
+        }
+
+        return new Palette(accent, surface, second);
+    }
+
+    /// <summary>
+    /// Below this chroma a second colour is a shade of the first, not a hue.
+    ///
+    /// A grey shadow inside a sleeve is technically a different representative and
+    /// would make a legitimate-looking second stop, but it adds no colour the
+    /// sleeve is recognised by.
+    /// </summary>
+    private const double MinSecondChroma = 18.0;
+
+    /// <summary>
+    /// How far apart two hues have to be before they read as two colours.
+    ///
+    /// 30 degrees: closer than that and a viewer sees one colour at two
+    /// brightnesses, which is what a single-hue gradient already does.
+    /// </summary>
+    private const double MinSecondHueGap = 30.0;
+
+    /// <summary>Shortest distance between two hues, in degrees, 0..180.</summary>
+    private static double HueDistance(double first, double second)
+    {
+        var delta = Math.Abs(first - second) % 360.0;
+
+        return delta > 180.0 ? 360.0 - delta : delta;
     }
 
     /// <summary>

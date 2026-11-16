@@ -3256,31 +3256,37 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <!-- Same three lines as before, at the reference's
-                             proportions rather than ours: the title is only a step
-                             above the artist, because a 34 against an 18 makes the
-                             page read as a heading with a caption under it instead
-                             of as one track. -->
+                        <!-- Title, then the artist, and nothing else.
+
+                             Measured on the QQ reference: the band under the title is
+                             22 px of ink at 0.98 background, and there is no third
+                             line at all until the lyric block starts 100 px lower. The
+                             page used to carry a third line (the album name, at 13 and
+                             tertiary), which is what made the header read as a metadata
+                             block rather than as a signature.
+
+                             The album is still on the page - it is the first line of
+                             the lyric column, and the album slice further down names
+                             the record. It is not repeated under the title. -->
                         <StackPanel
                             x:Name="MusicHeader"
                             Grid.Row="0"
-                            Spacing="2">
+                            Spacing="4">
                             <TextBlock
                                 x:Name="MusicTitle"
-                                FontSize="24"
+                                FontSize="26"
                                 FontWeight="SemiBold"
                                 TextTrimming="CharacterEllipsis"
                                 TextWrapping="NoWrap" />
                             <TextBlock
                                 x:Name="MusicArtist"
-                                FontSize="16"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                FontSize="15"
                                 TextTrimming="CharacterEllipsis"
                                 TextWrapping="NoWrap" />
                             <TextBlock
                                 x:Name="MusicAlbum"
                                 FontSize="13"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Visibility="Collapsed"
                                 TextTrimming="CharacterEllipsis"
                                 TextWrapping="NoWrap" />
                         </StackPanel>
@@ -3289,6 +3295,23 @@
                             Grid.Row="1"
                             MinHeight="160"
                             Margin="0,20,0,0">
+                            <!-- The lyric column, with its two ends dissolved.
+
+                                 WinUI 3 has no UIElement.OpacityMask, so the fade is
+                                 drawn rather than masked: two thin rectangles sit over
+                                 the list's top and bottom edges, each a gradient from
+                                 the page's own wall to transparent. Because the
+                                 backdrop behind them is the generated field and not a
+                                 flat colour, these read the field's current colour -
+                                 see ApplyLyricFades, which repaints them whenever the
+                                 gradient does.
+
+                                 Why not a per-row opacity by distance from the current
+                                 line: that dims the lines ABOVE the current one as
+                                 hard as the ones far below, so the reading position
+                                 has no light around it, and it makes the fade follow
+                                 the song rather than the box. The reference fades where
+                                 the list ends. -->
                             <ListView
                                 x:Name="MusicLyricsView"
                                 HorizontalAlignment="Stretch"
@@ -3297,6 +3320,8 @@
                                 BorderThickness="0"
                                 IsItemClickEnabled="True"
                                 ItemClick="MusicLyricsView_ItemClick"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                ScrollViewer.VerticalScrollBarVisibility="Hidden"
                                 SelectionMode="None"
                                 Visibility="Collapsed">
                                 <ListView.ItemContainerStyle>
@@ -3308,12 +3333,50 @@
                                         <Setter Property="HorizontalContentAlignment" Value="Left" />
                                         <Setter Property="MinHeight" Value="0" />
                                         <Setter Property="IsTabStop" Value="False" />
+
+                                        <!-- A row with no chrome of its own.
+
+                                             DefaultListViewItemStyle draws a hover
+                                             wash, a pressed wash and a selection bar.
+                                             A lyric line is not a row in that sense:
+                                             the reference has no frame around any
+                                             line, and a wash appearing under the
+                                             pointer turns the words into something to
+                                             click rather than to read. So the
+                                             container's own background is cleared and
+                                             the template is reduced to a bare content
+                                             presenter.
+
+                                             ScrollViewer.ChangingView is left alone -
+                                             this template only replaces the ITEM's
+                                             chrome, not the list's scroller, and a
+                                             first attempt that also replaced the
+                                             list template left a 2px dark sliver where
+                                             the scrollbar should have been. -->
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="UseSystemFocusVisuals" Value="False" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListViewItem">
+                                                    <Grid
+                                                        x:Name="Root"
+                                                        Background="Transparent"
+                                                        Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter
+                                                            Content="{TemplateBinding Content}"
+                                                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                                                    </Grid>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
                                     </Style>
                                 </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="local:LyricLine">
                                         <StackPanel
                                             Spacing="2"
+                                            Opacity="{x:Bind FadeOpacity, Mode=OneWay}"
                                             RenderTransformOrigin="0,0.5">
                                             <StackPanel.RenderTransform>
                                                 <ScaleTransform
@@ -3337,6 +3400,29 @@
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
+
+                            <!-- Where the column dissolves, top and bottom.
+
+                                 Two scrims rather than a mask, because WinUI 3 has
+                                 no UIElement.OpacityMask. Each is painted from the
+                                 FIELD's own colour at that end (ApplyLyricFades), so
+                                 the dissolve is into the wall rather than into grey.
+
+                                 Height 64 and IsHitTestVisible off: tall enough that
+                                 the ramp is not a visible band, and transparent to the
+                                 pointer so a lyric line under it still takes the click
+                                 that seeks. -->
+                            <Rectangle
+                                x:Name="MusicLyricsFadeTop"
+                                Height="64"
+                                VerticalAlignment="Top"
+                                IsHitTestVisible="False" />
+
+                            <Rectangle
+                                x:Name="MusicLyricsFadeBottom"
+                                Height="64"
+                                VerticalAlignment="Bottom"
+                                IsHitTestVisible="False" />
 
                             <TextBlock
                                 x:Name="MusicLyricsEmpty"

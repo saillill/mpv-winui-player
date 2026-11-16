@@ -125,6 +125,124 @@ public class MusicBackdropGradientTests
         Assert.That(MusicBackdropGradient.For(0x00000000u, darkTheme: true).IsEmpty, Is.True);
     }
 
+    /// <summary>
+    /// The field has to be made of hues the sleeve actually contains.
+    ///
+    /// This is the claim the page failed before: the gradient rotated the accent
+    /// through Material's TonalSpot, so a blue sleeve (hue 244) came back hue 304 -
+    /// magenta - at the middle stop, where the gradient is widest. A person looking
+    /// at the result says "that is not the colour of my album", and they are right:
+    /// the hue was not in the picture.
+    ///
+    /// Both shapes are checked, because they take different code paths: a sleeve
+    /// with one hue, and a sleeve with two. An earlier version of this test only
+    /// covered the single-hue case, and a rotated middle stop survived it.
+    /// </summary>
+    [Test]
+    public void EveryHueInTheFieldComesFromTheAccentItself()
+    {
+        var pairs = new (uint Accent, uint Second)[]
+        {
+            (Blue, 0u), (Red, 0u), (Green, 0u), (Orange, 0u),
+            (Blue, Red), (Green, Orange), (Blue, Green),
+        };
+
+        // The same hue must appear at ALL THREE stops, including the middle one,
+        // unless a second sleeve hue is in play - in which case the middle is
+        // between the two and still within reach of both.
+        foreach (var (accent, second) in pairs)
+        {
+            foreach (var dark in new[] { true, false })
+            {
+                var gradient = MusicBackdropGradient.For(accent, second, dark);
+                var accentHue = MaterialColorUtilities.ColorAppearance.Hct.FromInt(accent).Hue;
+                var secondHue = second == 0
+                    ? accentHue
+                    : MaterialColorUtilities.ColorAppearance.Hct.FromInt(second).Hue;
+
+                foreach (var stop in gradient.Stops)
+                {
+                    var hue = MaterialColorUtilities.ColorAppearance.Hct.FromInt(stop.Argb).Hue;
+
+                    var toAccent = Arc(hue, accentHue);
+                    var toSecond = Arc(hue, secondHue);
+
+                    // Within 12 degrees of one of the sleeve's two hues, or of the
+                    // arc between them. "60 degrees off the only hue" - what the
+                    // TonalSpot rotation produced - fails this.
+                    var arc = Arc(accentHue, secondHue);
+                    var withinArc = second != 0 && toAccent + toSecond <= arc + 24.0;
+
+                    Assert.That(toAccent < 12.0 || toSecond < 12.0 || withinArc, Is.True,
+                        $"accent {accent:X8} second {second:X8} ({dark}) produced a stop at "
+                        + $"hue {hue:F0}: {toAccent:F0} from the accent, {toSecond:F0} from "
+                        + $"the second hue, outside the {arc:F0}-degree arc between them");
+                }
+            }
+        }
+    }
+
+    /// <summary>Shortest distance between two hues, in degrees.</summary>
+    private static double Arc(double first, double second)
+    {
+        var delta = Math.Abs(first - second) % 360.0;
+
+        return delta > 180.0 ? 360.0 - delta : delta;
+    }
+
+    [Test]
+    public void ASecondHueIsUsedWhenTheSleeveHasOne()
+    {
+        // The Evangelion sleeve yields teal 175 and red 27 as two scored colours.
+        // Given both, the field should span them; given only the first, it must
+        // stay on that one hue rather than inventing a third.
+        const uint Teal = 0xFF37D3AEu;
+        const uint Red = 0xFFCF5645u;
+
+        var single = MusicBackdropGradient.For(Teal, darkTheme: true);
+        var paired = MusicBackdropGradient.For(Teal, Red, darkTheme: true);
+
+        Assert.That(single.IsEmpty, Is.False);
+        Assert.That(paired.IsEmpty, Is.False);
+
+        var singleHues = single.Stops
+            .Select(s => MaterialColorUtilities.ColorAppearance.Hct.FromInt(s.Argb).Hue)
+            .ToArray();
+
+        var pairedHues = paired.Stops
+            .Select(s => MaterialColorUtilities.ColorAppearance.Hct.FromInt(s.Argb).Hue)
+            .ToArray();
+
+        Assert.That(singleHues.Max() - singleHues.Min(), Is.LessThan(12.0),
+            "one accent should give one hue");
+
+        // With a second hue the middle stop moves onto it, so the spread is the
+        // distance between the two sleeve colours.
+        Assert.That(pairedHues.Max() - pairedHues.Min(), Is.GreaterThan(100.0),
+            $"a second hue of 148 degrees away produced a spread of only "
+            + $"{pairedHues.Max() - pairedHues.Min():F0} degrees");
+    }
+
+    [Test]
+    public void ThePairedFieldStillCarriesTextAtAaOrBetter()
+    {
+        // The second hue must not cost legibility: it is a different HUE, not a
+        // different tone, so the contrast ceiling is unchanged.
+        foreach (var dark in new[] { true, false })
+        {
+            var gradient = MusicBackdropGradient.For(Blue, Red, dark);
+            var text = dark ? 0xFFFFFFFFu : 0xFF000000u;
+
+            foreach (var stop in gradient.Stops)
+            {
+                Assert.That(
+                    LyricPalette.Contrast(text, stop.Argb),
+                    Is.GreaterThanOrEqualTo(Floor),
+                    $"dark={dark} stop {stop.Argb:X8}");
+            }
+        }
+    }
+
     [Test]
     public void TheStopsAreOpaqueAndInOrder(
         [ValueSource(nameof(Accents))] uint accent)

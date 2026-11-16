@@ -78,6 +78,17 @@ namespace mpv_winui.Domains.Playback
         public IReadOnlyList<LyricWord> Words { get; internal set; }
 
         /// <summary>
+        /// True for a credit row - "词：…", "曲：…" - which is shown but never
+        /// highlighted.
+        ///
+        /// The page's highlight follows the clock, so without this the opening of a
+        /// song lights up "作曲：米津玄師" in the accent colour while the first verse
+        /// sits dimmed around it. A credit is metadata that happens to have a
+        /// timestamp; it is not a line to sing.
+        /// </summary>
+        public bool IsCredit { get; internal init; }
+
+        /// <summary>
         /// Whether this line carries a translation, as something a template can
         /// bind to.
         ///
@@ -210,6 +221,87 @@ namespace mpv_winui.Domains.Playback
         /// and a large scale on a proportional list reflows every row.
         /// </summary>
         public double Scale => _isCurrent ? CurrentScale : 1.0;
+
+        /// <summary>
+        /// How far this line is from the one being sung, in rows, as an opacity.
+        ///
+        /// The reference lists fade with distance from the reading line instead of
+        /// using one dim value for "everything else". Measured on the QQ capture,
+        /// the implied ink alpha runs 0.89, 0.89, 0.89, 0.87, 0.71, 0.57, 0.31, 0.08
+        /// down the column - a continuous ramp, not two states. That ramp is what
+        /// makes the list read as depth rather than as a table with a highlighted
+        /// row.
+        ///
+        /// The floor is 0.12 rather than 0: a line at zero is a line the user cannot
+        /// see to scroll to, and the reference keeps its faintest row visible.
+        ///
+        /// Distance is written by <see cref="SetDistanceFromCurrent"/>; the list
+        /// itself only knows which line is current, and turning that into a ramp is
+        /// what the page does when the highlight moves.
+        /// </summary>
+        public double FadeOpacity => _distance < 0 ? 1.0 : FadeFor(_distance);
+
+        /// <summary>
+        /// The opacity a line <paramref name="rows"/> away from the current one is
+        /// drawn at.
+        ///
+        /// Measured off the QQ capture, whose implied ink alphas down the column are
+        /// 0.89, 0.89, 0.89, 0.87, 0.71, 0.57, 0.31, 0.08 at distances 0..7. Read as
+        /// a curve against distance from the reading line those become:
+        ///
+        ///     d0  1.00   the line being sung
+        ///     d1  0.92   the line above and the line below - barely dimmed
+        ///     d2  0.86
+        ///     d3  0.64
+        ///     d4  0.42
+        ///     d5  0.26
+        ///     d6+ 0.12   the floor
+        ///
+        /// The shape that matters is the plateau: the three lines around the reading
+        /// position stay nearly solid, and the fade only becomes obvious past three
+        /// rows. An earlier version dimmed from the very first row, which made the
+        /// whole column grey and left nothing bright around the line being sung.
+        ///
+        /// The floor is 0.12 rather than 0: a line at zero cannot be seen to scroll
+        /// to, and the reference keeps its faintest row visible.
+        /// </summary>
+        public static double FadeFor(int rows)
+        {
+            var fade = rows switch
+            {
+                <= 0 => 1.0,
+                1 => 0.92,
+                2 => 0.86,
+                3 => 0.64,
+                4 => 0.42,
+                5 => 0.26,
+                _ => 0.12,
+            };
+
+            return fade;
+        }
+
+        /// <summary>
+        /// How many rows this line sits from the one being sung: 0 on it, positive
+        /// below, negative above, and a large number when nothing is current.
+        /// </summary>
+        private int _distance = int.MinValue;
+
+        /// <summary>
+        /// Records how far this line is from the current one and, when that
+        /// changes, asks the template to redraw its opacity.
+        /// </summary>
+        public void SetDistanceFromCurrent(int distance)
+        {
+            if (_distance == distance)
+            {
+                return;
+            }
+
+            _distance = distance;
+
+            Raise(nameof(FadeOpacity));
+        }
 
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
@@ -402,145 +494,35 @@ namespace mpv_winui.Domains.Playback
                 yield return singles[0];
             }
         }
-
         /// <summary>
-        /// Parses LRC into timed lines, sorted by time.
+        /// Parses a sheet into rows the page can render.
         ///
-        /// Handles the shapes that actually occur:
-        ///   [mm:ss.xx]line                 one stamp per line
-        ///   [mm:ss.xx][mm:ss.xx]line       several stamps sharing one line (a
-        ///                                  chorus repeated later)
-        ///   [mm:ss.xx]original             two lines on the same stamp are the
-        ///   [mm:ss.xx]translation          original and its translation
-        ///   [mm:ss.xx]&lt;mm:ss.xx&gt;word&lt;mm:ss.xx&gt;word
-        ///                                  A2: word timings inside the line
-        ///
-        /// Metadata tags ([ar:], [ti:], [offset:]) are read only for the offset -
-        /// the rest are already available from the file's own tags, and the
-        /// caller shows those.
+        /// The stamp arithmetic and the translation pairing live in
+        /// <see cref="LyricsParser"/>, which is a pure function over a string and is
+        /// therefore covered by tests; that split exists because a real file - QQ
+        /// Music's six-digit <c>[000600]</c> stamps - used to parse into nothing at all.
+        /// What stays here is the one part that needs this file's own types: the A2
+        /// word timings, which become <see cref="LyricWord"/> values.
         /// </summary>
         internal static IReadOnlyList<LyricLine> Parse(string text)
         {
-            var pending = new List<(string Text, TimeSpan Time, IReadOnlyList<LyricWord> Words)>();
+            var rows = LyricsParser.Parse(text);
 
-            var offsetMs = 0;
+            var lines = new List<LyricLine>(rows.Count);
 
-            foreach (var raw in text.Split('\n'))
+            foreach (var row in rows)
             {
-                var line = raw.Trim('\r', ' ', '\t');
+                var content = row.Text;
 
-                if (line.Length == 0)
+                // A2 word timings are read from the body, which the pure parser
+                // passes through untouched: it has no reason to know about them,
+                // and stripping them there would make its output lossy.
+                var words = TryReadWordTimings(ref content, offsetMs: 0);
+
+                lines.Add(new LyricLine(content, row.Time, default, row.Translation)
                 {
-                    continue;
-                }
-
-                if (line.StartsWith("[offset:", StringComparison.OrdinalIgnoreCase))
-                {
-                    var value = line[8..].TrimEnd(']').Trim();
-
-                    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedOffset))
-                    {
-                        // LRC's offset is "shift the lyrics by this many ms", so a
-                        // positive value means the words come EARLIER than the
-                        // stamp says.
-                        offsetMs = -parsedOffset;
-                    }
-
-                    continue;
-                }
-
-                var stamps = new List<TimeSpan>();
-
-                var rest = line;
-
-                while (rest.StartsWith('['))
-                {
-                    var close = rest.IndexOf(']');
-
-                    if (close < 0)
-                    {
-                        break;
-                    }
-
-                    var inner = rest[1..close];
-
-                    if (TryParseStamp(inner, out var stamp))
-                    {
-                        stamps.Add(stamp);
-                    }
-
-                    rest = rest[(close + 1)..];
-                }
-
-                if (stamps.Count == 0)
-                {
-                    // Untimed line: keep the text, but with no time it cannot be
-                    // highlighted. Skipped only when the file has timestamps at
-                    // all - see the caller, which decides between timed and flat
-                    // presentation from the first parsed line.
-                    continue;
-                }
-
-                var content = rest.Trim();
-
-                if (content.Length == 0)
-                {
-                    // A bare stamp is a deliberate blank line in the lyric; keep
-                    // it as an empty row so the spacing of the song survives.
-                    content = string.Empty;
-                }
-
-                var words = TryReadWordTimings(ref content, offsetMs);
-
-                foreach (var stamp in stamps)
-                {
-                    var shifted = stamp + TimeSpan.FromMilliseconds(offsetMs);
-
-                    pending.Add((
-                        content,
-                        shifted < TimeSpan.Zero ? TimeSpan.Zero : shifted,
-                        words));
-                }
-            }
-
-            pending.Sort((a, b) => a.Time.CompareTo(b.Time));
-
-            return CollapseTranslations(pending);
-        }
-
-        /// <summary>
-        /// Pairs each original line with the translation that shares its stamp.
-        ///
-        /// The convention comes from the sites that export lyric files: two rows,
-        /// identical timestamp, original first. It is a guess when the file has two
-        /// rows that genuinely start together and are not a translation - but that
-        /// is rare enough, and a duplicated time is otherwise indistinguishable
-        /// from a mis-typed file, so pairing them is the better failure.
-        /// </summary>
-        private static List<LyricLine> CollapseTranslations(
-            List<(string Text, TimeSpan Time, IReadOnlyList<LyricWord> Words)> pending)
-        {
-            var lines = new List<LyricLine>(pending.Count);
-
-            for (var i = 0; i < pending.Count; i++)
-            {
-                var current = pending[i];
-
-                string? translation = null;
-
-                if (i + 1 < pending.Count
-                    && pending[i + 1].Time == current.Time
-                    && pending[i + 1].Words.Count == 0
-                    && current.Words.Count == 0)
-                {
-                    translation = pending[i + 1].Text;
-
-                    i++;
-                }
-
-                lines.Add(new LyricLine(current.Text, current.Time, default, translation)
-                {
-                    Words = current.Words,
+                    Words = words,
+                    IsCredit = row.IsCredit,
                 });
             }
 
@@ -595,7 +577,7 @@ namespace mpv_winui.Domains.Playback
                     break;
                 }
 
-                if (!TryParseStamp(content[(open + 1)..close], out var stamp))
+                if (!LyricsParser.TryParseStamp(content[(open + 1)..close], out var stamp))
                 {
                     builder.Append(content, index, close - index + 1);
 
@@ -640,52 +622,6 @@ namespace mpv_winui.Domains.Playback
             }
 
             return words;
-        }
-
-        /// <summary>Parses mm:ss, mm:ss.x, mm:ss.xx or mm:ss.xxx.</summary>
-        private static bool TryParseStamp(string inner, out TimeSpan value)
-        {
-            value = default;
-
-            var colon = inner.IndexOf(':');
-
-            if (colon <= 0)
-            {
-                return false;
-            }
-
-            if (!int.TryParse(inner[..colon], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes))
-            {
-                return false;
-            }
-
-            var secondsPart = inner[(colon + 1)..];
-
-            var fraction = 0.0;
-
-            var dot = secondsPart.IndexOf('.');
-
-            if (dot >= 0)
-            {
-                var fracText = secondsPart[(dot + 1)..];
-
-                secondsPart = secondsPart[..dot];
-
-                if (fracText.Length > 0
-                    && int.TryParse(fracText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var frac))
-                {
-                    fraction = frac / Math.Pow(10, fracText.Length);
-                }
-            }
-
-            if (!int.TryParse(secondsPart, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
-            {
-                return false;
-            }
-
-            value = TimeSpan.FromSeconds(minutes * 60 + seconds + fraction);
-
-            return true;
         }
 
         /// <summary>

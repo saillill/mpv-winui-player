@@ -277,6 +277,7 @@ namespace mpv_winui.Domains.Playback
         private BackdropGradient CurrentGradient() =>
             MusicBackdropGradient.For(
                 _palette.Accent,
+                _palette.Second,
                 LyricPalette.Luminance(PackColor(ThemeColor("MpvMusicPageBrush"))) < LyricPalette.NeutralCrossover);
 
         /// <summary>
@@ -456,6 +457,10 @@ namespace mpv_winui.Domains.Playback
 
                 _gradient = gradient;
 
+                // The scrims follow the field, and an empty field means the flat page
+                // shows through them.
+                ApplyLyricFades();
+
                 return;
             }
 
@@ -478,6 +483,11 @@ namespace mpv_winui.Domains.Playback
             _washOnAlt = !_washOnAlt;
 
             _gradient = gradient;
+
+            // The scrims are painted from the field's own two extreme stops, so they
+            // have to be repainted whenever it changes - otherwise the top of the
+            // column dissolves into the previous track's colour.
+            ApplyLyricFades();
 
             // Bumped before either branch, so a completion left over from an earlier
             // fade can never match. The instant branch needs it too: a theme flip
@@ -552,12 +562,12 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            // MusicHost already sits in the shell row above the control bar, so its
-            // measured height is the stage. Subtracting the bar a second time made
-            // the sleeve 249 instead of 301 at this window size, which is why it
-            // read as a thumbnail beside the text rather than as the other half of
-            // the page.
-            var layout = MusicStageLayout.Compute(width, height);
+            // The sleeve's height fraction was measured against the WINDOW, not
+            // against this content area, and the difference is a fifth of the
+            // sleeve: at 1600x852 the stage is 688, so using it as the base gave a
+            // 299 sleeve where both reference players show 377. See
+            // MusicStageLayout for the measurements.
+            var layout = MusicStageLayout.Compute(width, height, WindowHeight());
 
             if (layout == StageLayout.Empty)
             {
@@ -572,6 +582,28 @@ namespace mpv_winui.Domains.Playback
 
             MusicStage.ColumnSpacing = layout.Gap;
 
+        }
+
+        /// <summary>
+        /// The window's height in DIP, transport bar and title row included.
+        ///
+        /// Read from the XamlRoot rather than from the shell's own rectangles: what
+        /// the layout needs is the number the reference's sleeve was measured
+        /// against, which is the window, and the XamlRoot is the only element on this
+        /// page that spans it. Falls back to the content area when the root is not
+        /// available - that is the old, slightly-too-small answer, which is a better
+        /// failure than dividing by zero during the first measure pass.
+        /// </summary>
+        private double WindowHeight()
+        {
+            var scale = XamlRoot?.RasterizationScale ?? 1.0;
+
+            if (scale > 0)
+            {
+                return _appWindow.Size.Height / scale;
+            }
+
+            return MusicHost.ActualHeight;
         }
 
         /// <summary>
@@ -651,8 +683,7 @@ namespace mpv_winui.Domains.Playback
         /// solver instead.
         /// </summary>
         private void ApplyLyricColors()
-        {
-            // The theme colour has to be the live one, not the palette's own default.
+        {            // The theme colour has to be the live one, not the palette's own default.
             //
             // LyricPalette.WallLuminance defaults its third argument to the dark page
             // colour, so in the light theme every wall was blended toward a near-black
@@ -685,6 +716,21 @@ namespace mpv_winui.Domains.Playback
 
             MusicAlbumMoreHeading.Foreground = quiet;
 
+            // The four roles that used to keep a framework brush.
+            //
+            // TextFillColorSecondaryBrush and TextFillColorTertiaryBrush are solved
+            // against the app's own grey surface, and this page is not that surface:
+            // composited over the gradient's worst stop they measure 3.88 and 2.59:1
+            // in the light theme. Two of these are plain text blocks and go through
+            // the same solver as the rest of the page; the other two live inside data
+            // templates and are reached by walking the realised rows, because the
+            // template binds nothing a brush could be pushed into.
+            MusicLyricsEmpty.Foreground = quiet;
+
+            MusicUpNextEmpty.Foreground = quiet;
+
+            ApplyTemplateCaptions(quiet);
+
             if (_lyrics.Count == 0)
             {
                 return;
@@ -697,6 +743,116 @@ namespace mpv_winui.Domains.Playback
                 line.ActiveForeground = current;
 
                 line.InactiveForeground = quiet;
+            }
+        }
+
+        /// <summary>
+        /// Retires the two scrims that used to dissolve the lyric column's ends.
+        ///
+        /// They are kept in the tree, collapsed, rather than deleted from the XAML:
+        /// they are named elements this page already reaches for, and a build that
+        /// silently lost them would be a layout change nobody asked for.
+        ///
+        /// Why they are retired: two attempts at painting a gradient over the list's
+        /// ends both drew a visible horizontal band. The field behind the reading
+        /// column is not one colour, so a solid-to-clear rectangle laid over it
+        /// differs from what is under it near the opaque end, and the eye finds that
+        /// edge at once. The QQ reference has no such band because it fades the TEXT.
+        ///
+        /// The fade is the rows' own opacity: <see cref="RefreshLyricDistances"/>
+        /// writes each line's distance from the reading position and
+        /// <see cref="LyricLine.FadeOpacity"/> answers with the alpha the reference's
+        /// own measured ramp asked for.
+        /// </summary>
+        private void ApplyLyricFades()
+        {
+            MusicLyricsFadeTop.Visibility = Visibility.Collapsed;
+
+            MusicLyricsFadeBottom.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Tells every lyric line how far it is from the reading position.
+        ///
+        /// O(n) once per line change - not per position tick, which is what the old
+        /// linear scan cost. The whole sheet is rewritten rather than the two rows
+        /// that changed, because a distance is relative to the current line: moving
+        /// the highlight changes every row's value.
+        ///
+        /// Nothing current yet means -1 for all of them, which
+        /// <see cref="LyricLine.FadeOpacity"/> reads as "no fade": before the first
+        /// timestamp there is no reading position to be far from.
+        /// </summary>
+        private void RefreshLyricDistances(int current)
+        {
+            for (var i = 0; i < _lyrics.Count; i++)
+            {
+                _lyrics[i].SetDistanceFromCurrent(current < 0 ? -1 : Math.Abs(i - current));
+            }
+        }
+
+        /// <summary>
+        /// Paints the duration captions inside the two suggestion templates.
+        ///
+        /// These are the two text roles the solver could not reach by name: they are
+        /// DataTemplate children, so there is no field to assign and no named element
+        /// to look up. The container is walked instead, on the realised rows only -
+        /// which is correct, because an unrealised row is not on screen to be read.
+        ///
+        /// Called from <see cref="ApplyLyricColors"/>, which runs on a cover change
+        /// and on a theme change. A row that scrolls into view later would carry the
+        /// template's own brush until the next of those; these lists are capped at
+        /// 220 DIP and hold a handful of rows, so the window is small.
+        /// </summary>
+        private void ApplyTemplateCaptions(Brush brush)
+        {
+            PaintTemplateCaptions(MusicUpNextView, brush);
+
+            PaintTemplateCaptions(MusicAlbumMoreView, brush);
+        }
+
+        private static void PaintTemplateCaptions(ListView list, Brush brush)
+        {
+            if (list.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
+            for (var i = 0; i < list.Items.Count; i++)
+            {
+                if (list.ContainerFromIndex(i) is not DependencyObject row)
+                {
+                    continue;
+                }
+
+                foreach (var text in Descendants(row).OfType<TextBlock>())
+                {
+                    // The title is the first column and keeps the page's own colour;
+                    // only the trailing caption is dimmed. They are told apart by the
+                    // grid column the template placed them in.
+                    if (Grid.GetColumn(text) == 1)
+                    {
+                        text.Foreground = brush;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Every visual descendant, depth first.</summary>
+        private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+        {
+            var count = VisualTreeHelper.GetChildrenCount(root);
+
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+
+                yield return child;
+
+                foreach (var deeper in Descendants(child))
+                {
+                    yield return deeper;
+                }
             }
         }
 
@@ -941,7 +1097,7 @@ namespace mpv_winui.Domains.Playback
             // Subtracting here makes the words wait with the audio.
             var position = positionSeconds - AppContext.AppSetting.AudioDelay;
 
-            var index = LyricIndex.FindLastAtOrBefore(_lyricSeconds, position);
+            var index = NextSingableIndex(LyricIndex.FindLastAtOrBefore(_lyricSeconds, position));
 
             if (index == _currentLyricIndex)
             {
@@ -954,6 +1110,8 @@ namespace mpv_winui.Domains.Playback
             }
 
             _currentLyricIndex = index;
+
+            RefreshLyricDistances(index);
 
             if (index < 0)
             {
@@ -970,6 +1128,30 @@ namespace mpv_winui.Domains.Playback
                 : (int?)null;
 
             ScrollLyricsTo(index, SpringParams.ForInterval(interval));
+        }
+
+        /// <summary>
+        /// Moves a hit on a credit row to the next row that is actually sung.
+        ///
+        /// The credits sit at the top of the sheet with real timestamps, so the clock
+        /// lands on them for the first half-minute of every song and they would take
+        /// the highlight. Skipping forward keeps them visible - the reference shows
+        /// them - while leaving the accent colour to the words.
+        ///
+        /// A sheet made only of credits resolves to -1, which the caller already
+        /// treats as "nothing is current".
+        /// </summary>
+        private int NextSingableIndex(int index)
+        {
+            for (var i = index; i >= 0 && i < _lyrics.Count; i++)
+            {
+                if (!_lyrics[i].IsCredit)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>

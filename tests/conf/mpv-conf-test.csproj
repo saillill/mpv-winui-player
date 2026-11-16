@@ -85,6 +85,12 @@
              pure function over a sorted double[] and the page only carries the
              array. Ties matter here: a translated pair shares a timestamp. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\LyricIndex.cs" Link="Player\Audio\LyricIndex.cs" />
+        <!-- The LRC parser. Linked because the shapes that matter are the ones
+             files actually contain, and one of them - QQ Music's six-digit
+             [000600] - was found by a user's own file yielding zero timed lines.
+             LyricsLoader itself touches the file system and WinUI, so the parsing
+             is a pure function over a string and lives beside it. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\LyricsParser.cs" Link="Player\LyricsParser.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,
              its state file and script-opts. Linked for the usual reason: the

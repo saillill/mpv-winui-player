@@ -88,7 +88,37 @@ internal static class MusicBackdropGradient
     /// <param name="accentArgb">The scored accent from
     /// <see cref="AlbumColorExtractor"/>, or 0 when there was none.</param>
     /// <param name="darkTheme">Which tonal band the page is currently on.</param>
-    internal static BackdropGradient For(uint accentArgb, bool darkTheme)
+    internal static BackdropGradient For(uint accentArgb, bool darkTheme) =>
+        For(accentArgb, secondArgb: 0u, darkTheme);
+
+    /// <summary>
+    /// The gradient for a sleeve, using the two hues the sleeve actually contains.
+    /// </summary>
+    /// <param name="accentArgb">The scored accent.</param>
+    /// <param name="secondArgb">A second scored hue from the same sleeve, or 0
+    /// when it yielded only one.</param>
+    /// <param name="darkTheme">Which tonal band the page is currently on.</param>
+    /// <remarks>
+    /// **The hues are the sleeve's own, and that is the whole point.** An earlier
+    /// version built the field from Material's TonalSpot scheme, which rotates the
+    /// accent into three related hues - and that rotation is what made the page
+    /// look invented. MEASURED: a blue sleeve at hue 244 produced a middle stop at
+    /// hue 304, i.e. magenta, at the offset where the gradient is widest; a teal
+    /// sleeve at 175 produced a middle stop at 236, i.e. blue-violet. Neither hue
+    /// exists anywhere in the artwork the user is looking at, so the field reads as
+    /// somebody else's colour scheme.
+    ///
+    /// With two scored colours the field simply spans them: the first hue at one
+    /// end, the second at the other, their mix at the middle. With one, all three
+    /// stops are that hue and the field is a brightness ramp - which is what a
+    /// single-colour sleeve should give.
+    ///
+    /// Chroma is capped rather than taken raw. A scored colour can sit at chroma 60,
+    /// and a 60-chroma field behind text is a wall of paint; the reference players
+    /// keep the field noticeably greyer than the artwork. Cap, not scale, so a
+    /// muted sleeve keeps its own mutedness instead of being pushed up to the cap.
+    /// </remarks>
+    internal static BackdropGradient For(uint accentArgb, uint secondArgb, bool darkTheme)
     {
         if (accentArgb == 0)
         {
@@ -105,20 +135,28 @@ internal static class MusicBackdropGradient
             return BackdropGradient.Empty;
         }
 
-        var palette = CorePalette.Of(accentArgb, Style.TonalSpot);
+        var second = secondArgb == 0 ? null : Hct.FromInt(secondArgb);
+
+        if (second is { } candidate
+            && (candidate.Chroma < LyricPalette.MinAccentChroma
+                || HueDistance(candidate.Hue, accent.Hue) < MinSecondHueGap))
+        {
+            // Not a second colour: either a grey, or the same hue again.
+            second = null;
+        }
 
         var stops = darkTheme
             ? new[]
             {
-                new GradientStop(0.0, Opaque(palette.Primary.Tone(DarkDark))),
-                new GradientStop(MiddleOffset, Opaque(palette.Tertiary.Tone(DarkMiddle))),
-                new GradientStop(1.0, Opaque(palette.Secondary.Tone(DarkBright))),
+                new GradientStop(0.0, AtTone(accent, DarkDark)),
+                new GradientStop(MiddleOffset, AtTone(accent, DarkMiddle)),
+                new GradientStop(1.0, AtTone(second ?? accent, DarkBright)),
             }
             : new[]
             {
-                new GradientStop(0.0, Opaque(palette.Primary.Tone(LightBright))),
-                new GradientStop(MiddleOffset, Opaque(palette.Tertiary.Tone(LightMiddle))),
-                new GradientStop(1.0, Opaque(palette.Secondary.Tone(LightDark))),
+                new GradientStop(0.0, AtTone(accent, LightBright)),
+                new GradientStop(MiddleOffset, Middle(accent, second, LightMiddle)),
+                new GradientStop(1.0, AtTone(second ?? accent, LightDark)),
             };
 
         var darkest = double.MaxValue;
@@ -133,6 +171,87 @@ internal static class MusicBackdropGradient
         }
 
         return new BackdropGradient(stops, darkest, brightest);
+    }
+
+    /// <summary>
+    /// How far apart two hues must be to be treated as two colours.
+    ///
+    /// The same 30 degrees the extractor uses, restated here because this file is
+    /// the one that decides what the field looks like, and it must not depend on
+    /// the caller having applied the rule.
+    /// </summary>
+    private const double MinSecondHueGap = 30.0;
+
+    /// <summary>
+    /// The highest chroma a field stop may carry.
+    ///
+    /// 22, measured off the reference rather than guessed. The QQ capture's
+    /// background has a saturation median of 28 and peaks at 39; our first attempt
+    /// with a cap of 40 measured median 57 and peaked at 97, which reads as a wash
+    /// of paint rather than as light in the room. The sleeve itself stays as
+    /// saturated as it is - only the field behind the words is held back.
+    /// </summary>
+    private const double MaxFieldChroma = 22.0;
+
+    /// <summary>One hue at one tone, with the field's chroma ceiling applied.</summary>
+    private static uint AtTone(MaterialColorUtilities.ColorAppearance.Hct color, uint tone) =>
+        Opaque(MaterialColorUtilities.ColorAppearance.Hct
+            .From(color.Hue, Math.Min(color.Chroma, MaxFieldChroma), tone)
+            .ToInt());
+
+    /// <summary>
+    /// The middle stop: between the two hues, and between their tones.
+    ///
+    /// Taking the average hue would be wrong across the 0/360 seam and wrong in
+    /// spirit too - a hue halfway between teal and red is a muddy brown nobody sees
+    /// in the sleeve. So the middle stop walks the SECOND hue only when there is
+    /// one, and otherwise stays on the first. The spread between the ends is what
+    /// carries the two-colour read; the middle is where they meet.
+    /// </summary>
+    private static uint Middle(
+        MaterialColorUtilities.ColorAppearance.Hct accent,
+        MaterialColorUtilities.ColorAppearance.Hct? second,
+        uint tone)
+    {
+        if (second is not { } other)
+        {
+            return AtTone(accent, tone);
+        }
+
+        // Halfway along the shorter arc, in the direction the two hues are apart.
+        var delta = other.Hue - accent.Hue;
+
+        if (delta > 180.0)
+        {
+            delta -= 360.0;
+        }
+        else if (delta < -180.0)
+        {
+            delta += 360.0;
+        }
+
+        var hue = accent.Hue + (delta * 0.5);
+
+        if (hue < 0)
+        {
+            hue += 360.0;
+        }
+        else if (hue >= 360.0)
+        {
+            hue -= 360.0;
+        }
+
+        var chroma = Math.Min(Math.Max(accent.Chroma, other.Chroma), MaxFieldChroma);
+
+        return Opaque(MaterialColorUtilities.ColorAppearance.Hct.From(hue, chroma, tone).ToInt());
+    }
+
+    /// <summary>Shortest distance between two hues, in degrees, 0..180.</summary>
+    private static double HueDistance(double first, double second)
+    {
+        var delta = Math.Abs(first - second) % 360.0;
+
+        return delta > 180.0 ? 360.0 - delta : delta;
     }
 
     private static uint Opaque(uint argb) => argb | 0xFF000000u;
