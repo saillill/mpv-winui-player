@@ -75,6 +75,11 @@
         <!-- Lyric text colours are chosen from the measured wall brightness, so the
              contrast ladder can be asserted without a window. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\LyricPalette.cs" Link="Player\Audio\LyricPalette.cs" />
+        <!-- The music page's colour field. Linked for the usual reason: the whole
+             reason it replaced a blurred cover is arithmetic rather than taste -
+             an HCT tone fixes a stop's luminance, so "does white text clear 4.5:1
+             here" is a question with an answer before a pixel is drawn. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\MusicBackdropGradient.cs" Link="Player\Audio\MusicBackdropGradient.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,
              its state file and script-opts. Linked for the usual reason: the

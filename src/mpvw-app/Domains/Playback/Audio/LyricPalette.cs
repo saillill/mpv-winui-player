@@ -52,13 +52,24 @@ namespace mpv_winui.Domains.Playback.Audio
         /// Luminance at which black and white are equally far from the wall. Below
         /// it a wall wants light words, above it dark ones.
         /// </summary>
-        private const double NeutralCrossover = 0.179;
+        /// <remarks>
+        /// Read from outside this class by the backdrop gradient, which asks the
+        /// same question of the page colour ("is this a dark page?") when it
+        /// decides which tonal band to paint. Internal rather than public because
+        /// it is a threshold, not an API.
+        /// </remarks>
+        internal const double NeutralCrossover = 0.179;
 
         /// <summary>
         /// Below this HCT chroma an accent is a grey in disguise; using it would
         /// paint the active line the same colour as the inactive ones.
         /// </summary>
-        private const double MinAccentChroma = 10.0;
+        /// <remarks>
+        /// The backdrop gradient applies the same rule to the same accent: a grey
+        /// sleeve yields no field to tint from. Shared rather than copied so the
+        /// two cannot drift apart on what "grey" means.
+        /// </remarks>
+        internal const double MinAccentChroma = 10.0;
 
         /// <summary>
         /// Picks the pair. <paramref name="wallLuminance"/> is the WCAG relative
