@@ -21,6 +21,11 @@
 `ControlNormalAnimationDuration`（常量名见 `MotionTokens.cs:68,70,72`），
 不要写毫秒字面量。
 
+另有一个不进三档体系的时长：`BackdropCrossFadeMs = 450`，**只用于整页图层交叉淡入**
+（音乐页的背景色场、封面图各一层）。它不是控件动效，没有对应的框架主题资源键，也不该
+被别处借用：250 ms 下旧的整页照片在新的淡到一半时仍然看得清，读作"两张图叠着"而不是
+"一张化成另一张"。
+
 ### 1.2 曲线（`MotionEasing.cs`，控制点定义在 `MotionTokens.cs`）
 
 | 名称 | cubic-bezier | 用途 |
@@ -133,6 +138,7 @@ return enabled;
 | `PanelReveal` / `PanelConceal` | Move / Exit | 167 / 83 | 1 / 1 |
 | `SoftenDropdown` | — | — | 1 |
 | `DropdownEnter` | Enter | 250 | **0**（仅被 `SoftenDropdown` 内部调用） |
+| `CrossFade` | Linear | 450 | 2（音乐页的背景色场与封面） |
 | `Reset` | — | — | 9 |
 
 `PosterEnter` 是**一个名字而不是两处调相同参数**：库网格与设置列表都调它，

@@ -20,7 +20,7 @@
 
 | 类型 | 成员 | 谁在用 |
 |---|---|---|
-| `MotionBehaviors` | `FadeIn(element)` / `Reset(element)` | 库切换、页面过渡 |
+| `MotionBehaviors` | `FadeIn(element)` / `Reset(element)` / `CrossFade(incoming, outgoing, duration)` | 库切换、页面过渡、音乐页图层换图 |
 | `MotionGate` | `AnimationsEnabled` | 所有行为内部判定 |
 | `MotionTokens` | 静态字段 | XAML 通过 `{StaticResource}` 或代码读取 |
 

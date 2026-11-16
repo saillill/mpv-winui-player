@@ -221,6 +221,57 @@ public static class MotionBehaviors
             completed);
     }
 
+    // ----------------------------------------------------------- layer swaps
+
+    /// <summary>
+    /// One element replacing another in place: the incoming fades 0 to 1 while
+    /// the outgoing fades to 0, over the same duration, so the combined opacity
+    /// across the pair stays near 1 and the page underneath never shows through.
+    ///
+    /// Both elements keep XAML <c>Opacity</c> = 1; only the composition value
+    /// moves, as everywhere else in this file. The outgoing element is left at
+    /// opacity 0 when this returns, so the caller collapses it in
+    /// <paramref name="completed"/> - which is also where it should drop the
+    /// stale brush or bitmap.
+    /// </summary>
+    public static void CrossFade(
+        UIElement incoming,
+        UIElement outgoing,
+        TimeSpan duration,
+        Action? completed = null)
+    {
+        var inVisual = VisualOf(incoming);
+        var outVisual = VisualOf(outgoing);
+        var compositor = inVisual.Compositor;
+
+        if (!MotionGate.Resolve())
+        {
+            // Stay a swap, drop the dissolve: arriving beats arriving fast.
+            inVisual.StopAnimation(Opacity);
+            outVisual.StopAnimation(Opacity);
+            inVisual.Opacity = 1f;
+            outVisual.Opacity = 0f;
+            completed?.Invoke();
+            return;
+        }
+
+        inVisual.StopAnimation(Opacity);
+        outVisual.StopAnimation(Opacity);
+
+        Batch(
+            compositor,
+            () =>
+            {
+                inVisual.StartAnimation(
+                    Opacity,
+                    Scalar(compositor, 0f, 1f, duration, MotionEasing.Linear(compositor), TimeSpan.Zero));
+                outVisual.StartAnimation(
+                    Opacity,
+                    Scalar(compositor, outVisual.Opacity, 0f, duration, MotionEasing.Linear(compositor), TimeSpan.Zero));
+            },
+            completed);
+    }
+
     // -------------------------------------------------------------- entrances
 
     /// <summary>

@@ -14,6 +14,11 @@ namespace mpv_winui.Infrastructure.Motion;
 /// that composition animations built from here use. No third value exists, and
 /// nothing in this app should invent one.
 ///
+/// The single exception is <see cref="BackdropCrossFadeMs"/>: a cross-fade
+/// between two full-page layers is a different kind of event from a control
+/// changing state, and at 250 ms the outgoing picture is still legible when the
+/// incoming one is half up.
+///
 /// Easing is expressed as the four official cubic bezier curves. They are kept
 /// as raw control points rather than as ready-made easing functions because an
 /// <c>EasingFunction</c> belongs to the <c>Compositor</c> that created it -
@@ -40,11 +45,24 @@ public static class MotionTokens
     /// <summary>250 ms. Reserved for page-level surfaces.</summary>
     public const double LongMs = 250;
 
+    /// <summary>
+    /// 450 ms. A background swap: long enough that two different covers read as
+    /// one thing dissolving into another rather than as a cut, short enough that
+    /// a track skipped quickly does not stack two fades on top of each other.
+    ///
+    /// The one duration outside the Fluent three. It is deliberately not named
+    /// after a framework key the way the three above are: nothing in XAML uses
+    /// it, because the layers it moves are painted from code.
+    /// </summary>
+    public const double BackdropCrossFadeMs = 450;
+
     public static TimeSpan Short => TimeSpan.FromMilliseconds(ShortMs);
 
     public static TimeSpan Medium => TimeSpan.FromMilliseconds(MediumMs);
 
     public static TimeSpan Long => TimeSpan.FromMilliseconds(LongMs);
+
+    public static TimeSpan BackdropCrossFade => TimeSpan.FromMilliseconds(BackdropCrossFadeMs);
 
     // Cubic bezier control points, in the CSS order the Fluent spec states
     // them: (x1, y1) then (x2, y2).
