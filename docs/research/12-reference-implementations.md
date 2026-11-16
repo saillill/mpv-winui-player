@@ -561,8 +561,9 @@ mpv 从文件标签读曲名/艺术家/封面，无羁的做法（借壳 `MediaP
 src/mpvw-app/
   Domains/Playback/Audio/        # 纯 BCL，可被 tests/conf 覆盖（现状已如此）
     AlbumColorExtractor.cs       # MCU 取色（保持）
-    CoverBackdrop.cs             # Win2D 模糊 + 按列测墙（保持）
+    MusicBackdropGradient.cs     # 生成式渐变（纯 BCL，tone 锁定亮度）
     LyricPalette.cs              # 对比度求解（保持）
+    LyricIndex.cs                # 当前行的二分查找（纯 BCL）
     LyricSpring.cs               # 弹簧（保持）
     MusicStageLayout.cs          # 版式算术（保持）
   Domains/Playback/Integration/  # ← 建议新增（照着 Wiina.Core 的边界）
@@ -574,6 +575,13 @@ src/mpvw-app/
 
 理由：wiina 的 `Wiina.Core` 对 WinRT 零引用、纯规则可单测，而我们的 `tests/conf/mpv-conf-test.csproj` 是 `net10.0`（无 Windows 目标），
 **任何要进单测的新文件必须纯 BCL**——这条边界两边完全一致，可以照抄结构而不抄代码。
+
+> **2026-11-16 更新**：模糊封面墙与 0.42 压暗已被生成式渐变取代（`MusicBackdropGradient.cs`），
+> `CoverBackdrop.cs` 与 Win2D 依赖同时移除；`ApplyLyricColors` 的「按列测墙」(`ReadingColumnWorst`) 也一并删除。
+> 理由是算术的而不是审美的：实测墙区亮度跨度 0.0213–0.1944，白字在亮端只有 4.30:1、黑字在暗端只有 1.43:1，
+> 任何单一文字色都过不了 AA；渐变的每个停止点亮度由 HCT tone 直接决定，最亮端钉在 tone 44（白字 5.57:1）。
+> 上面 §5.2 第 7 条提到的 `MusicBackdropScrim.Opacity` 已不存在，主题重算改为 `ActualThemeChanged` 重画渐变与文字。
+> 第 4 条「歌词索引改二分」已落地（`LyricIndex.cs`）。
 
 ---
 
