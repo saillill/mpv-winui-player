@@ -281,6 +281,14 @@ namespace mpv_winui.Domains.Playback
             AppContext.GetGpuAdapters = null;
             AppContext.SettingChanged -= AppContext_SettingChanged;
             AppContext.LanguageChanged -= AppContext_LanguageChanged;
+
+            // A static event, so this one is not optional: the delegate captures the
+            // page, and an unsubscribed static event would root every page instance
+            // the frame has ever created. The handler guards on _tornDown, so the
+            // only symptom would be memory - which is exactly the kind that never
+            // gets noticed.
+            MotionGate.Changed -= MpvPlayerPage_MotionGateChanged;
+
             CleanupDisplayInfo();
             CleanupPlaylistRefresh();
             TeardownLibrary();

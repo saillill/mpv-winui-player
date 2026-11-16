@@ -3147,21 +3147,11 @@
                  It covers the video layer exactly like LibraryHost does, so
                  neither ever unmounts the SwapChainPanel: libmpv binds that panel
                  once and detaching it breaks playback. -->
-            <!-- The music page: the cover's own picture, blurred and stretched over
-                 the whole surface, with the sleeve and the lyric column floating on
-                 top of it.
+            <!-- The music page: a colour field derived from the cover's accent,
+                 with the sleeve and the lyric column floating on top of it.
 
-                 The backdrop is the cover as light, not as a second picture: a
-                 blurred copy carries no edges, so the only sharp thing on screen
-                 is the artwork itself. The scrim under the text is a flat theme
-                 fill at 0.42 opacity, which is the measured value that keeps body
-                 text above WCAG AA on a bright sleeve without flattening the
-                 colour out of the wall.
-
-                 No cover means no wall: the blurred image and its scrim stay
-                 collapsed and the flat theme brush shows through, so a file with
-                 no artwork looks like the rest of the app rather than like a
-                 special case. -->
+                 Not the cover itself, blurred - that is what this used to be, and
+                 the note above the two rectangles below says why it stopped. -->
             <Grid
                 x:Name="MusicHost"
                 Canvas.ZIndex="2"

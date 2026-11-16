@@ -263,16 +263,21 @@ namespace mpv_winui.Domains.Playback
         {
             MusicPageWash.Fill = (Brush)Application.Current.Resources["MpvMusicPageBrush"];
 
-            // Built local, assigned inside ApplyBackdropGradient. Assigning to the
-            // field here as well made the "already painted" guard compare the new
-            // gradient with itself, so it always matched and the wash was never
-            // painted at all.
-            var gradient = MusicBackdropGradient.For(
+            ApplyBackdropGradient(CurrentGradient(), animate: true);
+        }
+
+        /// <summary>
+        /// The gradient the current palette and the current page colour imply.
+        ///
+        /// One place for the two inputs - the accent and "is this page dark" - so
+        /// the animated path and the theme-change path cannot disagree about either.
+        /// Callers must repaint <c>MusicPageWash.Fill</c> themselves when the theme
+        /// is what changed, because that brush is the other half of the backdrop.
+        /// </summary>
+        private BackdropGradient CurrentGradient() =>
+            MusicBackdropGradient.For(
                 _palette.Accent,
                 LyricPalette.Luminance(PackColor(ThemeColor("MpvMusicPageBrush"))) < LyricPalette.NeutralCrossover);
-
-            ApplyBackdropGradient(gradient, animate: true);
-        }
 
         /// <summary>
         /// The colour of a theme brush by key.
@@ -307,6 +312,11 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private async void UpdateArtwork()
         {
+            // Same reason as the wash's empty branch: a fade may be in flight, and its
+            // completion must not be allowed to null the Source of an image that the
+            // run starting below is about to show.
+            _artworkSwap++;
+
             MusicArtwork.Visibility = Visibility.Collapsed;
 
             MusicArtworkAlt.Visibility = Visibility.Collapsed;
@@ -337,6 +347,17 @@ namespace mpv_winui.Domains.Playback
 
                 if (!got || stream is null)
                 {
+                    // Re-solve the words for the page that is actually behind them.
+                    //
+                    // This used to return here, which left every text role wearing the
+                    // colours solved for the PREVIOUS track's gradient. That was already
+                    // wrong when the backdrop was a blurred picture; with a generated
+                    // field it is a legible-looking page turned unreadable, because
+                    // ApplyPalette has by now reset the field to Empty and repainted the
+                    // page flat - so white text solved for a tone-22 field lands on the
+                    // light theme's #F7F5F2 at about 1.05:1.
+                    ApplyLyricColors();
+
                     return;
                 }
 
@@ -421,6 +442,14 @@ namespace mpv_winui.Domains.Playback
             if (gradient.IsEmpty)
             {
                 // No hue to tint from: the page keeps its flat colour.
+                //
+                // The generation is bumped even though nothing is painted, because a
+                // fade may be in flight and its completion would otherwise be free to
+                // collapse a layer this branch has just hidden - pointless here, but
+                // the same code path runs again on the next track, by which time the
+                // stale completion is collapsing a layer that is visible.
+                _washSwap++;
+
                 MusicBackdropWash.Visibility = Visibility.Collapsed;
 
                 MusicBackdropWashAlt.Visibility = Visibility.Collapsed;
@@ -450,6 +479,12 @@ namespace mpv_winui.Domains.Playback
 
             _gradient = gradient;
 
+            // Bumped before either branch, so a completion left over from an earlier
+            // fade can never match. The instant branch needs it too: a theme flip
+            // during a track-change dissolve would otherwise be followed by the old
+            // dissolve's completion collapsing the layer the flip just showed.
+            var swap = ++_washSwap;
+
             if (!animate)
             {
                 // Theme changes and the first paint: no dissolve, just the new field.
@@ -459,8 +494,6 @@ namespace mpv_winui.Domains.Playback
 
                 return;
             }
-
-            var swap = ++_washSwap;
 
             MotionBehaviors.CrossFade(
                 incoming,
@@ -563,6 +596,11 @@ namespace mpv_winui.Domains.Playback
         /// the theme at all: ApplyLyricColors only ran when a cover or a sheet
         /// arrived, so a theme switch mid-track left the previous theme's colours
         /// on screen until the next track.
+        ///
+        /// No dissolve here, unlike a track change. A theme flip is not one picture
+        /// replacing another; it is the same page being repainted, and a 450 ms
+        /// cross-fade would show the old field under text that had already changed
+        /// colour. So the field is repainted in place and the words follow.
         /// </summary>
         private void MpvPlayerPage_ActualThemeChanged(FrameworkElement sender, object args)
         {
@@ -571,7 +609,10 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            ApplyPalette();
+            MusicPageWash.Fill = (Brush)Application.Current.Resources["MpvMusicPageBrush"];
+
+            // No dissolve, unlike a track change: see the summary above.
+            ApplyBackdropGradient(CurrentGradient(), animate: false);
 
             ApplyLyricColors();
         }
