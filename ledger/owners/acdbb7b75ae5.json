@@ -1,7 +1,7 @@
 {
   "identity": {"uuid": "f7b436ff-f7a4-4376-be47-2e0f73491fe1"},
   "tasks": {
-    "20261115-0939-cc1f-借鉴无羁与-wiina-的播放器界面重构": {"category": "设计", "created": "2026-11-15 09:39:54", "creator": "f7b436ff-f7a4-4376-be47-2e0f73491fe1", "creator_name": "a", "finished": null, "owner": "f7b436ff-f7a4-4376-be47-2e0f73491fe1", "owner_name": "a", "started": "2026-11-15 09:39:54", "status": "doing", "tags": ["界面重构", "参考实现", "调研"], "title": "借鉴无羁与 wiina 的播放器界面重构", "updated": "2026-11-15 09:39:54", "worklog": "worklog/202611/15-0939-cc1f-借鉴无羁与-wiina-的播放器界面重构.md"}
+    "20261115-0939-cc1f-借鉴无羁与-wiina-的播放器界面重构": {"category": "设计", "created": "2026-11-15 09:39:54", "creator": "f7b436ff-f7a4-4376-be47-2e0f73491fe1", "creator_name": "a", "finished": null, "owner": "f7b436ff-f7a4-4376-be47-2e0f73491fe1", "owner_name": "a", "started": "2026-11-15 09:39:54", "status": "doing", "tags": ["界面重构", "参考实现", "调研"], "title": "借鉴无羁与 wiina 的播放器界面重构", "updated": "2026-11-16 00:45:37", "worklog": "worklog/202611/15-0939-cc1f-借鉴无羁与-wiina-的播放器界面重构.md"}
   },
   "version": "20261022000000"
 }

@@ -23,6 +23,7 @@
 | 09 | 播放列表 | [`09-playlist.md`](09-playlist.md) | 98 | 队列已在 `MpvPlayerPage_Playlist.cs`，diff 刷新/导入导出都有 |
 | — | 国际化（暂缓） | [`10-i18n-interface.md`](10-i18n-interface.md) | — | **不做翻译**，仅记录接口形态 |
 | 11 | 播放页美术与排版 | [`11-playing-page-design.md`](11-playing-page-design.md) + [`11-cases/`](11-cases/) | 310 | 五案例**源码级**拆解（官方实测 + feishin + elisa + dopamine + tauon + Fusion）与我们的逐行基线。**已证伪**：官方没有两列也没有歌词列；Dopamine 不是 WPF |
+| 12 | 参考实现取证 | [`12-reference-implementations.md`](12-reference-implementations.md) | 564 | 无羁（`path:line` 级）与 wiina 的**源码级**取证 + MediaPlayerElement 官方口径。**已证伪**：无羁不是逆向官方播放器，是纯 WinUI 3 自研（`MediaPlayerElement` 0 命中、内核是 C++ BASS）；两家都**不用** MediaPlayerElement。含逐条不确定性清单与许可红线 |
 
 ---
 
@@ -47,6 +48,8 @@
 | **Tauon** | GPL | 02、04、09 |
 | **Kodi** | GPL | 08（`CDVDSubtitlesLibass` 是 libass 封装最完整参考） |
 | **MusicBee** | 闭源 | 02、04（只有设计讨论可读） |
+| **无羁**（TheUntamedMusicPlayer） | **AGPL-3.0** | 12（底栏/歌词页/取色/动效工具箱的全套度量；`LyricRenderer/` 与 `Styles/` 尤其不能碰） |
+| **wiina** | **GPL-3.0-only** | 12（浮动 OSC/OSD/主题令牌/状态机；`Themes/*.xaml` 整份不要抄） |
 
 > 本仓库 `docs/upstream-gap.md` 已记录上游 `b5ddfb6` 之后改为 GPLv3 的先例，
 > 处理方式相同：**读行为描述，独立实现**。
