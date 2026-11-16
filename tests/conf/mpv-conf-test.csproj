@@ -80,6 +80,11 @@
              an HCT tone fixes a stop's luminance, so "does white text clear 4.5:1
              here" is a question with an answer before a pixel is drawn. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\MusicBackdropGradient.cs" Link="Player\Audio\MusicBackdropGradient.cs" />
+        <!-- Which lyric line is on air. Linked because LyricLine itself cannot be
+             (LyricsLoader touches IRandomAccessStream), so the search is kept a
+             pure function over a sorted double[] and the page only carries the
+             array. Ties matter here: a translated pair shares a timestamp. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\LyricIndex.cs" Link="Player\Audio\LyricIndex.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,
              its state file and script-opts. Linked for the usual reason: the

@@ -62,6 +62,17 @@ namespace mpv_winui.Domains.Playback
         private int _currentLyricIndex = -1;
 
         /// <summary>
+        /// The sheet's timestamps in seconds, sorted, so the current line can be
+        /// found by search instead of by walking the list on every tick.
+        ///
+        /// Kept beside <see cref="_lyrics"/> rather than derived on demand: the
+        /// rows carry a TimeSpan and are a list, which is the wrong shape for a
+        /// search, and rebuilding the array per tick would cost more than the
+        /// scan it replaces.
+        /// </summary>
+        private double[] _lyricSeconds = [];
+
+        /// <summary>
         /// The glide the lyric list is currently following.
         ///
         /// A spring rather than <c>ScrollViewer.ChangeView</c>'s animation: a new
@@ -597,6 +608,16 @@ namespace mpv_winui.Domains.Playback
         {
             _currentLyricIndex = -1;
 
+            // Rebuilt together with the reset above, and for the same reason: a
+            // sheet with no words must not leave the previous track's timestamps
+            // behind for the next tick to search.
+            _lyricSeconds = new double[lines.Count];
+
+            for (var i = 0; i < lines.Count; i++)
+            {
+                _lyricSeconds[i] = lines[i].Time.TotalSeconds;
+            }
+
             MusicLyricsView.ItemsSource = null;
 
             if (lines.Count == 0)
@@ -808,19 +829,7 @@ namespace mpv_winui.Domains.Playback
             // Subtracting here makes the words wait with the audio.
             var position = positionSeconds - AppContext.AppSetting.AudioDelay;
 
-            var index = -1;
-
-            for (var i = 0; i < _lyrics.Count; i++)
-            {
-                if (_lyrics[i].Time.TotalSeconds <= position)
-                {
-                    index = i;
-                }
-                else
-                {
-                    break;
-                }
-            }
+            var index = LyricIndex.FindLastAtOrBefore(_lyricSeconds, position);
 
             if (index == _currentLyricIndex)
             {
