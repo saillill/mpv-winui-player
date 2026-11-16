@@ -3174,15 +3174,31 @@
                     x:Name="MusicPageWash"
                     Fill="{ThemeResource MpvMusicPageBrush}" />
 
-                <Image
-                    x:Name="MusicBackdrop"
-                    Opacity="0"
-                    Stretch="UniformToFill" />
+                <!-- The colour field, as two layers rather than one.
+
+                     A generated gradient replaced the blurred copy of the cover
+                     that used to sit here. The reason is arithmetic: a picture's
+                     brightness is only known after measuring it, and the measured
+                     spread across the lyric column was 0.0213 to 0.1944 - white
+                     text reaches 4.30:1 on the bright end, black reaches 1.43:1
+                     on the dark one, and no single colour clears AA across that.
+                     A gradient's brightness is chosen, not measured: HCT tone is
+                     CIE L star, so tone 44 is tone 44 for any hue. The tones live
+                     in MusicBackdropGradient.
+
+                     Two elements because a swap has to cross fade: collapsing one
+                     and fading the other up from zero lets the flat page colour
+                     show through in the middle, which reads as a flash rather
+                     than as a dissolve. Alternate them instead and the two
+                     opacities sum to roughly one throughout. -->
 
                 <Rectangle
-                    x:Name="MusicBackdropScrim"
-                    Fill="{ThemeResource MpvMusicPageBrush}"
-                    Opacity="0" />
+                    x:Name="MusicBackdropWash"
+                    Visibility="Collapsed" />
+
+                <Rectangle
+                    x:Name="MusicBackdropWashAlt"
+                    Visibility="Collapsed" />
 
                 <!-- The two blocks, centred as one group.
 
@@ -3227,10 +3243,16 @@
                                 Glyph="&#xE93C;" />
                         </Border>
                         <Border CornerRadius="8">
-                            <Image
-                                x:Name="MusicArtwork"
-                                Stretch="UniformToFill"
-                                Visibility="Collapsed" />
+                            <Grid>
+                                <Image
+                                    x:Name="MusicArtwork"
+                                    Stretch="UniformToFill"
+                                    Visibility="Collapsed" />
+                                <Image
+                                    x:Name="MusicArtworkAlt"
+                                    Stretch="UniformToFill"
+                                    Visibility="Collapsed" />
+                            </Grid>
                         </Border>
                     </Grid>
 
