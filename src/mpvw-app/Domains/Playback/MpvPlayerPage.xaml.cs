@@ -92,6 +92,14 @@ namespace mpv_winui.Domains.Playback
             // the page's own rectangle, so every resize is a layout pass.
             MusicHost.SizeChanged += MusicHost_SizeChanged;
 
+            // The music page paints from the cover and from the page colour at the
+            // same time, and RequestedTheme under Auto does not resolve to a value
+            // until a frame or two after the element exists - so the first pass can
+            // run against the wrong theme. Asking again when the resolved theme
+            // changes is the only reliable hook; the shell already does the same
+            // thing for its own surfaces.
+            ActualThemeChanged += MpvPlayerPage_ActualThemeChanged;
+
             Loaded += MpvPlayerPage_Loaded;
             Unloaded += MpvPlayerPage_Unloaded;
         }

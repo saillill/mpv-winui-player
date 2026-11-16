@@ -59,6 +59,23 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private AlbumColorExtractor.Palette _palette = AlbumColorExtractor.None;
 
+        /// <summary>
+        /// The colour field currently painted, or Empty when the cover had no hue.
+        ///
+        /// Held rather than recomputed because two consumers need it: the wash
+        /// itself, and the lyric colour solver, which reads its luminance bounds.
+        /// </summary>
+        private BackdropGradient _gradient = BackdropGradient.Empty;
+
+        /// <summary>
+        /// Which of the two background rectangles is on top. False means
+        /// MusicBackdropWash, true means MusicBackdropWashAlt.
+        /// </summary>
+        private bool _washOnAlt;
+
+        /// <summary>Which of the two artwork images is on top.</summary>
+        private bool _artworkOnAlt;
+
         private int _currentLyricIndex = -1;
 
         /// <summary>
@@ -226,70 +243,36 @@ namespace mpv_winui.Domains.Playback
             tags.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
 
         /// <summary>
-        /// Paints the page with the cover's colour.
+        /// Paints the colour field from the current palette.
         ///
-        /// Two layers now, and they do different jobs: the backdrop is the cover
-        /// itself, blurred until it is a field of light, and the scrim is a flat
-        /// theme fill over it that buys the contrast back for the text. The scrim's
-        /// opacity is the measured one - at 0.42 a bright sleeve still clears WCAG
-        /// AA under the lyric column without flattening the colour out of the wall,
-        /// which 0.50 does.
+        /// The page used to tint a flat wash from the accent and then lay a blurred
+        /// copy of the cover over it under a same-colour scrim at 0.42. That is gone.
+        /// A blurred picture has a brightness that can only be measured after it
+        /// exists, and the measured spread across the lyric column - 0.0213 at the
+        /// darkest, 0.1944 at the brightest - admits no single text colour at
+        /// 4.5:1: white loses 0.2 at the top, black loses three times that at the
+        /// bottom. 0.373, 0.42 and 0.50 all failed, because no value of a scrim
+        /// closes a range that wide.
         ///
-        /// With no cover both layers stay collapsed and the theme's own page brush
-        /// shows through, rather than a hardcoded grey - a coverless track should
-        /// look like the rest of the app, not like a special case.
+        /// The gradient's stops have a tone each, so the same two numbers are known
+        /// before the first frame - see <see cref="MusicBackdropGradient"/>. The
+        /// flat theme wash stays underneath as the base, which is what a coverless
+        /// track shows.
         /// </summary>
         private void ApplyPalette()
         {
-            if (_palette.Surface == 0)
-            {
-                MusicPageWash.Fill = (Brush)Application.Current.Resources["MpvMusicPageBrush"];
+            MusicPageWash.Fill = (Brush)Application.Current.Resources["MpvMusicPageBrush"];
 
-                MusicBackdrop.Visibility = Visibility.Collapsed;
+            // Built local, assigned inside ApplyBackdropGradient. Assigning to the
+            // field here as well made the "already painted" guard compare the new
+            // gradient with itself, so it always matched and the wash was never
+            // painted at all.
+            var gradient = MusicBackdropGradient.For(
+                _palette.Accent,
+                LyricPalette.Luminance(PackColor(ThemeColor("MpvMusicPageBrush"))) < LyricPalette.NeutralCrossover);
 
-                MusicBackdropScrim.Opacity = 0.0;
-
-                return;
-            }
-
-            // The theme's own colour, then the cover's tint on top. Reading the base
-            // from resources is what makes the wash follow Light/Dark; using the
-            // extracted colour directly is why it used to ignore the theme.
-            MusicPageWash.Fill = ArtworkPalette.Tinted(
-                _palette.Surface,
-                ThemeColor("MpvMusicPageBrush"),
-                WashTintWeight);
-
-            MusicBackdropScrim.Opacity = BackdropScrimOpacity;
+            ApplyBackdropGradient(gradient, animate: true);
         }
-
-        /// <summary>
-        /// How much of the theme's own colour is laid over the blurred cover.
-        ///
-        /// Measured, not chosen. At 0.373 - the value the system player uses - the
-        /// wall is bright enough that a dimmed neighbouring lyric line falls to
-        /// 4.3:1, under WCAG AA; at 0.50 the wall has lost so much of the cover's
-        /// colour that two albums look alike. 0.42 is the highest scrim that keeps
-        /// the wall's own colour and the lowest that keeps body text legible on a
-        /// white sleeve.
-        /// </summary>
-        private const double BackdropScrimOpacity = 0.42;
-
-        /// <summary>
-        /// The rendered wall, kept so its reading column can be measured. Null until a
-        /// cover has been blurred, in which case the palette falls back to the cover's
-        /// average - the only number available before a wall exists.
-        /// </summary>
-        private BackdropResult? _backdrop;
-
-        /// <summary>
-        /// How far the page wash moves from the theme colour toward the cover's colour.
-        ///
-        /// Small on purpose. The wash sits behind the blurred backdrop as its base, and
-        /// it is also what shows when there is no cover at all; 0.30 is enough for two
-        /// albums to look different and not enough to escape the theme.
-        /// </summary>
-        private const double WashTintWeight = 0.30;
 
         /// <summary>
         /// The colour of a theme brush by key.
@@ -326,6 +309,12 @@ namespace mpv_winui.Domains.Playback
         {
             MusicArtwork.Visibility = Visibility.Collapsed;
 
+            MusicArtworkAlt.Visibility = Visibility.Collapsed;
+
+            MusicArtwork.Source = null;
+
+            MusicArtworkAlt.Source = null;
+
             MusicArtworkFallbackIcon.Visibility = Visibility.Visible;
 
             // Cleared here, not only on success: a track without a cover must not
@@ -356,14 +345,7 @@ namespace mpv_winui.Domains.Playback
                 // colour, and the thumbnail decode here is 48x48.
                 _palette = await ArtworkPalette.FromStreamAsync(stream);
 
-
                 ApplyPalette();
-
-                // The backdrop is a second read of the same picture and it owns the
-                // stream afterwards, so it goes before BitmapImage gets it: the
-                // renderer seeks to zero itself, and BitmapImage needs the stream
-                // where the renderer left it - at the end of the image.
-                await ApplyBackdrop(stream);
 
                 var bitmap = new BitmapImage();
 
@@ -371,11 +353,34 @@ namespace mpv_winui.Domains.Playback
 
                 await bitmap.SetSourceAsync(stream);
 
-                MusicArtwork.Source = bitmap;
+                var incoming = _artworkOnAlt ? MusicArtworkAlt : MusicArtwork;
 
-                MusicArtwork.Visibility = Visibility.Visible;
+                var outgoing = _artworkOnAlt ? MusicArtwork : MusicArtworkAlt;
+
+                incoming.Source = bitmap;
+
+                incoming.Visibility = Visibility.Visible;
+
+                _artworkOnAlt = !_artworkOnAlt;
 
                 MusicArtworkFallbackIcon.Visibility = Visibility.Collapsed;
+
+                // Same guard as the wash: a completion that arrives after the next
+                // swap has already begun would null the Source of the image that
+                // swap is showing.
+                var swap = ++_artworkSwap;
+
+                MotionBehaviors.CrossFade(
+                    incoming,
+                    outgoing,
+                    MotionTokens.BackdropCrossFade,
+                    () =>
+                    {
+                        if (swap == _artworkSwap)
+                        {
+                            outgoing.Source = null;
+                        }
+                    });
 
                 ApplyLyricColors();
             }
@@ -388,48 +393,112 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Blurs the cover into the page's own background.
+        /// Which swap the running cross-fades belong to.
         ///
-        /// Fire and forget is not an option here - the stream is shared with the
-        /// artwork decode that follows - but the render is small enough that the
-        /// await costs one frame rather than a visible pause.
+        /// Each fade's completion callback collapses the layer it faded out, and a
+        /// swap alternates layers - so a callback that arrives late collapses the
+        /// layer the *next* swap is fading in. That is not hypothetical: this page
+        /// re-reads the cover on every queue refresh, so seven identical palettes
+        /// landed within 100 ms and every fade's completion hid the layer the
+        /// following fade had just shown, leaving neither. Bumping this on each
+        /// swap and comparing it in the callback drops the stale ones.
         /// </summary>
-        private async Task ApplyBackdrop(IRandomAccessStream stream)
+        private int _washSwap;
+
+        private int _artworkSwap;
+
+        /// <summary>
+        /// Puts a gradient on the background, cross-fading from whatever was there.
+        ///
+        /// The two rectangles alternate rather than one being reused: with a single
+        /// element there is a moment where the new brush has been assigned and the
+        /// element is still at opacity zero, so the flat page colour shows through
+        /// and the swap reads as a flash. With two, the incoming layer fades up
+        /// while the outgoing one fades down and the sum stays near one.
+        /// </summary>
+        private void ApplyBackdropGradient(BackdropGradient gradient, bool animate)
         {
-            var width = MusicHost.ActualWidth;
-
-            var height = MusicHost.ActualHeight;
-
-            // A blurred backdrop hides its cropping, so the page's own shape is the
-            // right target: the cover fills the window rather than fitting inside it.
-            var aspect = width > 0 && height > 0 ? width / height : 16.0 / 9.0;
-
-            var backdrop = await CoverBackdrop.CreateAsync(
-                stream,
-                aspect,
-                ThemeColor("MpvMusicPageBrush"),
-                BackdropScrimOpacity);
-
-            if (backdrop is null)
+            if (gradient.IsEmpty)
             {
-                MusicBackdrop.Source = null;
+                // No hue to tint from: the page keeps its flat colour.
+                MusicBackdropWash.Visibility = Visibility.Collapsed;
 
-                MusicBackdrop.Visibility = Visibility.Collapsed;
+                MusicBackdropWashAlt.Visibility = Visibility.Collapsed;
+
+                _gradient = gradient;
 
                 return;
             }
 
-            MusicBackdrop.Source = backdrop.Value.Source;
+            if (SameGradient(gradient, _gradient))
+            {
+                // Already painted. Re-issuing the fade would start a second, identical
+                // one on top of the first - and their completions would then race for
+                // the same two layers.
+                return;
+            }
 
-            MusicBackdrop.Visibility = Visibility.Visible;
+            var incoming = _washOnAlt ? MusicBackdropWashAlt : MusicBackdropWash;
 
-            MusicBackdrop.Opacity = 1.0;
+            var outgoing = _washOnAlt ? MusicBackdropWash : MusicBackdropWashAlt;
 
-            // The wall is not one colour, and one number for it answers the wrong
-            // question: this sleeve runs from 0.02 in the corner to 0.5 in the sky.
-            // Keep the render so the column that carries the text can be measured on
-            // its own.
-            _backdrop = backdrop.Value;
+            incoming.Fill = ArtworkPalette.GradientBrush(gradient.Stops);
+
+            incoming.Visibility = Visibility.Visible;
+
+            _washOnAlt = !_washOnAlt;
+
+            _gradient = gradient;
+
+            if (!animate)
+            {
+                // Theme changes and the first paint: no dissolve, just the new field.
+                MotionBehaviors.Reset(incoming);
+
+                outgoing.Visibility = Visibility.Collapsed;
+
+                return;
+            }
+
+            var swap = ++_washSwap;
+
+            MotionBehaviors.CrossFade(
+                incoming,
+                outgoing,
+                MotionTokens.BackdropCrossFade,
+                () =>
+                {
+                    if (swap == _washSwap)
+                    {
+                        outgoing.Visibility = Visibility.Collapsed;
+                    }
+                });
+        }
+
+        /// <summary>
+        /// Whether two gradients would paint the same picture.
+        ///
+        /// Compared stop by stop rather than by reference: the stops are a freshly
+        /// built array each time, so reference equality would never match and the
+        /// guard above would never fire.
+        /// </summary>
+        private static bool SameGradient(BackdropGradient first, BackdropGradient second)
+        {
+            if (first.Stops.Count != second.Stops.Count)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < first.Stops.Count; i++)
+            {
+                if (first.Stops[i].Argb != second.Stops[i].Argb
+                    || Math.Abs(first.Stops[i].Offset - second.Stops[i].Offset) > 1e-9)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -484,26 +553,46 @@ namespace mpv_winui.Domains.Playback
             ApplyStageLayout();
 
         /// <summary>
+        /// Repaints both the field and the words when the resolved theme changes.
+        ///
+        /// Two things go stale otherwise, and both were bugs before this existed:
+        /// the tonal band the gradient is drawn from - a dark page uses tones
+        /// 22/30/44 and a light one 92/74/62, which are different colours, not the
+        /// same colour at a different opacity - and every text colour, which was
+        /// solved against the old band. Nothing in this page used to subscribe to
+        /// the theme at all: ApplyLyricColors only ran when a cover or a sheet
+        /// arrived, so a theme switch mid-track left the previous theme's colours
+        /// on screen until the next track.
+        /// </summary>
+        private void MpvPlayerPage_ActualThemeChanged(FrameworkElement sender, object args)
+        {
+            if (_tornDown)
+            {
+                return;
+            }
+
+            ApplyPalette();
+
+            ApplyLyricColors();
+        }
+
+        /// <summary>
         /// Recolours the lyric lines for the wall behind them.
         ///
-        /// A blurred cover is not a theme surface: it can be any colour at any
-        /// brightness, and a fixed theme brush that reads on the app's own grey can
-        /// vanish on a pale sleeve. The wall's luminance is the number the palette
-        /// needs, and it is taken from the cover's own average rather than measured
-        /// off the rendered pixels, which would need a screenshot.
+        /// A cover is not a theme surface: it can be any colour at any brightness,
+        /// and a fixed theme brush that reads on the app's own grey can vanish on a
+        /// pale sleeve. The wall's luminance is the number the palette needs, and it
+        /// now comes from the painted gradient's own bounds rather than from a
+        /// measurement of a rendered picture.
         ///
-        /// The scrim is what the wall is actually made of, so the luminance is the
-        /// cover's blended toward the theme colour by that same 0.42.
+        /// The header sits on the same wall as the lyrics, so it cannot keep the
+        /// theme's Secondary brush: measured on the real page, the artist line
+        /// landed at 2.68:1 because TextFillColorSecondaryBrush is solved against
+        /// the app's own grey surface. Everything on this wall comes from the one
+        /// solver instead.
         /// </summary>
         private void ApplyLyricColors()
         {
-            // The header sits on the same wall as the lyrics, so it cannot keep the
-            // theme's Secondary brush.
-            //
-            // Measured on the real page: the artist line landed at 2.68:1, because
-            // TextFillColorSecondaryBrush is solved against the app's own grey surface
-            // and knows nothing about a pale sleeve behind it. Everything on this wall
-            // comes from the one solver instead.
             // The theme colour has to be the live one, not the palette's own default.
             //
             // LyricPalette.WallLuminance defaults its third argument to the dark page
@@ -513,20 +602,15 @@ namespace mpv_winui.Domains.Playback
             // brush here keeps the arithmetic honest in both themes.
             var pageColor = ThemeColor("MpvMusicPageBrush");
 
-            // Which number the text has to survive depends on what kind of page this is.
-            //
-            // Before the backdrop is rendered there is only the cover's average to go on,
-            // and the average is a fair stand-in for a wall that has not been painted yet.
-            // After it, the range is known and the worst end is used instead: light text
-            // loses first on the brightest patch, dark text on the darkest one. This is
-            // what the light theme was missing - a single mid grey let the artist line
-            // land at 3.0:1 because the patch behind it was brighter than the mean.
-            var wall = ReadingColumnWorst() ?? LyricPalette.WallLuminance(
-                _palette.Accent,
-                BackdropScrimOpacity,
-                (uint)((pageColor.A << 24) | (pageColor.R << 16) | (pageColor.G << 8) | pageColor.B));
-
-            _logger.Info($"[DBG-wall] backdrop={_backdrop is not null} readingW={MusicReading.ActualWidth:F1} hostW={MusicHost.ActualWidth:F1} hostH={MusicHost.ActualHeight:F1} wall={wall:F4} primary={LyricPalette.Strongest(wall):X8} quiet={LyricPalette.Inactive(wall):X8}");
+            // Bounded, not measured. The gradient's darkest and brightest stops are
+            // the whole story for a surface painted from three opaque colours, so
+            // WorstWall picks the end that is harder for the text colour it is about
+            // to choose - light text loses first at the bright end, dark text at the
+            // dark one. With no gradient the page is its own flat colour and that
+            // single number is the whole range.
+            var wall = _gradient.IsEmpty
+                ? LyricPalette.Luminance(PackColor(pageColor))
+                : LyricPalette.WorstWall(_gradient.DarkestLuminance, _gradient.BrightestLuminance);
 
             var primary = ArtworkPalette.Brush(LyricPalette.Strongest(wall));
 
@@ -558,45 +642,14 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// The hardest end of the wall as it appears behind the reading column, or null
-        /// while no wall has been rendered or the column has no size yet.
+        /// ARGB for a colour that came out of a theme brush.
         ///
-        /// The column, not the page: measuring the whole wall mixes the bright sky on
-        /// the left with the dark corner on the right, and the resulting single colour
-        /// is correct nowhere. Both themes failed that way - the light one put the
-        /// artist line at 3.0:1, the dark one at 1.3:1 - because the number was an
-        /// average of things the text never sits on.
+        /// <see cref="LyricPalette"/> speaks packed ARGB and a theme brush speaks a
+        /// <c>Windows.UI.Color</c>; this is the one conversion between them on this
+        /// page, so the packing is written once.
         /// </summary>
-        private double? ReadingColumnWorst()
-        {
-            if (_backdrop is not { } wall)
-            {
-                return null;
-            }
-            
-            var hostWidth = MusicHost.ActualWidth;
-            
-            var hostHeight = MusicHost.ActualHeight;
-            
-            if (!(hostWidth > 0) || !(hostHeight > 0) || !(MusicReading.ActualWidth > 0))
-            {
-                return null;
-            }
-            
-            var origin = MusicReading
-                .TransformToVisual(MusicHost)
-                .TransformPoint(new Windows.Foundation.Point(0, 0));
-            
-            var (darkest, brightest) = wall.Measure(
-                origin.X / hostWidth,
-                origin.Y / hostHeight,
-                (origin.X + MusicReading.ActualWidth) / hostWidth,
-                (origin.Y + MusicReading.ActualHeight) / hostHeight);
-            
-            _logger.Info($"[DBG-region] x={origin.X:F1} y={origin.Y:F1} w={MusicReading.ActualWidth:F1} h={MusicReading.ActualHeight:F1} dark={darkest:F4} bright={brightest:F4}");
-
-            return LyricPalette.WorstWall(darkest, brightest);
-        }
+        private static uint PackColor(Windows.UI.Color color) =>
+            (uint)((color.A << 24) | (color.R << 16) | (color.G << 8) | color.B);
 
         /// <summary>
         /// Renders the parsed lyrics, or says why there are none.
