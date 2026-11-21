@@ -209,7 +209,7 @@ private void MainWindow_SettingChanged(string key, object? value)
                 // a handler that exists only to do nothing.
                 DispatcherQueue.TryEnqueue(() =>
                 {
-                    this.SetWindowMinSize(GetMinLogicalWidth(), MIN_LOGICAL_HEIGHT);
+                    this.SetWindowMinSize(GetMinLogicalWidth(), GetMinLogicalHeight());
                 });
             }
         }

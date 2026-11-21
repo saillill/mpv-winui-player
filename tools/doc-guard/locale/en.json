@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Documentation write guard",
+    "description": "Denies writes into a repository's documentation tree from delegated subagents unless they run the docs-writer agent preset."
+  }
+}

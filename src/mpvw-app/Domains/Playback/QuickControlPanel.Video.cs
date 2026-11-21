@@ -1,11 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using mpv_winui.Domains.MpvConf;
 
 namespace mpv_winui.Domains.Playback;
 
 /// <summary>
-/// Video page of the quick-control panel: four narrow horizontal slider
-/// cards (label | slider | value | reset) followed by the filter/zoom rows.
+/// The quick panel groups picture adjustments, video filters and framing.
 /// </summary>
 public sealed partial class QuickControlPanel
 {
@@ -13,41 +14,86 @@ public sealed partial class QuickControlPanel
     {
         var lang = AppContext.AppLang;
 
-        root.Children.Add(PanelOptionCard(PanelSliderRow(lang.PanelBrightness, "brightness", -100, 100, 1)));
-        root.Children.Add(PanelOptionCard(PanelSliderRow(lang.PanelContrast, "contrast", -100, 100, 1)));
-        root.Children.Add(PanelOptionCard(PanelSliderRow(lang.PanelSaturation, "saturation", -100, 100, 1)));
-        root.Children.Add(PanelOptionCard(PanelSliderRow(lang.PanelHue, "hue", -100, 100, 1)));
-        // Gamma fills the page out to the same visual height as the
-        // audio/subtitle tabs (mpv exposes it alongside the other four).
-        root.Children.Add(PanelOptionCard(PanelSliderRow(lang.SettingsPictureGamma, "gamma", -100, 100, 1)));
+        Grid PictureAdjustment(string label, string property) =>
+            PanelSliderRow(label, NumberOption(property, QuickControlDefaults.PictureTrim), -100, 100, 1);
 
-        var sharp = PanelToggleButton(lang.PanelSharpen, "\uF47D",
-            on => MediaPlayer?.Command("set", "vf", on ? "lavfi=[unsharp=5:5:1.0]" : ""));
-        var blur = PanelToggleButton(lang.PanelBlur, "\uF8FB",
-            on => MediaPlayer?.Command("set", "vf", on ? "lavfi=[gblur=sigma=1.0]" : ""));
-        var post = PanelToggleButton(lang.PanelPost, "\uF489",
-            on => MediaPlayer?.Command("set", "deband", on ? "yes" : "no"));
-        var deinterlace = PanelToggleButton(lang.SettingsDeinterlace, "\uF2BE",
-            on => MediaPlayer?.Command("set", "deinterlace", on ? "yes" : "no"));
+        root.Children.Add(PanelGroup(
+            PictureAdjustment(lang.PanelBrightness, "brightness"),
+            PictureAdjustment(lang.PanelContrast, "contrast"),
+            PictureAdjustment(lang.PanelSaturation, "saturation"),
+            PictureAdjustment(lang.PanelHue, "hue"),
+            PictureAdjustment(lang.SettingsPictureGamma, "gamma")));
 
-        // Top-aligned with a fixed vertical margin so the buttons keep a
-        // consistent gap from the stretched card edges.
-        var effects = new StackPanel
+        FieldReadResult<bool> ReadEffect(string property, VideoFilterMode effect) =>
+            ReadProperty(MediaPlayer, property, raw =>
+            {
+                var mode = VideoFilterSnapshot.Parse(raw).Mode;
+                return FieldReadResult<bool>.Known(mode == effect || mode == VideoFilterMode.SharpenAndBlur);
+            });
+
+        ControlDescriptor<bool> Effect(string key, VideoFilterMode effect) =>
+            new(key, ControlScope.CurrentFile, ControlSource.Composite,
+                () => ReadEffect("vf", effect),
+                FieldReadResult<bool>.Known(false),
+                () => ReadEffect("option-info/vf/default-value", effect),
+                on =>
+                {
+                    var live = ReadFilterChain("vf");
+                    if (live.IsKnown)
+                    {
+                        var snapshot = VideoFilterSnapshot.Parse(live.Value);
+                        MediaPlayer?.TrySetFileOption("vf", snapshot.Compose(snapshot.Toggle(effect, on)));
+                    }
+                },
+                IsAdvanced: true,
+                () => MpvConfOverrides.IsUserOwned("vf"));
+        var sharpen = Effect("sharpen", VideoFilterMode.Sharpen);
+        var blur = Effect("blur", VideoFilterMode.Blur);
+        ToggleButton? sharpenButton = null;
+        ToggleButton? blurButton = null;
+        void RefreshEffects()
         {
-            Spacing = PopupMetric("MpvSpaceS"),
-            Margin = new Thickness(0, 2, 0, 2),
-            VerticalAlignment = VerticalAlignment.Top,
-        };
-        effects.Children.Add(PanelButtonRow(sharp, blur, post, deinterlace));
-        effects.Children.Add(PanelButtonRow(
-            PanelIconButton(lang.PanelRotate, "\uF13E",
-                () => MediaPlayer?.Command(["cycle-values", "video-rotate", "90", "180", "270", "0"])),
+            RefreshToggle(sharpenButton!, sharpen.CurrentValue);
+            RefreshToggle(blurButton!, blur.CurrentValue);
+        }
+        sharpenButton = PanelToggleButton(lang.PanelSharpen, "\uF47D", sharpen, RefreshEffects);
+        blurButton = PanelToggleButton(lang.PanelBlur, "\uF8FB", blur, RefreshEffects);
+
+        var post = PanelToggleButton(
+            lang.PanelPost,
+            "\uF489",
+            BooleanOption("deband", isAdvanced: true));
+
+        var deinterlace = PanelToggleButton(
+            lang.SettingsDeinterlace,
+            "\uF2BE",
+            BooleanOption("deinterlace", isAdvanced: true));
+
+        var rotation = ChoiceOption("video-rotate", "0");
+        var zoom = NumberOption("video-zoom", 0);
+        var zoomKnown = zoom.CurrentValue.IsKnown;
+        var zoomOwned = zoom.IsMpvConfManaged();
+        void Rotate()
+        {
+            var current = rotation.CurrentValue;
+            if (current.IsKnown)
+            {
+                rotation.SetCommand(current.Value switch
+                {
+                    "90" => "180",
+                    "180" => "270",
+                    "270" => "0",
+                    _ => "90",
+                });
+            }
+        }
+        root.Children.Add(PanelGroup(PanelButtonRow(sharpenButton, blurButton, post, deinterlace)));
+        root.Children.Add(PanelGroup(PanelButtonRow(
+            PanelIconButton(lang.PanelRotate, "\uF13E", Rotate, rotation.IsMpvConfManaged(), rotation.CurrentValue.IsKnown),
             PanelIconButton(lang.PanelZoomIn, "\uF8C5",
-                () => MediaPlayer?.Command("add", "video-zoom", "0.1")),
+                () => AdjustFileNumber(zoom, 0.1), zoomOwned, zoomKnown),
             PanelIconButton(lang.PanelZoomOut, "\uF8C7",
-                () => MediaPlayer?.Command("add", "video-zoom", "-0.1")),
-            PanelIconButton(lang.PanelZoomReset, "\uEE8D",
-                () => MediaPlayer?.Command("set", "video-zoom", "0"))));
-        root.Children.Add(PanelOptionCard(effects));
+                () => AdjustFileNumber(zoom, -0.1), zoomOwned, zoomKnown),
+            PanelIconButton(lang.PanelZoomReset, "\uEE8D", zoom.ResetCommand, zoomOwned, zoomKnown))));
     }
 }

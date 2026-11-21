@@ -84,7 +84,14 @@ namespace mpv_winui.Infrastructure.Common.Utils
         }
 
         /// <summary>Asynchronous counterpart of <see cref="WriteAllText"/>.</summary>
-        public static async Task WriteAllTextAsync(string path, string contents, Encoding? encoding = null)
+        public static Task WriteAllTextAsync(string path, string contents, Encoding? encoding = null) =>
+            WriteTextAsync(path, contents, encoding, overwrite: true);
+
+        /// <summary>Publishes a new file atomically and fails if that name already exists.</summary>
+        public static Task CreateAllTextAsync(string path, string contents, Encoding? encoding = null) =>
+            WriteTextAsync(path, contents, encoding, overwrite: false);
+
+        private static async Task WriteTextAsync(string path, string contents, Encoding? encoding, bool overwrite)
         {
             ArgumentException.ThrowIfNullOrEmpty(path);
             encoding ??= DefaultEncoding;
@@ -113,7 +120,14 @@ namespace mpv_winui.Infrastructure.Common.Utils
                     stream.Flush(flushToDisk: true);
                 }
 
-                Promote(temporary, path);
+                if (overwrite)
+                {
+                    Promote(temporary, path);
+                }
+                else
+                {
+                    File.Move(temporary, path);
+                }
             }
             catch
             {

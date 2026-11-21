@@ -305,6 +305,9 @@ public sealed partial class OptionListControl : UserControl
         }
     }
 
+    internal bool ShowSectionDescriptions { get; set; } = true;
+    internal Func<Option, string?>? SectionCaptionSelector { get; set; }
+
     private void ApplyItemsSource()
     {
         // Every option renders through the same common templates (the
@@ -452,9 +455,10 @@ public sealed partial class OptionListControl : UserControl
         OptionListView.ItemTemplate = null;
         OptionListView.ItemTemplateSelector = defaultSelector;
 
+        string? Caption(Option option) => SectionCaptionSelector?.Invoke(option) ?? option.Section;
         var sectionCount = visible
-            .Where(o => !string.IsNullOrEmpty(o.Section))
-            .Select(o => o.Section)
+            .Select(Caption)
+            .Where(caption => !string.IsNullOrEmpty(caption))
             .Distinct(StringComparer.Ordinal)
             .Count();
         var showHeaders = sectionCount >= 2;
@@ -486,7 +490,7 @@ public sealed partial class OptionListControl : UserControl
             // has neither and simply renders. The condition is written out here
             // rather than cached in a bool so the compiler can still see that
             // the caption is non-null where the header is built.
-            var section = option.Section;
+            var section = Caption(option);
             if (!string.IsNullOrEmpty(section) && introduced.Add(section))
             {
                 // The general bucket of a category is not a subtopic; a header
@@ -528,7 +532,7 @@ public sealed partial class OptionListControl : UserControl
                     {
                         Caption = section,
                         SectionId = option.SectionId,
-                        Description = SettingsSections.MetaFor(section).Description,
+                        Description = ShowSectionDescriptions ? SettingsSections.MetaFor(section).Description : string.Empty,
                     });
                 }
             }
@@ -1068,26 +1072,45 @@ public sealed partial class OptionListControl : UserControl
         }
     }
 
-    /// <summary>Scrolls the option with the given key into view (settings search).</summary>
+    /// <summary>Brings the search match into the containing settings page's viewport.</summary>
     public void ScrollToOption(string key)
     {
-        foreach (var option in OptionList)
+        if (OptionList.FirstOrDefault(option => option.Key == key) is not { } row)
         {
-            if (option.Key == key)
+            return;
+        }
+
+        void Reveal(FrameworkElement container)
+        {
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
             {
-                // The list is height-constrained inside the page's scroller, so
-                // ListView.ScrollIntoView has nothing of its own to scroll and
-                // does nothing. Bring the realised container up through the
-                // ancestor scroll surface instead. Realise it first: the
-                // container only exists once layout has run for the item.
-                OptionListView.UpdateLayout();
-                if (OptionListView.ContainerFromItem(option) is FrameworkElement container)
+                if (ReferenceEquals(OptionListView.ContainerFromItem(row), container))
                 {
-                    container.StartBringIntoView();
+                    container.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
                 }
-                return;
+            });
+        }
+
+        if (OptionListView.ContainerFromItem(row) is FrameworkElement existing)
+        {
+            Reveal(existing);
+            return;
+        }
+
+        void WaitForContainer(object? sender, object args)
+        {
+            if (!OptionList.Contains(row))
+            {
+                OptionListView.LayoutUpdated -= WaitForContainer;
+            }
+            else if (OptionListView.ContainerFromItem(row) is FrameworkElement container)
+            {
+                OptionListView.LayoutUpdated -= WaitForContainer;
+                Reveal(container);
             }
         }
+
+        OptionListView.LayoutUpdated += WaitForContainer;
     }
 
     private static ScrollViewer? FindScrollViewer(DependencyObject root)

@@ -96,12 +96,20 @@ internal static class ArtworkPalette
 
     /// <summary>
     /// A brush for a generated backdrop: opaque stops along the diagonal, from the
-    /// top-left corner to the bottom-right.
+    /// bottom-left corner to the top-right.
     /// </summary>
     /// <remarks>
     /// RelativeToBoundingBox so the same brush works at every window size without
     /// being rebuilt on resize - the page changes size whenever the window does,
     /// and a brush that had to follow it would be one more thing to keep in sync.
+    ///
+    /// <b>The diagonal runs bottom-left to top-right, not top-left to
+    /// bottom-right.</b> The two hues come from the sleeve and one of them is the
+    /// sleeve's dominant; putting that one at the bottom-left and the scarcer one
+    /// at the top-right is what makes the field read as light falling across the
+    /// page rather than as a tint that happens to fade. The order also puts the
+    /// brighter end at the top, which is where the page is emptiest and where a
+    /// light source would be.
     ///
     /// The default ColorInterpolationMode is scRGB linear, which keeps luminance
     /// exactly between stops. That is the property the gradient's contrast
@@ -113,8 +121,8 @@ internal static class ArtworkPalette
         var brush = new LinearGradientBrush
         {
             MappingMode = BrushMappingMode.RelativeToBoundingBox,
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(1, 1),
+            StartPoint = new Point(0, 1),
+            EndPoint = new Point(1, 0),
         };
 
         foreach (var stop in stops)

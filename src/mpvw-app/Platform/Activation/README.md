@@ -1,4 +1,4 @@
-# 分区 8 · 激活 / Activation
+# 分区 P · 激活 / Activation
 
 ## 职责
 
@@ -34,6 +34,6 @@
 
 ## 上下文裁剪提示
 
-改协议解析 → 只读 `MpvProtocolUri.cs`（4.6 KB），跑 `MpvProtocolUriTests`。
+改协议解析 → 只读 `MpvProtocolUri.cs`，跑 `MpvProtocolUriTests`。
 改文件关联 → `ActivationRegistrationService.cs` + 设置页的
 `SettingsPage.Options.Program.cs` 中 `SectionProgramAssociations` 段。

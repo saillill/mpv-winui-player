@@ -30,7 +30,7 @@ namespace mpv_winui.Infrastructure.Common.Utils
 
         public static readonly string[] AudioExtensions =
         [
-            ".mp3", ".flac", ".wav", ".aac", ".m4a", ".ogg", ".opus", ".wma",
+            ".mp3", ".flac", ".wav", ".aac", ".m4a", ".mka", ".ogg", ".opus", ".wma",
         ];
 
         private static readonly HashSet<string> Video = new(VideoExtensions, StringComparer.OrdinalIgnoreCase);

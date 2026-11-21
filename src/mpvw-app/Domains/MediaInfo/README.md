@@ -1,4 +1,4 @@
-# 分区 5 · 媒体信息 / MediaInfo
+# 分区 6 · 媒体信息 / MediaInfo
 
 ## 职责
 
@@ -36,5 +36,5 @@
 
 ## 上下文裁剪提示
 
-改报告字段 → 只读 `MediaInfoReport.cs`（7.8 KB）+ `MediaInfoUserControl.xaml`（8.5 KB）。
+改报告字段 → 只读 `MediaInfoReport.cs` + `MediaInfoUserControl.xaml`。
 `NativeMediaInfo.cs` 只负责调 DLL，改字段不需要动它。

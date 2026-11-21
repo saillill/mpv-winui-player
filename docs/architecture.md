@@ -9,19 +9,20 @@
 
 | 层 | 路径 | 文件数 | 代码行数 | 语言 |
 |---|---|---:|---:|---|
-| 应用 | `src/mpvw-app/` | 388 | 82791 | C# + XAML |
+| 应用 | `src/mpvw-app/` | 418 | 105217 | C# + XAML |
 | 原生 | `src/mpvw-native/` | 60 | — | C++/WinRT |
 | 投影 | `src/mpvw-native-projection/` | 2 | — | csproj + README |
 | 配置 | `data/` | 58 | — | mpv 配置 / Lua / VBS |
-应用层的 82791 行只数 `.cs` / `.xaml`（288 个文件）；`README.md`、`.editorconfig`、`NativeMethods.*`、manifest、csproj 不计入。
+应用层的 105217 行只数 `.cs` / `.xaml`（319 个文件）；`README.md`、`.editorconfig`、`NativeMethods.*`、manifest、csproj 不计入。
 `src/mpvw-native/` 的代码行数不统计：它由生成文件与手写文件混在一起（`MpvPlayer.cpp` 单文件
 103676 字节），手写与生成无法用路径区分，任何数字都会误导。
 
 ### 1.1 应用层（`src/mpvw-app/`）
 
 承载全部 UI 与业务逻辑。目标框架 `net10.0-windows10.0.26100.0`，`PublishAot=true`、
-`PublishTrimmed=true`（`src/mpvw-app/mpv-winui.csproj:2,4`），**因此反射是受限的**：
-新增序列化必须走 `JsonSerializerContext`，新增图标必须走生成器。
+`PublishTrimmed=true`（`src/mpvw-app/mpv-winui.csproj:19-20`；Debug 下 `PublishTrimmed`
+被显式关掉，见 `:297-298`），**因此反射是受限的**：新增序列化必须走
+`JsonSerializerContext`，新增图标必须走生成器。
 
 **禁止**：
 
@@ -36,7 +37,7 @@
 ### 1.2 原生层（`src/mpvw-native/`）
 
 C++/WinRT 组件，宿主 libmpv。两个运行时类：`MpvPlayer`（播放器）、`MpvPreviewer`（缩略图预览，
-独立第二实例）。IDL 在 `MpvPlayer.idl` + `Types/*.idl`(9) + `Events/*.idl`(16)。
+独立第二实例）。IDL 在 `MpvPlayer.idl` + `Types/*.idl`(11) + `Events/*.idl`(12)。
 
 **禁止**：
 
@@ -85,24 +86,25 @@ mpv 的配置树，首次运行由 `ConfigDeployer` 部署到 `%LOCALAPPDATA%\mp
 
 | 域 | 文件 | 代码行 | 负责 | 不负责 |
 |---|---:|---:|---|---|
-| `Settings` | 64 | 26980 | 设置树构建、选项渲染、依赖门控、布局定制 | `mpv.conf` 文本编辑（那是 `MpvConf`）；设置的持久化存储本身（那是 `SettingsModel`） |
-| `Playback` | 78 | 28173 | 播放页全部 UI、控制栏三套皮肤、PiP、缩略图预览、库视图、音频可视化 | 库文件夹的持久化（`SettingsModel`）；mpv 命令的真正执行（`mpv_winrt`）；媒体元数据解析（`MediaInfo`） |
-| `MpvConf` | 29 | 7849 | 读写/解析 `mpv.conf`、托管块所有权判定、schema 模型、`script-opts` 写入 | 把设置值翻译成 mpv 命令（`Settings`→`MpvSettings`）；界面渲染（`Settings`） |
-| `SettingsModel` | 16 | 5265 | `AppSettings` 属性、注册表/ApplicationData 存储、值编解码 | 呈现，以及任何 mpv 映射 |
+| `Settings` | 66 | 28791 | 设置树构建、选项渲染、依赖门控、布局定制 | `mpv.conf` 文本编辑（那是 `MpvConf`）；设置的持久化存储本身（那是 `SettingsModel`） |
+| `Playback` | 88 | 38880 | 播放页全部 UI、控制栏三套皮肤、PiP、缩略图预览、库视图、音频可视化 | 库文件夹的持久化（`SettingsModel`）；mpv 命令的真正执行（`mpv_winrt`）；媒体元数据解析（`MediaInfo`） |
+| `MpvConf` | 29 | 7945 | 读写/解析 `mpv.conf`、托管块所有权判定、schema 模型、`script-opts` 写入 | 把设置值翻译成 mpv 命令（`Settings`→`MpvSettings`）；界面渲染（`Settings`） |
+| `SettingsModel` | 16 | 5380 | `AppSettings` 属性、注册表/ApplicationData 存储、值编解码 | 呈现，以及任何 mpv 映射 |
 | `Menu` | 18 | 2007 | 菜单栏构建、菜单编辑器、`menu.conf` 读写 | 菜单项的本地化文案（`Lexicon`） |
 | `MediaInfo` | 6 | 745 | MediaInfo 报告模型与窗口 | 播放、封面之外的媒体读取 |
 | `Playlist` | 11 | 1532 | 稍后观看 / 播放历史的解析与两个控件，命名播放列表的 `.m3u` 读写与存储 | 队列本体（那是 mpv 的 `playlist` 属性，由 `Playback` 呈现） |
-| `Library` | 1 | 87 | 库条目类型定义 | 库视图（那是 `Playback`） |
+| `Library` | 8 | 1802 | 库条目类型定义（`VideoLibraryTypes.cs`），歌曲/专辑标签的编辑窗口与标签写回（`SongTag*`、`AlbumTag*`） | 库视图与库文件夹扫描（那是 `Playback`）；标签值的持久化（那是 `SettingsModel`） |
 
 ### 2.1 域之间的边界（实测）
 
 按 `§3` 的边表：
 
-- `Library` **被 `Playback` 依赖 5 个文件**，而它自己依赖 `Playback` 1 个文件
+- `Library` 被 `Playback` 依赖 6 个文件，而它自己依赖 `Playback` 1 个文件
   （`VideoLibraryTypes.cs:3` 的 `using mpv_winui.Domains.Playback;`）。这是**一个真实的环**，
-  见 `§4`。
-- `Playlist`、`MediaInfo` 只依赖 `Infrastructure`，出度为 1。它们是叶子域。
-- `Menu` 依赖 `Platform`(2) + `Infrastructure`(3) + `Lexicon`(1)，不依赖任何其他域。
+  见 `§3.1`。
+- `Playlist` 与 `MediaInfo` 只依赖 `Infrastructure`（`Playlist` 另有 1 条到 `Platform`）。
+  它们是叶子域。
+- `Menu` 依赖 `Platform`(4) + `Infrastructure`(3) + `Lexicon`(1)，不依赖任何其他域。
 - `SettingsModel` 只依赖 `Platform`(2) + `Infrastructure`(1)：**它不认识任何 UI 域**。
   这是「设置存储可以独立测试」的结构基础。
 
@@ -110,11 +112,11 @@ mpv 的配置树，首次运行由 `ConfigDeployer` 部署到 `%LOCALAPPDATA%\mp
 
 | 路径 | 文件 | 代码行 | 职责 |
 |---|---:|---:|---|
-| `Infrastructure/` | 39 | 3524 | `Common`（原子写、日志、窗口基类、图标）、`Controls`、`Converters`、`Motion` |
-| `Platform/` | 14 | 2530 | `Activation`（文件关联/协议）、`AppModel`（打包判定）、`FileSystem`（路径、部署）、`Win32`（钩子、窗口） |
-| `Lexicon/` | 9 | 3536 | `AppLang` 词汇表（2255 个属性）+ 语言加载 |
-| `Shell/` | 8 | 2542 | `MainWindow`、`AppContext`（唯一全局出口） |
-| 应用根 | 11 | 200 | `App.xaml(.cs)`、`Program.cs`、manifest、csproj。**这一行是例外**：11 个文件全计，200 行只是 3 个 `.cs`/`.xaml` 的行数 |
+| `Infrastructure/` | 40 | 4161 | `Common`（原子写、日志、窗口基类、图标）、`Controls`、`Converters`、`Motion` |
+| `Platform/` | 14 | 2566 | `Activation`（文件关联/协议）、`AppModel`（打包判定）、`FileSystem`（路径、部署）、`Win32`（钩子、窗口） |
+| `Lexicon/` | 10 | 3814 | `AppLang` 词汇表（2330 个属性）+ 语言加载 |
+| `Shell/` | 8 | 4816 | `MainWindow`、`AppContext`（唯一全局出口） |
+| 应用根 | 418−319 = 99 | — | `App.xaml(.cs)`、`Program.cs`、manifest、csproj、资源（`Assets/`、`Languages/`、`Menus/`、`Styles/`、`Themes/`）。这一行是**文件数差额**，不是代码量 |
 
 `Shell` 命名空间是 `mpv_winui`（不是 `mpv_winui.Shell`），因此 `AppContext` 是不带
 子命名空间前缀的全局类型。`§3` 的脚本把它归到 `(root)`，读数时注意。
@@ -129,19 +131,19 @@ mpv 的配置树，首次运行由 `ConfigDeployer` 部署到 `%LOCALAPPDATA%\mp
 ```
 Lexicon      (out=0)  ◀───────────────────────────────────────
                               ▲
-Infrastructure(out=1) ◀── Platform(out=1) ◀── SettingsModel(out=2)
+Infrastructure(out=3) ◀── Platform(out=5) ◀── SettingsModel(out=2)
       ▲   ▲                    ▲                    ▲
       │   └────────────────────┴────────────────────┘
       │
-   Playlist(out=1)      MediaInfo(out=1)
+   Playlist(out=2)      MediaInfo(out=1)
       ▲
       │
-   Library(out=2) ──▶ Playback(out=8) ──▶ Menu, MpvConf, Settings, SettingsModel
+   Library(out=4) ──▶ Playback(out=11) ──▶ Menu, MpvConf, Settings, SettingsModel, Playlist
       ▲                    │
       └────────────────────┘                 Settings(out=6)
                                                    │
                                                    ▼
-                                          Playback, MpvConf, Lexicon
+                                          Playback, MpvConf, Lexicon, SettingsModel
 
 Shell(out=9) ──▶ Settings, Playback, MpvConf, SettingsModel, MediaInfo, Menu, Lexicon,
                  Infrastructure, Platform
@@ -158,39 +160,42 @@ Shell(out=9) ──▶ Settings, Playback, MpvConf, SettingsModel, MediaInfo, Me
 | `Shell` | `Settings` / `SettingsModel` / `MediaInfo` / `Menu` | 各 1 |
 | `Shell` | `Infrastructure` | 5 |
 | `Settings` | `Infrastructure` | 24 |
-| `Settings` | `Platform` | 16 |
+| `Settings` | `Platform` | 17 |
 | `Settings` | `Lexicon` | 15 |
 | `Settings` | `Playback` | 14 |
 | `Settings` | `MpvConf` | 5 |
 | `Settings` | `SettingsModel` | 5 |
-| `Playback` | `Infrastructure` | 37 |
+| `Playback` | `Infrastructure` | 40 |
 | `Playback` | `Platform` | 10 |
+| `Playback` | `Playlist` | 8 |
+| `Playback` | `Library` | 6 |
 | `Playback` | `Settings` | 6 |
-| `Playback` | `Library` | 5 |
-| `Playback` | `Playlist` | 5 |
 | `Playback` | `SettingsModel` | 2 |
 | `Playback` | `Menu` / `MpvConf` | 各 1 |
+| `Playback` | `Lexicon` | 1 |
 | `MpvConf` | `Infrastructure` | 8 |
+| `MpvConf` | `Platform` | 5 |
 | `MpvConf` | `SettingsModel` | 4 |
-| `MpvConf` | `Platform` | 3 |
 | `MpvConf` | `Settings` | 2 |
-| `Menu` | `Infrastructure` 3, `Platform` 2, `Lexicon` 1 | |
+| `Menu` | `Platform` 4, `Infrastructure` 3, `Lexicon` 1 | |
 | `MediaInfo` | `Infrastructure` | 3 |
-| `Playlist` | `Infrastructure` | 4 |
-| `Library` | `Playback` 1, `Infrastructure` 1 | |
+| `Playlist` | `Infrastructure` 5, `Platform` 1 | |
+| `Library` | `Infrastructure` 3, `Platform` 2, `Playback` 1, `Lexicon` 1 | |
 | `SettingsModel` | `Platform` 2, `Infrastructure` 1 | |
-| `Platform` | `Infrastructure` | 3（`ActivationService.cs:1,3`、`ConfigDeployer.cs:8`、`FileService.cs:7`） |
-| `Infrastructure` | `Platform` | 2（`LoggerHelper.cs`、`UpdateChecker.cs`） |
+| `Platform` | `Infrastructure` | 5 |
+| `Infrastructure` | `Platform` | 3（`LoggerHelper.cs`、`UpdateChecker.cs`、`WindowStyleManager.cs`） |
 
-### 3.1 四个真实的环
+### 3.1 真实的环
 
 | 环 | 方向与规模 | 证据 |
 |---|---|---|
 | `Playback` ⇄ `Settings` | 14 : 6 | `SettingsPage.*.cs` 引 `Domains.Playback`；`PlayerControl.*.cs` 引 `Domains.Settings.Controls` / `SettingsModel` |
-| `Playback` ⇄ `MpvConf` | 1 : 6 | `MpvPlayerPage_PlayControl.cs:4` 反引；`Settings`→`MpvConf` 由 `MpvConfEditorPage` 对 `Settings` 的 2 条引用闭合 |
-| `MpvConf` ⇄ `Settings` | 2 : 5 | `MpvConfEditorPage.xaml.cs`、`MpvConfTextWindow.xaml.cs` 引 `Domains.Settings` |
-| `Infrastructure` ⇄ `Platform` | 2 : 3 | `LoggerHelper.cs` 引 `Platform.FileSystem`；`UpdateChecker.cs` 引 `Platform.AppModel` |
-| `Library` ⇄ `Playback` | 1 : 5 | `VideoLibraryTypes.cs:3` |
+| `Playback` ⇄ `MpvConf` | 1 : 6 | `MpvPlayerPage_PlayControl.cs:4` 反引；`Settings`→`MpvConf` 5 条闭合 |
+| `Infrastructure` ⇄ `Platform` | 3 : 5 | `LoggerHelper.cs`、`UpdateChecker.cs`、`WindowStyleManager.cs` 引 `Platform`；`ActivationService.cs`、`ConfigDeployer.cs`、`FileService.cs`、`Win32/Win32WindowHelper.cs`、`Win32/WindowsManager.cs` 引 `Infrastructure`（后两个是自引用，见 §3.2） |
+| `Library` ⇄ `Playback` | 1 : 6 | `VideoLibraryTypes.cs:3` |
+
+**`MpvConf` 与 `Settings` 之间不是环**：脚本读数给出 `MpvConf → Settings` 2 条，但两条
+都是未使用的 using（§3.2），真实出度为 0。
 
 **这些环都是成立的、有意的**，不是待修的缺陷：C# 的 `partial class` 让
 `SettingsPage` 与 `PlayerControl` 在物理上必须互相看见（设置页要驱动播放器的实时预览，
@@ -210,6 +215,13 @@ Shell(out=9) ──▶ Settings, Playback, MpvConf, SettingsModel, MediaInfo, Me
 去掉这两条后的真实 `Platform -> Infrastructure` 边是 3 条（上表已按真实值写）。
 两个文件的命名空间与它们的目录不一致。改名会牵动 `Infrastructure/Common/README.md`
 列出的公开接口，因此保持现状。
+
+同类残留还有一处，方向相反且**影响结论**：`Domains/MpvConf/` 的两个文件保留
+`using mpv_winui.Domains.Settings;`（`MpvConfEditorPage.xaml.cs:9`、
+`MpvConfTextWindow.xaml.cs:9`），但正文不引用该命名空间的任何类型。上表那 2 条
+`MpvConf → Settings` **全部**来自这两个未使用的 using，所以 `MpvConf ⇄ Settings`
+不是一个真实的环——去掉它们，`MpvConf` 对 `Settings` 的出度为 0。环表按实测列出，
+但这一条要按「脚本读数」而非「真实依赖」理解。
 
 ---
 
@@ -244,6 +256,9 @@ Shell(out=9) ──▶ Settings, Playback, MpvConf, SettingsModel, MediaInfo, Me
 与本文冲突时以本文与代码为准。它们不参与构建、不被任何检查器读取（实测
 `git grep DOMAINS.md` 在 `.md` 之外无命中）。
 
+索引的定位是**导航**：告诉你改某个区该打开哪几个文件、别通读哪个大文件。它们**不**
+重复本文的数字——同一个数字写在两处，就有一处会先变旧，而读者无法判断是哪一处。
+
 ---
 
 ## 6. 已知冲突
@@ -262,14 +277,14 @@ Shell(out=9) ──▶ Settings, Playback, MpvConf, SettingsModel, MediaInfo, Me
 
 ```powershell
 # 四层与本层文件数
-git ls-files | % { ($_ -split '/')[0] } | Group-Object | Sort-Object Name
-git ls-files src/mpvw-app | Measure-Object          # 388
-git ls-files src/mpvw-native | Measure-Object       # 60
-git ls-files src/mpvw-native-projection | Measure-Object  # 2
-git ls-files data | Measure-Object                  # 58
+git ls-files src/mpvw-app | Measure-Object                  # 418
+git ls-files src/mpvw-native | Measure-Object               # 60
+git ls-files src/mpvw-native-projection | Measure-Object    # 2
+git ls-files data | Measure-Object                          # 58
 
 # 代码行数：只数【已跟踪】的 .cs / .xaml。
-# 不要用 glob('src/mpvw-app/**/*')——bin/obj 也在树里，那种写法报 412 / 140630。
+# 不要用 glob('src/mpvw-app/**/*')——bin/obj 也在树里，那种写法会报出一个
+# 比真实代码量大得多的数字，而且它随构建状态变化。
 function Measure-Lines($prefix) {
     git ls-files $prefix | Select-String '\.(cs|xaml)$' | ForEach-Object {
         $d = [System.IO.File]::ReadAllBytes($_.ToString())
@@ -278,24 +293,36 @@ function Measure-Lines($prefix) {
         [pscustomobject]@{ N = $n }
     } | Measure-Object N -Sum | Select-Object Count, Sum
 }
-Measure-Lines src/mpvw-app                           # 288 / 82791
-Measure-Lines src/mpvw-app/Domains/Settings          # 64 / 26980
-Measure-Lines src/mpvw-app/Domains/Playback          # 78 / 28173
-Measure-Lines src/mpvw-app/Infrastructure            # 39 / 3524
+Measure-Lines src/mpvw-app                           # 319 / 105217
+Measure-Lines src/mpvw-app/Domains/Settings          # 66 / 28791
+Measure-Lines src/mpvw-app/Domains/Playback          # 88 / 38880
+Measure-Lines src/mpvw-app/Infrastructure            # 40 / 4161
 # 其余域与层照此替换前缀，见 §2 两张表
+
+# XAML 与 IDL
+(git ls-files 'src/mpvw-app/*.xaml' | Measure-Object).Count          # 42
+(git ls-files 'src/mpvw-native/Types/*.idl' | Measure-Object).Count  # 11
+(git ls-files 'src/mpvw-native/Events/*.idl' | Measure-Object).Count # 12
 ```
 
-依赖边表用一段脚本重算（放在仓库外跑，不要提交）。要点：
+依赖边表用下面这段脚本重算（放在仓库外跑，不要提交）。要点：
 去掉块注释/行注释，提取 `using mpv_winui.*` 与全限定引用，按**目录**归并，
 `Domains/<name>` 折成 `Domains.<name>`，其余取第一段
-（`Infrastructure` / `Platform` / `Lexicon` / `Shell`），自引用跳过：
+（`Infrastructure` / `Platform` / `Lexicon` / `Shell`），自引用跳过。
+
+**`known` 那一行是必须的，别按直觉简化。** `AREAS` 存的是裸域名（`Playback`），
+而折出来的目标是 `Domains.Playback`；直接写 `tgt in AREAS` 会把每一条跨域边都判成
+未知并丢弃，脚本于是打印一张**只有层间边、没有任何域间边**的表——看起来像跑成功了。
+这个缺陷在本仓库存在过整整一版文档，那张表就是它的产物。
 
 ```python
 import re, collections, subprocess
 AREAS = ['Library','MediaInfo','Menu','MpvConf','Playback','Playlist','Settings','SettingsModel']
+DOMAIN_TARGETS = {'Domains.'+a for a in AREAS}
+LAYERS = ('Infrastructure','Platform','Lexicon','Shell')
 def area(rel):
     p = rel.replace('\\','/').split('/')
-    return 'Domains.'+p[1] if p[0]=='Domains' and p[1] in AREAS else p[0]
+    return 'Domains.'+p[1] if p[0]=='Domains' and len(p)>1 and p[1] in AREAS else p[0]
 edges = collections.defaultdict(set)
 for p in [x for x in subprocess.run(['git','ls-files','src/mpvw-app'],
           capture_output=True,text=True).stdout.split('\n') if x.endswith(('.cs','.xaml'))]:
@@ -307,10 +334,14 @@ for p in [x for x in subprocess.run(['git','ls-files','src/mpvw-app'],
     for m in re.finditer(r'\bmpv_winui\.((?:Domains\.\w+|[A-Z]\w*)(?:\.\w+)*)', s):
         bits = m.group(1).split('.')
         tgt = 'Domains.'+bits[1] if bits[0]=='Domains' and len(bits)>1 else bits[0]
-        if tgt != src and (tgt in AREAS or tgt in ('Infrastructure','Platform','Lexicon','Shell')):
+        known = tgt in DOMAIN_TARGETS or tgt in LAYERS
+        if tgt != src and known:
             edges[(src,tgt)].add(p)
 for (a,b),fs in sorted(edges.items()): print(f'{a:22} -> {b:22} {len(fs)}')
 ```
+
+脚本数的是**文件里出现了这个命名空间**，不是「用了这个命名空间的类型」。未使用的
+using 会变成一条边，§3.2 记了两个这样的文件。看边表时按这个口径读。
 
 IDL 事件统计：
 
@@ -329,3 +360,63 @@ python tools/check-winrt-events.py
 - `MpvConf` 域的 `MpvConfValueCodec` 既被 `MpvConf` 用也被 `Settings` 用，但它放在
   `MpvConf`（`Infrastructure/Common/README.md` 说\"名字像工具但只有设置树用，所以放 Settings\"，
   与实况不符）。放在哪一层更好的判断依据，代码里没有。
+
+---
+
+## 9. 规范层的承载方式
+
+本仓库把文档分成两层，`specs/` 回答「系统必须做到什么」，`docs/` 回答「它现在是怎么
+组织的」。两者的判据见 [`../specs/README.md`](../specs/README.md)。
+
+### 9.1 为什么用目录约定而不是 openspec 的完整工作流
+
+[openspec](https://github.com/fission-ai/openspec) 的形态是 `openspec/specs/<capability>/spec.md`
+（长期真相）+ `openspec/changes/<change>/{proposal,design,tasks}.md`（变更增量），归档时把增量
+合回 specs。它的核心价值是**把变更过程制度化**：提案、设计、任务、delta 各自有模板和校验。
+
+本项目**只取它的 `specs/` 那一半，不取 `changes/`**：
+
+| openspec 的部件 | 本仓库的处理 | 理由 |
+|---|---|---|
+| `specs/<capability>/spec.md` | 采用，见 [`../specs/`](../specs/) | 长期的行为约束确实需要一个与 `docs/` 分开的落点 |
+| `changes/<change>/proposal.md` | **不要** | 「为什么改」属于 PR 描述与提交信息，不属于工作树 |
+| `changes/<change>/design.md` | **不要** | 设计稿在合并后就是历史；留下的是第二份会腐烂的副本 |
+| `changes/<change>/tasks.md` | **不要** | 任务清单的生命周期是那次提交，之后每条都是过期的复选框 |
+| `changes/archive/` | **不要** | 「归档」是「我们不敢删」的委婉说法。git 已经是归档 |
+| `openspec validate` / CLI | **不引入** | 多一个 Node 工具链依赖；本仓库的五个 doc 检查器已经覆盖同样的失效模式 |
+
+结论：**目录约定按 openspec 的 `specs/` 布局，不安装它的 CLI，也不建 `changes/`。**
+这不是折中——`changes/` 正是本仓库刚刚清理掉的那类内容（四份实施计划、一整棵调研目录、
+一份 77 KB 的只增不改记录），重新引入它等于把清理掉的负担装回去。
+
+### 9.2 目录结构
+
+```
+specs/
+  README.md                      索引与写法约定（可达性由 check-doc-links.py 强制）
+  <capability>/spec.md           一条能力的规范
+```
+
+`<capability>` 用用户能认出的功能名（kebab-case），不是模块名：模块会改目录，能力不会。
+
+### 9.3 迁移方案
+
+`specs/` 当前是空的。迁移按能力逐条进行，**不批量搬 `docs/` 的段落**——两者的判据不同，
+搬错会把架构描述伪装成规范：
+
+| 步骤 | 做什么 | 判据 |
+|---|---|---|
+| 1 | 挑一条能力，写下它**必须成立**的行为 | 每条都能判真假；写不出判据的条目不写 |
+| 2 | 每条行为配判据：优先检查器，其次测试，最后「人工」并说明原因 | 判据可执行 |
+| 3 | 在 `specs/README.md` 登记 | `check-doc-links.py` 会验证可达性 |
+| 4 | 把 `docs/` 里与它重复的**约束性**表述删掉，只留架构描述 | 同一事实不再有两处 |
+
+优先迁移的三条能力（它们在 `docs/` 里已经有可判真假的内容，只是混在架构描述里）：
+
+1. `settings-persistence` —— `settings-contract.md` §1.2 与 §3 的强制规则。
+2. `mpv-conf-ownership` —— `mpv-conf.md` §4 的所有权判定与让路规则。
+3. `motion-tokens` —— `motion.md` §1 的时长/曲线/通道约束。
+
+迁移完成后，`docs/` 里这几份文档应当只剩「模块边界与数据流」，规范条文移入 `specs/`。
+**不做这一步也不算失败**：`docs/` 已经能自洽，`specs/` 是给「实现被重写后仍然成立的
+约束」准备的落点，不是必须立刻填满的空格。

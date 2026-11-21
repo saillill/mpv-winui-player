@@ -1,0 +1,39 @@
+<UserControl
+    x:Class="mpv_winui.Domains.Playback.MediaHeader"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:mpv_winui.Domains.Playback">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <local:MediaArtwork
+            x:Name="InlineArtwork"
+            Width="{StaticResource MpvCompactArtworkSize}"
+            Height="{StaticResource MpvCompactArtworkSize}"
+            Margin="{StaticResource MpvCompactArtworkMargin}"
+            Visibility="Collapsed" />
+        <ProgressBar
+            x:Name="OutputLevel"
+            Grid.Column="1"
+            Width="{StaticResource MpvMiniOutputLevelWidth}"
+            Margin="{StaticResource MpvCompactArtworkMargin}"
+            VerticalAlignment="Center"
+            Maximum="1"
+            Visibility="Collapsed" />
+        <StackPanel x:Name="Labels" Grid.Column="2">
+            <TextBlock
+                x:Name="SongTitleLabel"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+            <TextBlock
+                x:Name="SongArtistLabel"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+        </StackPanel>
+    </Grid>
+</UserControl>

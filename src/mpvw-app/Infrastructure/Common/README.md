@@ -1,4 +1,4 @@
-# 分区 I2 · 基础设施 · 公共（Common）
+# 分区 I · 基础设施 · 公共（Common）
 
 ## 职责
 
@@ -10,23 +10,23 @@
 
 ## 内容
 
-按实际目录列出（`git ls-files src/mpvw-app/Infrastructure/Common`，共 28 个文件，
-其中 README 1 个，代码 27 个）。
+按实际目录列出。**本文件不写文件数与行数**：目录内容会变，而这里的副本不会跟着变。
+需要数字时跑 `git ls-files src/mpvw-app/Infrastructure/Common`。
 
-| 目录 | 文件数 | 内容 |
-|---|---:|---|
-| `Common/`（根） | 3 | `ThemeKeys.cs`、`DefaultSynchronizationContext.cs`、本 README |
-| `Common/Utils/` | 11 | `AtomicFile`（原子写）、`ConfigWriteQueue`（串行 + 合并写）、`HashUtil`、`MediaKinds`（扩展名→媒体类型）、`UpdateChecker`、`LoggerHelper`、`DispatcherTimerDebouncer`、`DebounceUtil`、`TaskExtensions`、`DispatcherExtensions`、`ClipboardHelper` |
-| `Common/View/` | 13 | `BaseWindow`、`WindowStyleManager`（云母/亚克力）、`WindowExtensions`、`ThemeResource`、`IconFonts`、`FluentIcons.cs` + `.Gen.cs`（图标几何）、`HighlightTextBlock.xaml(.cs)`（无外部消费者）、4 个 `I*Support` 接口 |
-| `Common/Media/` | 1 | `FileItem.cs` |
+| 目录 | 内容 |
+|---|---|
+| `Common/`（根） | `ThemeKeys.cs`、`DefaultSynchronizationContext.cs`、本 README |
+| `Common/Utils/` | `AtomicFile`（原子写）、`ConfigWriteQueue`（串行 + 合并写）、`HashUtil`、`MediaKinds`（扩展名→媒体类型）、`UpdateChecker`、`LoggerHelper`、`DispatcherTimerDebouncer`、`DebounceUtil`、`TaskExtensions`、`DispatcherExtensions`、`ClipboardHelper` |
+| `Common/View/` | `BaseWindow`、`WindowStyleManager`（云母/亚克力）、`WindowExtensions`、`ThemeResource`、`IconFonts`、`FluentIcons.cs` + `.Gen.cs`（图标几何）、`HighlightTextBlock.xaml(.cs)`（无外部消费者）、4 个 `I*Support` 接口 |
+| `Common/Media/` | `FileItem.cs`、`AlbumMetadataClient.cs` |
 
 **本层之外还有三个平行目录**，命名空间与上面不同，不要混为一谈：
 
-| 目录 | 文件数 | 命名空间 | 说明 |
-|---|---:|---|---|
-| `Infrastructure/Controls/` | 4 | `mpv_winui.Infrastructure.Controls` | `SliderExt`、`CheckBoxExt`、`TickBar`、`ControlBarIconCatalog` |
-| `Infrastructure/Converters/` | 3 | 混合：`BindConvertor` 在 `Infrastructure.Converters`；`AspectHeightConverter`、`IndexLetterOpacityConverter` 在 `Infrastructure.Common.View` | 命名空间与目录不一致，见下 |
-| `Infrastructure/Motion/` | 5 + README | `mpv_winui.Infrastructure.Motion` | 见 `Motion/README.md` |
+| 目录 | 命名空间 | 说明 |
+|---|---|---|
+| `Infrastructure/Controls/` | `mpv_winui.Infrastructure.Controls` | `SliderExt`、`CheckBoxExt`、`TickBar`、`ControlBarIconCatalog` |
+| `Infrastructure/Converters/` | 混合：`BindConvertor` 在 `Infrastructure.Converters`；`AspectHeightConverter`、`IndexLetterOpacityConverter` 在 `Infrastructure.Common.View` | 命名空间与目录不一致，见下 |
+| `Infrastructure/Motion/` | `mpv_winui.Infrastructure.Motion` | 动效的权威文档是 [`docs/motion.md`](../../../../docs/motion.md)；本目录没有分区 README |
 
 `WindowsManager` 与 `Win32WindowHelper` **不在本层**，物理位置是
 `Platform/Win32/`，但声明的命名空间分别是 `Infrastructure.Common.View` 与
@@ -36,14 +36,14 @@
 
 | 类型 | 成员 | 实际消费者（实测） |
 |---|---|---|
-| `AtomicFile` | `WriteAllText` / `WriteAllTextAsync` / `WriteAllLines` / `WriteAllLinesAsync` | `ManagedMpvConfig`、`PluginConfigWriter`、`SettingsLayout`、`SettingsPage.Actions.Shortcuts`、`ConfigDeployer`、`FileService`；另有 `AtomicFileTests` |
+| `AtomicFile` | `WriteAllText` / `WriteAllTextAsync` / `WriteAllLines` / `WriteAllLinesAsync` | `git grep -l 'AtomicFile' -- 'src/mpvw-app/**/*.cs'` 重算；测试在 `AtomicFileTests` |
 | `ConfigWriteQueue` | `Enqueue` / `EnqueueCoalescing` | 仅 `Shell/AppContext.cs`（4 处） |
-| `FluentIcons` | `Geometry(pathData)`，以及 `FluentIcons.Gen.cs` 里的常量 | 8 个调用文件：`LibraryEntry`、`VideoLibraryTypes`、`ControlBarIcons`、`MpvPlayerPage_Library`、`MpvPlayerPage.Library.Video`、`MpvPlayerPage_PlaylistPanel`、`OptionCheckListControl`、`MainWindow.xaml.cs`。`CenterPlayerControlStyle` / `CompactPlayerControlStyle` 把路径常量**复制**进了 Style（不是调用本类）；各 XAML 与 `LibraryEntry.Selection.cs` 里的提及都在注释中；`IconFonts.cs` 的 `SegoeFluentIcons` 是字体名字符串，不是对本类的引用 |
-| `MediaKinds` | `IsVideo` / `IsAudio` / `IsKnownMedia`，常量 `VideoExtensions` / `AudioExtensions` | `LibraryEntry`、`MpvPlayerPage_Drop`、`MpvPlayerPage_Library`、`MpvPlayerPage.Library.Music`、`MpvPlayerPage_Music`、`SettingsPage.Actions` |
+| `FluentIcons` | `Geometry(pathData)`，以及 `FluentIcons.Gen.cs` 里的常量 | 调用点用 `git grep -l '\.Geometry(' -- 'src/mpvw-app/**/*.cs'` 重算。另有文件只引用 `FluentIcons.Gen.cs` 的路径常量（如 `ControlBarIcons`），它们不是 `Geometry` 的调用方。`CenterPlayerControlStyle` / `CompactPlayerControlStyle` 把路径常量**复制**进了 Style（不是调用本类）；各 XAML 与 `LibraryEntry.Selection.cs` 里的提及都在注释中；`IconFonts.cs` 的 `SegoeFluentIcons` 是字体名字符串，不是对本类的引用 |
+| `MediaKinds` | `IsVideo` / `IsAudio` / `IsKnownMedia`，常量 `VideoExtensions` / `AudioExtensions` | `git grep -l 'MediaKinds' -- 'src/mpvw-app/**/*.cs'` 重算 |
 | `WindowsManager` | `Open(key, factory, parent, parentSizePercent, minWidth, minHeight)`、`Open(key, factory, minWidth, minHeight)`、`Close`、`UpdateTheme`、`UpdateBackdrop` | **仅 `Shell/MainWindow.xaml.cs`**：3 处 `Open`（mpv.conf 编辑器、媒体信息、菜单编辑器）。设置窗口不走它（`MainWindow._settingsWindow` 自己判空复用） |
-| `BaseWindow` | 窗口基类 | 6 个子类：`MainWindow`、`SettingsWindow`、`MediaInfoWindow`、`MpvConfEditorWindow`、`MpvConfTextWindow`、`MenuEditorWindow`。`PiPWindow` 不继承 |
-| `WindowStyleManager` | 云母/亚克力 | 8 个文件 |
-| `ThemeResource` | 主题键取值 | 28 个文件 |
+| `BaseWindow` | 窗口基类 | `git grep -l 'BaseWindow' -- 'src/mpvw-app/**/*.cs'` 重算。`PiPWindow` 不继承它 |
+| `WindowStyleManager` | 云母/亚克力 | 全应用（`git grep -l WindowStyleManager` 重算） |
+| `ThemeResource` | 主题键取值 | 全应用（`git grep -l ThemeResource` 重算） |
 
 `MediaKinds.IsPlaylist` **不存在**。实际 API 是 `IsVideo`、`IsAudio`、`IsKnownMedia`
 （`Utils/MediaKinds.cs:40,42,50`）。需要判断播放列表请自行按扩展名处理。
@@ -52,10 +52,9 @@
 
 实测（`git grep 'using mpv_winui'` 于 `Infrastructure/Common/`）：
 
-- 依赖 **`Platform`** 2 处：`Utils/LoggerHelper.cs:1` → `Platform.FileSystem`，
-  `Utils/UpdateChecker.cs:3` → `Platform.AppModel`。
-  这与 `Platform` 反过来依赖本层 3 处（`ActivationService`、`ConfigDeployer`、
-  `FileService`）构成一个双向边；见 `docs/architecture.md` §3.1。
+- 依赖 **`Platform`** 3 处：`Utils/LoggerHelper.cs` → `Platform.FileSystem`、
+  `Utils/UpdateChecker.cs` → `Platform.AppModel`、`View/WindowStyleManager.cs` → `Platform`。
+  这与 `Platform` 反过来依赖本层构成一个双向边；见 `docs/architecture.md` §3.1。
 - **不依赖** `Domains/*`、`Shell`、`Lexicon`、`Motion`（四者实测均为 0 处）。
 - `Motion` 反过来也不依赖本层，这两个目录互不相干，不是父子关系。
 
@@ -91,26 +90,26 @@
 `tools/gen-fluent-icons.py`。
 改窗口行为 → `BaseWindow` + `WindowStyleManager`；`WindowsManager` 在
 `Platform/Win32/` 下。
-改图标字体 → `IconFonts.cs`（10 行）：它只是三条字体 URI/名字常量，
+改图标字体 → `IconFonts.cs`：它只是三条字体 URI/名字常量，
 几何走 `FluentIcons`。
 
 ## 本文的验证命令
 
 > 所有 `git grep` 都必须限定 `*.cs` / `*.xaml`。不限定会把本 README 里的示例文本
-> 也算进去，读数会偏大（实测 `Common -> Platform` 从 2 变成 3）。
+> 也算进去，读数会偏大。
 
 ```powershell
 # 目录与文件数
-git ls-files 'src/mpvw-app/Infrastructure/Common/*'            # 28（含 README）
+git ls-files 'src/mpvw-app/Infrastructure/Common/*'            # 29（含 README）
 git ls-files 'src/mpvw-app/Infrastructure/Common/Utils/*'      # 11
 git ls-files 'src/mpvw-app/Infrastructure/Common/View/*'       # 13
-git ls-files 'src/mpvw-app/Infrastructure/Common/Media/*'      # 1
+git ls-files 'src/mpvw-app/Infrastructure/Common/Media/*'      # 2
 git ls-files 'src/mpvw-app/Infrastructure/Controls/*'          # 4
 git ls-files 'src/mpvw-app/Infrastructure/Converters/*'        # 3
 git ls-files 'src/mpvw-app/Infrastructure/Motion/*.cs'         # 5
 
 # 依赖方向（只数 .cs）
-git grep -l 'using mpv_winui.Platform' -- 'src/mpvw-app/Infrastructure/Common/*.cs'  # 2
+git grep -l 'using mpv_winui.Platform' -- 'src/mpvw-app/Infrastructure/Common/*.cs'  # 3
 git grep -l 'using mpv_winui.Domains'  -- 'src/mpvw-app/Infrastructure/Common/*.cs'  # 无输出
 git grep -l 'using mpv_winui.Lexicon'  -- 'src/mpvw-app/Infrastructure/Common/*.cs'  # 无输出
 git grep -l 'using mpv_winui.Infrastructure.Motion' -- 'src/mpvw-app/Infrastructure/Common/*.cs'  # 无输出

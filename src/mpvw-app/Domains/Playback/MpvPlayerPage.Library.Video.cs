@@ -358,22 +358,17 @@ namespace mpv_winui.Domains.Playback
             PlayFiles(order, OpenMode.Replace).FireAndForget(OnException);
         }
 
-        private void VideoAddFolder_Click(object sender, RoutedEventArgs e)
-        {
-            // The same command the empty state's "Add folder" button uses.
-            //
-            // On Home the heading slot carries "Open file" instead of "Add folder" (see
-            // ApplySectionHeader for the placement reasoning), so it has to run the file
-            // picker rather than the folder binder. Doing the wrong one here would be
-            // invisible in a screenshot and obvious to a user: a folder picker under a
-            // label that says "open a file".
-            if (_librarySection == LibrarySectionHome)
-            {
-                LibraryOpenFileButton_Click(sender, e);
-                return;
-            }
-            _ = AddLibraryFoldersAsync(_librarySection == LibrarySectionMusic);
-        }
+        private void VideoAddFolder_Click(object sender, RoutedEventArgs e) =>
+            AddLibraryFoldersAsync(_librarySection == LibrarySectionMusic).FireAndForget(OnException);
+
+        private void HomeOpenFile_Click(SplitButton sender, SplitButtonClickEventArgs e) =>
+            OpenFileFromShell();
+
+        private void HomeOpenFolder_Click(object sender, RoutedEventArgs e) =>
+            OpenFolderFromShell();
+
+        private void HomeOpenUrl_Click(object sender, RoutedEventArgs e) =>
+            OpenUrlFromShell();
 
         /// <summary>
         /// Binds folders to a library and rescans it.

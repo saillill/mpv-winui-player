@@ -56,6 +56,9 @@ public static class MpvConfOverrides
     private static readonly Dictionary<string, string> UserOwnedBy =
         new(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly Dictionary<string, string> ConfiguredValues =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Option name -> line inside our block that is still the one we wrote.</summary>
     private static readonly Dictionary<string, string> OursBy =
         new(StringComparer.OrdinalIgnoreCase);
@@ -151,6 +154,16 @@ public static class MpvConfOverrides
         }
     }
 
+    /// <summary>The configured default, before file profiles and runtime changes.</summary>
+    internal static string? ReadConfiguredValue(string mpvOptionName)
+    {
+        EnsureLoaded();
+        lock (Gate)
+        {
+            return ConfiguredValues.GetValueOrDefault(mpvOptionName);
+        }
+    }
+
     /// <summary>
     /// How many body lines matched the shipped config, and whether a baseline
     /// was available at all.
@@ -239,10 +252,11 @@ public static class MpvConfOverrides
         var bodyBaseline = ManagedMpvConfig.ReadRecordedBody();
 
         var userOwned = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var configured = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var ourLines = new HashSet<string>(StringComparer.Ordinal);
         var blockLines = new List<string>();
 
-        var inProfile = false;
+        var inConfiguredProfile = false;
         var inBlock = false;
         var blockClosed = false;
 
@@ -271,16 +285,30 @@ public static class MpvConfOverrides
                 continue;
             }
 
+            var assignment = Assignment.Match(line);
+            if (line.StartsWith('['))
+            {
+                inConfiguredProfile = !line.Equals("[default]", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (assignment.Success && !inConfiguredProfile)
+            {
+                var value = assignment.Groups["value"].Value.Trim();
+                configured[assignment.Groups[1].Value] = value.StartsWith('"')
+                    ? MpvConfValueCodec.Unquote(value)
+                    : value;
+            }
+
             if (inBlock)
             {
                 // Keep the raw line so a rewrite can preserve an edit verbatim.
                 var here = raw.TrimEnd();
                 blockLines.Add(here);
 
-                if (Assignment.Match(line) is not { Success: true } m)
+                if (!assignment.Success || inConfiguredProfile)
                 {
                     continue;
                 }
+                var m = assignment;
 
                 if (recorded is not null
                     && recorded.Contains(Normalise(here)))
@@ -317,18 +345,15 @@ public static class MpvConfOverrides
             {
                 // Everything after the block - the user-overrides block and
                 // anything below it - is the user's by construction.
-                ApplyAssignment(line, raw, userOwned);
+                if (!inConfiguredProfile)
+                {
+                    ApplyAssignment(line, raw, userOwned);
+                }
                 continue;
             }
 
             // Before the block: the shipped config body.
-            if (line.TrimStart().StartsWith('['))
-            {
-                inProfile = true;
-                continue;
-            }
-
-            if (inProfile)
+            if (inConfiguredProfile)
             {
                 continue;
             }
@@ -352,6 +377,11 @@ public static class MpvConfOverrides
             foreach (var kv in userOwned)
             {
                 UserOwnedBy[kv.Key] = kv.Value;
+            }
+            ConfiguredValues.Clear();
+            foreach (var kv in configured)
+            {
+                ConfiguredValues[kv.Key] = kv.Value;
             }
 
             OurLineSet.Clear();
@@ -378,6 +408,7 @@ public static class MpvConfOverrides
         lock (Gate)
         {
             UserOwnedBy.Clear();
+            ConfiguredValues.Clear();
             OurLineSet.Clear();
             BodyBaselineLines.Clear();
             BlockLinesInner.Clear();

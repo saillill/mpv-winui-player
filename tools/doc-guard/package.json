@@ -1,0 +1,24 @@
+{
+  "name": "@mpvw/dsh-doc-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Denies writes into a repository's documentation tree from delegated subagents, unless the subagent runs the docs-writer agent preset.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ]
+}

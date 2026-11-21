@@ -1,0 +1,23 @@
+<UserControl
+    x:Class="mpv_winui.Domains.Playback.MediaArtwork"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Border
+            Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
+            CornerRadius="{StaticResource MpvPlayerPopupCornerRadius}">
+            <FontIcon
+                x:Name="FallbackIcon"
+                FontSize="{StaticResource MpvFullArtworkIconSize}"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                Glyph="&#xE93C;" />
+        </Border>
+        <Border CornerRadius="{StaticResource MpvPlayerPopupCornerRadius}">
+            <Grid>
+                <Image x:Name="PrimaryImage" Stretch="UniformToFill" Visibility="Collapsed" />
+                <Image x:Name="AlternateImage" Stretch="UniformToFill" Visibility="Collapsed" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,6 +1,8 @@
 #pragma once
 #include "MpvPlayer.g.h"
 #include <atomic>
+#include <audiopolicy.h>
+#include <endpointvolume.h>
 #include <d3d11_4.h>
 #include <dxgi1_6.h>
 #include <mpv/client.h>
@@ -163,6 +165,10 @@ namespace winrt::mpv_winrt::implementation
         winrt::hstring GetVersion();
 
         winrt::hstring GetPropertyString(winrt::hstring const& name);
+        bool TryGetPropertyString(winrt::hstring const& name, winrt::hstring& value);
+        bool TrySetFileOption(winrt::hstring const& name, winrt::hstring const& value);
+        float ReadAudioOutputPeak() noexcept;
+        void ResetAudioOutputMeter() noexcept;
 
         winrt::event_token FileStarted(winrt::mpv_winrt::FileStartedEventHandler const& handler);
         void FileStarted(winrt::event_token const& token) noexcept;
@@ -269,6 +275,9 @@ namespace winrt::mpv_winrt::implementation
         winrt::hstring m_coverArtForPath;
 
         mpv_handle* m_mpv{nullptr};
+        winrt::com_ptr<IAudioSessionControl> m_outputSession;
+        winrt::com_ptr<IAudioMeterInformation> m_outputMeter;
+        uint64_t m_nextMeterLookup{0};
         std::atomic<IDXGISwapChain*> m_swapChain{nullptr};
         // Target panel recorded by AttachSwapChain, with the dispatcher it
         // was captured on. When the vo has no swap chain yet the attach is

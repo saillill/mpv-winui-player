@@ -40,10 +40,16 @@ def main():
         fail("BuildSearchEntry not found (renamed?)")
         return 1
     body = m.group(1)
-    for required in ("option.Label", "option.Description", "ToMpvOptionName",
+    for required in ("option.Label", "option.Description", "option.Descriptor?.MpvName",
                      "option.Section", "option.Choices", "CheckItems"):
         if required not in body:
             problems.append(f"BuildSearchEntry does not reference {required}")
+    if "_advancedSettings" in body:
+        problems.append("search must index mpv aliases across the graphical settings")
+    if "BrowseSectionCaption(option)" not in body:
+        problems.append("search must include the displayed task section")
+    if "SettingDescriptor.Describe(option.Key, MpvSettings.ToMpvOptionName(option.Key))" not in page:
+        problems.append("row descriptors must resolve hand-written and generated mpv names")
 
     # 2. The tiers have to be ordered weakest-last or "value" matches would
     #    outrank real name matches.
@@ -61,11 +67,11 @@ def main():
         problems.append(f"rank constants not ascending in priority: {want} = {values}")
 
     # 3. Every option that ToCommand can set must be look-up-able by mpv name.
-    settings = read(MPVSETTINGS)
+    settings = read(MPVSETTINGS) + read(MPVSETTINGS.replace(".cs", ".Gen.cs"))
     names = set(re.findall(r'\[nameof\(AppSettings\.(\w+)\)\]\s*=\s*"([a-z0-9\-]+)"',
                            settings))
     if not names:
-        problems.append("could not parse MpvOptionNames")
+        problems.append("could not parse the mpv option name maps")
     # Settings page often keys by AppContext.AppSetting.X
     opt_keys = set()
     import glob

@@ -11,6 +11,8 @@ namespace mpv_winui.Domains.Settings;
 
 public sealed partial class SettingsWindow : BaseWindow
 {
+    private bool _showPlaybackDefaultsOnLoad;
+
     /// <summary>The currently open settings window (used to own folder/file pickers).</summary>
     public static SettingsWindow? Instance { get; private set; }
 
@@ -260,7 +262,24 @@ public sealed partial class SettingsWindow : BaseWindow
         // The search box lives in the window top bar; Frame can only build
         // pages by type, so the box travels as the navigation parameter and
         // the page picks it up in OnNavigatedTo.
-        PageFrame.Navigate(typeof(SettingsPage), new SettingsNavigationArgs(SearchBox));
+        PageFrame.Navigate(typeof(SettingsPage), SearchBox);
+        if (_showPlaybackDefaultsOnLoad)
+        {
+            _showPlaybackDefaultsOnLoad = false;
+            ShowPlaybackDefaults();
+        }
+    }
+
+    internal void ShowPlaybackDefaults()
+    {
+        if (PageFrame.Content is SettingsPage page)
+        {
+            page.ShowPlaybackDefaults();
+        }
+        else
+        {
+            _showPlaybackDefaultsOnLoad = true;
+        }
     }
 
     // The search box is owned by the window (top bar); behaviour stays on the

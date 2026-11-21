@@ -245,7 +245,7 @@ public class ControlBarAdaptiveLayoutTests
         var expected = new[]
         {
             "skip-back", "skip-forward", "random", "rate", "aspect",
-            "previous", "next", "fullwindow",
+            "previous", "next", "fullwindow", ControlBarButtonPolicy.MusicLyricsId,
         };
 
         Assert.That(

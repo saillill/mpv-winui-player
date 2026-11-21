@@ -3,10 +3,16 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:sc="using:CommunityToolkit.WinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <LinearGradientBrush x:Key="MpvTransportPlayRingBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" Color="#D97525" />
+                <GradientStop Offset="0.55" Color="#CC4C70" />
+                <GradientStop Offset="1" Color="#882D8A" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="MpvCardHoverScrimBrush" Color="#0A000000" />
             <SolidColorBrush
                 x:Key="MpvPlayControlBackground"
@@ -188,6 +194,8 @@
             <!--  No box border: the reference's field is bounded by its fill, not by an
                   outline. The rule underneath is the only edge it has. -->
             <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
 
             <!--  The rule. The framework draws it 2px along the bottom edge, in the
@@ -346,6 +354,11 @@
                 Color="#E6000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+            <LinearGradientBrush x:Key="MpvTransportPlayRingBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" Color="#D97525" />
+                <GradientStop Offset="0.55" Color="#CC4C70" />
+                <GradientStop Offset="1" Color="#882D8A" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="MpvCardHoverScrimBrush" Color="#0DFFFFFF" />
             <SolidColorBrush
                 x:Key="MpvPlayControlBackground"
@@ -565,6 +578,8 @@
                   MpvSearchBoxFillBrush and MpvSearchRuleRestBrush below are still read - by
                   the code-behind, not by the control template. -->
             <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
             <SolidColorBrush
                 x:Key="TextControlElevationBorderFocusedBrush"
@@ -635,6 +650,12 @@
             <SolidColorBrush
                 x:Key="MpvCardButtonRingBrush"
                 Color="#73FFFFFF" />
+            <SolidColorBrush
+                x:Key="ControlStrokeColorDefaultBrush"
+                Color="#29FFFFFF" />
+            <SolidColorBrush
+                x:Key="ButtonBorderBrush"
+                Color="#29FFFFFF" />
             <!-- The dark theme's disc surface stays dark: 「在浅色模式下按钮应该是
                  白色」 is a light-theme request, and a white disc on a dark page is
                  the same defect in the other direction. -->
@@ -661,6 +682,7 @@
                 Color="#E6FFFFFF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="MpvTransportPlayRingBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="MpvCardHoverScrimBrush" Color="Transparent" />
             <!-- The third dictionary. Light and Dark above each define the same 15 keys and
                  encode three surface shades (pane darkest, bar between, content lightest).
@@ -735,6 +757,12 @@
             <SolidColorBrush
                 x:Key="MpvFieldEdgeBrush"
                 Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush
+                x:Key="ControlStrokeColorDefaultBrush"
+                Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush
+                x:Key="ButtonBorderBrush"
+                Color="{ThemeResource SystemColorButtonTextColor}" />
 
             <SolidColorBrush x:Key="MpvSearchBoxFillBrush" Color="{ThemeResource SystemColorWindowColor}" />
 
@@ -790,7 +818,7 @@
                   declare the same keys, so they are present and neutral. -->
             <SolidColorBrush x:Key="TextControlBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{ThemeResource SystemColorWindowTextColor}" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{ThemeResource SystemColorHighlightColor}" />
             <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
             <SolidColorBrush x:Key="AutoSuggestBoxBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <Thickness x:Key="AutoSuggestBoxBorderThemeThickness">1</Thickness>
@@ -1784,6 +1812,11 @@
     <x:Double x:Key="MpvSpaceCompact">6</x:Double>
     <x:Double x:Key="MpvSpaceS">8</x:Double>
     <x:Double x:Key="MpvSpaceM">12</x:Double>
+    <!-- Shared song dialog form width and bounded lyric results, preview and editor regions. -->
+    <x:Double x:Key="MpvSongDialogWidth">480</x:Double>
+    <x:Double x:Key="MpvLyricResultsHeight">160</x:Double>
+    <x:Double x:Key="MpvLyricPreviewHeight">112</x:Double>
+    <x:Double x:Key="MpvLyricEditorHeight">220</x:Double>
     <x:Double x:Key="MpvSpaceL">16</x:Double>
 
     <!-- The gap between an option's text block and the control that sets it.
@@ -1808,6 +1841,7 @@
          their heights are hand-matched to controls sitting beside them, and a
          comment at each site says so. -->
     <Thickness x:Key="MpvCompactButtonPadding">8,4</Thickness>
+    <x:Double x:Key="MpvSettingsCustomChoiceWidth">260</x:Double>
 
     <!-- Action buttons: an icon plus a label, the shape used by the selection bar, the album
          header and the library toolbars.
@@ -1825,6 +1859,8 @@
          the same 4 and 8 as MpvSpaceXs and MpvSpaceS in the form Margin needs. -->
     <Thickness x:Key="MpvSpaceXsThickness">4</Thickness>
     <Thickness x:Key="MpvSpaceSThickness">8</Thickness>
+    <Thickness x:Key="MpvSpaceMThickness">12</Thickness>
+    <Thickness x:Key="MpvSpaceLThickness">16</Thickness>
     <Thickness x:Key="MpvSpaceCompactThickness">6</Thickness>
     <Thickness x:Key="MpvActionButtonPadding">16,6</Thickness>
     <Thickness x:Key="MpvActionButtonPaddingTight">12,6</Thickness>
@@ -1900,13 +1936,34 @@
          56. -->
     <Thickness x:Key="MpvBreadcrumbBarMargin">32,8,32,16</Thickness>
 
-    <!-- The page heading's size. 40 is measured, not chosen: the official
-         player's own heading has 38.9 DIP of cap height at 175% scaling, and a
-         40 DIP semibold run reproduces that exactly. It is a token rather than a
-         literal in the page so the heading, the empty state's title and any
-         future page-level heading cannot drift apart the way they did when each
-         carried its own number. -->
-    <x:Double x:Key="MpvPageHeadingFontSize">40</x:Double>
+    <x:Double x:Key="MpvSettingsHeadingFontSize">28</x:Double>
+    <x:Double x:Key="MpvPageSectionSpacing">24</x:Double>
+    <x:Double x:Key="MpvSettingsRowMinHeight">64</x:Double>
+    <x:Double x:Key="MpvActionMinHeight">32</x:Double>
+    <x:Double x:Key="MpvPlaybackHitSize">44</x:Double>
+    <Thickness x:Key="MpvSettingsSectionHeadingMargin">0,24,0,8</Thickness>
+
+    <Style x:Key="MpvSettingsHeadingStyle" BasedOn="{StaticResource TitleTextBlockStyle}" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource MpvSettingsHeadingFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="MpvSettingsCardStyle" TargetType="sc:SettingsCard">
+        <Setter Property="MinHeight" Value="{StaticResource MpvSettingsRowMinHeight}" />
+        <Setter Property="Padding" Value="{StaticResource MpvCardPadding}" />
+    </Style>
+
+    <Style x:Key="MpvPageActionButtonStyle" BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
+        <Setter Property="MinHeight" Value="{StaticResource MpvActionMinHeight}" />
+        <Setter Property="Padding" Value="{StaticResource MpvActionButtonPaddingTight}" />
+    </Style>
+
+    <Style x:Key="MpvQueueItemStyle" BasedOn="{StaticResource DefaultListViewItemStyle}" TargetType="ListViewItem">
+        <Setter Property="MinHeight" Value="{StaticResource MpvPlaybackHitSize}" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
     <!-- The magnifier's own horizontal placement inside the search pill. 12 puts
          the glyph's optical left edge on the pill's 14-DIP corner curve, so the
          icon reads as inset from the pill rather than riding its rounded end.
@@ -2020,6 +2077,23 @@
     <x:Double x:Key="MpvTransportIconSize">20</x:Double>
     <x:Double x:Key="MpvTransportBarHeight">84</x:Double>
     <x:Double x:Key="MpvTransportTimeFontSize">12</x:Double>
+    <x:Double x:Key="MpvTransportVolumeSliderWidth">88</x:Double>
+    <x:Double x:Key="MpvMiniVolumeSliderWidth">44</x:Double>
+    <x:Double x:Key="MpvMusicHeaderTitleSize">23</x:Double>
+    <x:Double x:Key="MpvMusicHeaderArtistSize">19</x:Double>
+    <x:Double x:Key="MpvEmptyStateGlyphSize">28</x:Double>
+    <x:Double x:Key="MpvLyricEmptyMaxWidth">280</x:Double>
+    <Style x:Key="MpvEmptyStateCaptionStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <x:Double x:Key="MpvFullArtworkIconSize">64</x:Double>
+    <x:Double x:Key="MpvCompactArtworkSize">64</x:Double>
+    <x:Double x:Key="MpvCompactArtworkIconSize">32</x:Double>
+    <Thickness x:Key="MpvCompactArtworkMargin">0,0,12,0</Thickness>
+    <x:Double x:Key="MpvMiniOutputLevelWidth">24</x:Double>
+    <x:Double x:Key="MpvMiniLyricRowHeight">22</x:Double>
+    <Thickness x:Key="MpvMiniLyricsMargin">12,0</Thickness>
     <!-- The peek's own type scale, and the second version of it.
 
          The first took the official bar's measured 17 to 20 px of title ink at
@@ -2030,32 +2104,6 @@
          shape, which is the relationship the official's own card has. -->
     <x:Double x:Key="MpvTransportPeekTitleFontSize">18</x:Double>
     <x:Double x:Key="MpvTransportPeekCaptionFontSize">13</x:Double>
-
-    <!-- The play button's ring and the library's empty-state illustration:
-         one brand gradient with two names, because each name says where it
-         is spent.
-
-         The stops are sampled from the official Media Player's own artwork -
-         its transport ring and its empty-state illustrations run the same
-         orange-rose-violet ramp, and following that ramp is what makes the
-         two read as one product, the way the official's do. (The ring was
-         built from the accent family first; the official's ring is brand
-         colour, not accent colour, and the comparison came from the user's
-         own screenshots.)
-
-         The ring is a shape rather than part of the glyph so the button
-         keeps its silhouette when the state changes: only the glyph inside
-         the ring swaps, never the ring itself. -->
-    <LinearGradientBrush
-        x:Key="MpvTransportPlayRingBrush"
-        StartPoint="0,0"
-        EndPoint="1,1">
-        <GradientStop Offset="0" Color="#D97525" />
-        <GradientStop Offset="0.55" Color="#CC4C70" />
-        <GradientStop Offset="1" Color="#882D8A" />
-    </LinearGradientBrush>
-
-    <StaticResource x:Key="MpvEmptyStateIconBrush" ResourceKey="MpvTransportPlayRingBrush" />
 
     <!-- A library card's caption, under a flush media tile. Top-aligned rather
          than padded all round: the tile above it is flush with the card, so a
@@ -2276,6 +2324,7 @@
          (a shade narrower than the navigation pane, since it shows a list of rows
          rather than a list of places), and the height of its header row. -->
     <x:Double x:Key="MpvPlaylistPanelWidth">320</x:Double>
+    <x:Double x:Key="MpvPlaylistDockThreshold">860</x:Double>
     <x:Double x:Key="MpvPlaylistPanelHeaderHeight">48</x:Double>
 
     <!-- Panel titles are a step down from a page heading: a panel header is
@@ -2312,13 +2361,40 @@
           music page, not annotation under it. It sits between Body (14) and
           Subtitle (20) because at 14 an interlude of four lines reads as a footnote,
           and at 20 a two-line translation pair eats the column. -->
-    <x:Double x:Key="MpvLyricFontSize">17</x:Double>
+    <x:Double x:Key="MpvLyricFontSize">22</x:Double>
 
     <!-- The translated line under an original one. One step down and drawn at
          reduced opacity, so the pair reads as one entry: the reference's
          translation sits at the same size, and at 17 the two lines compete for
          the same status instead of stacking. -->
-    <x:Double x:Key="MpvLyricTranslationFontSize">14</x:Double>
+    <x:Double x:Key="MpvLyricTranslationFontSize">22</x:Double>
+
+    <!--  The lyric's two weights.
+
+          Microsoft YaHei UI ships Light (msyhl.ttc) alongside Regular, and Chinese
+          glyphs at 22 points look heavy at Regular because their strokes are denser
+          than Latin's. A line at rest is Light; the sung line takes Regular, which is
+          the second cue that marks it alongside the accent colour - weight does not
+          trade against chroma the way a colour walk does.  -->
+    <FontFamily x:Key="MpvLyricFontFamily">等线 Light, 等线, DengXian Light, DengXian, Segoe UI</FontFamily>
+
+    <!--  The lyric's two weights.
+
+          Microsoft YaHei UI ships its Light cut as a SEPARATE FAMILY
+          ("Microsoft YaHei UI Light", from msyhl.ttc), not as a Light face of the
+          base family - verified with System.Drawing on this machine, where the base
+          family reports only regular and bold. Asking for FontWeight=Light on the
+          base family therefore has nothing to select and Windows falls back to
+          Regular, which is why the Chinese stayed heavy.
+
+          So the family above names the Light cut first and falls back to the base
+          family (then Segoe UI) for glyphs it does not carry.
+
+          The weight is CONSTANT on every row. It used to go Bold on the sung line,
+          which read as "focus bolds the text" because the sung line is the row the
+          reading position sits on; the accent colour marks it instead.  -->
+    <FontWeight x:Key="MpvLyricRestFontWeight">Normal</FontWeight>
+    <FontWeight x:Key="MpvLyricSungFontWeight">Normal</FontWeight>
 
     <!-- The hero block's two tiers: the album page's cover + title + subtitle, and the
          artist page's portrait + name + stats line.
@@ -2384,24 +2460,22 @@
          wrappers), which is the "text, image and icon start positions are not
          unified" report. One gutter, two consumers. -->
     <Thickness x:Key="MpvBrowseHostMargin">0,4,0,0</Thickness>
+
     <Thickness x:Key="MpvBrowseHostPadding">32,0,32,0</Thickness>
 
-    <!--  The media library's own gutter: the shared 32 plus the card frame's 6.
-          CardMetrics.HoverFrameInset reserves 6 DIP OUTSIDE each tile so the hover frame
-          can wrap the card without the picture moving. That makes the cell's left edge 32
-          while the THUMBNAIL's left edge is 38 - and the heading, the toolbar and the
-          group headings were aligned to the cell, so they sat six DIP left of every
-          picture and caption in the grid. Reported three times, once per section.
-          A second token rather than changing the first: the settings page measures the
-          same 32 against text with no cards in it, and has no frame to clear. -->
+    <!-- Library grid slots include the card frame inset. Align plain rows and headings to the artwork. -->
     <Thickness x:Key="MpvLibraryHostPadding">38,0,38,0</Thickness>
-
-    <!--  44, not 38: the scroll host's padding puts the CELL at 38, and the cell begins with
-          CardMetrics.HoverFrameInset of empty gutter, so the PICTURE starts at 44. The heading
-          sits outside the scroll host and needs the same 44 to line up with the pictures -
-          38 put it on the cell's invisible outer edge, which is what 「主页标题和缩略图没对齐」
-          was reporting for the third time. 38 + 6 = 44. -->
+    <Thickness x:Key="MpvLibraryAlignedInsets">44,0,44,0</Thickness>
     <Thickness x:Key="MpvLibraryHeaderMargin">44,8,44,16</Thickness>
+    <Thickness x:Key="MpvLibraryListInsets">6,0,6,0</Thickness>
+    <x:Double x:Key="MpvLibraryHeadingFontSize">40</x:Double>
+    <x:Double x:Key="MpvLibraryTabFontSize">18</x:Double>
+    <x:Double x:Key="MpvLibraryTabIndicatorWidth">16</x:Double>
+
+    <Style x:Key="MpvLibraryHeadingStyle" BasedOn="{StaticResource TitleTextBlockStyle}" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource MpvLibraryHeadingFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
 
     <!--  Inside the scroll host the cell already starts at the host padding, so a group
           heading needs only the frame gutter to land on the pictures. Same 6, same reason
@@ -2474,6 +2548,8 @@
     <x:Double x:Key="MpvPopupCaptionFontSize">11</x:Double>
     <x:Double x:Key="MpvPopupIconSize">16</x:Double>
     <x:Double x:Key="MpvPopupRowMinHeight">36</x:Double>
+    <x:Double x:Key="MpvPopupResetButtonSize">26</x:Double>
+    <x:Double x:Key="MpvPopupPositionButtonSize">40</x:Double>
 
     <!-- Horizontal inset of a popup's content, matching the card inset the
          quick-control panel already used (12,4,12,4). -->

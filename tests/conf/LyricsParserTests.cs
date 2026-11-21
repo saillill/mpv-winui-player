@@ -30,6 +30,22 @@ public class LyricsParserTests
     }
 
     [Test]
+    public void WinUiEditorCarriageReturnsSeparateLyricRows()
+    {
+        var lines = LyricsParser.Parse("[00:01.00]Early\r[00:04.00]Later");
+
+        Assert.That(lines.Select(line => line.Text), Is.EqualTo(new[] { "Early", "Later" }));
+    }
+
+    [Test]
+    public void PlainLyricsKeepLineOrderAndOmitEmptyLines()
+    {
+        var lines = LyricsParser.ParsePlain("[ar:Artist]\r\n First \r\n\r\nSecond\rThird");
+
+        Assert.That(lines, Is.EqualTo(new[] { "First", "Second", "Third" }));
+    }
+
+    [Test]
     public void TheSixDigitFormParses()
     {
         // The shape QQ Music writes, and the one that used to yield nothing.
@@ -255,6 +271,93 @@ public class LyricsParserTests
         var second = lines.First(l => l.Text.Contains("今も思い出すんだ"));
         Assert.That(second.Translation, Is.EqualTo("如今我仍在回想"),
             "the translation was not attached to its Japanese original");
+    }
+
+    // -----------------------------------------------------------------------
+    // Enhanced LRC (A2): word timings inside the line.
+    //
+    // The sheets below are the SHAPE the format specification describes -
+    // [mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word - not a shape invented here. A2 is
+    // the extension A2 Media Player added to LRC, and every exporter that offers
+    // karaoke timing writes it this way: the line stamp opens the line, each angle
+    // stamp marks where a word starts, and the last word ends with the line.
+    //
+    // The spaces sit BETWEEN the stamps, which is what makes the same file still
+    // read correctly in a player that only understands line timing.
+    // -----------------------------------------------------------------------
+
+    [Test]
+    public void A2WordStampsParseAndLeaveReadableText()
+    {
+        IReadOnlyList<LyricsParser.WordTiming> words =
+            LyricsParser.ParseWordTimings("<00:15.32>I <00:15.55>could <00:15.82>lie,", out var plain);
+
+        Assert.That(plain, Is.EqualTo("I could lie,"),
+            "stripping the stamps must leave the line as it would read in a plain player");
+
+        Assert.That(words.Count, Is.EqualTo(3));
+
+        Assert.That(words[0].Text, Is.EqualTo("I "));
+        Assert.That(words[0].Start, Is.EqualTo(TimeSpan.FromSeconds(15.32)).Within(TimeSpan.FromMilliseconds(5)));
+        Assert.That(words[1].Text, Is.EqualTo("could "));
+        Assert.That(words[2].Text, Is.EqualTo("lie,"));
+
+        // The last word has no end stamp in the format, so it runs to the line.
+        Assert.That(words[2].End, Is.EqualTo(TimeSpan.MaxValue));
+    }
+
+    [Test]
+    public void A2StampsPerCharacterParseToo()
+    {
+        // Japanese and Chinese sheets stamp every character, because those languages
+        // have no spaces to break on. The user's own sheet is this shape.
+        IReadOnlyList<LyricsParser.WordTiming> words =
+            LyricsParser.ParseWordTimings("<00:20.00>あ<00:20.50>の<00:21.00>日", out var plain);
+
+        Assert.That(plain, Is.EqualTo("あの日"));
+
+        Assert.That(words.Count, Is.EqualTo(3));
+
+        Assert.That(words[0].Start, Is.EqualTo(TimeSpan.FromSeconds(20)));
+        Assert.That(words[1].Start, Is.EqualTo(TimeSpan.FromSeconds(20.5)));
+        Assert.That(words[2].Start, Is.EqualTo(TimeSpan.FromSeconds(21)));
+    }
+
+    [Test]
+    public void ALineWithoutWordStampsHasNoTimings()
+    {
+        var words = LyricsParser.ParseWordTimings("あの日見わたした渚を", out var plain);
+
+        Assert.That(words, Is.Empty);
+        Assert.That(plain, Is.EqualTo("あの日見わたした渚を"));
+    }
+
+    [Test]
+    public void AnAngleBracketThatIsNotAStampStaysInTheText()
+    {
+        // A stray bracket must not delete the word after it. The parser only consumes
+        // what actually parses as a stamp.
+        var words = LyricsParser.ParseWordTimings("<00:01.00>a < b <00:02.00>c", out var plain);
+
+        Assert.That(plain, Is.EqualTo("a < b c"));
+
+        Assert.That(words.Count, Is.EqualTo(2));
+
+        Assert.That(words[0].Text, Is.EqualTo("a < b "));
+    }
+
+    [Test]
+    public void TwoStampsWithNothingBetweenThemAreAPauseNotAWord()
+    {
+        // Karaoke sheets mark an interlude with a stamp on its own. It carries no
+        // text, so it must not appear as an empty word to draw.
+        var words = LyricsParser.ParseWordTimings("<00:01.00>a<00:02.00><00:03.00>b", out var plain);
+
+        Assert.That(plain, Is.EqualTo("ab"));
+
+        Assert.That(words.Count, Is.EqualTo(2));
+
+        Assert.That(words.All(w => w.Text.Length > 0), Is.True);
     }
 
 }

@@ -15,11 +15,11 @@
 
 | 文件 | 作用 |
 |---|---|
-| `MpvPlayerPage.xaml(.cs)` | 页面根。`NavigationView` 的内容区宿主，五个 `Visibility` 切换的容器 |
+| `MpvPlayerPage.xaml(.cs)` | 页面根。内容区由多个 `*Host` 容器叠成（`ContentHost`、`StageHost`、`LibraryHost`、`PlaylistsHost`、`QueueHost`、`AlbumHost`、`ArtistHost`、`MusicHost`），按 `Visibility` 与 Z 序切换。容器清单用 `git grep -n 'x:Name="\w*Host"' -- 'src/mpvw-app/Domains/Playback/MpvPlayerPage.xaml'` 重算 |
 | `PlayerControl.xaml(.cs)` | 控制栏根。三套皮肤共用一套逻辑，皮肤是 `Style` |
 | `ControlBarAdaptiveLayout.cs` | 分档规则（纯函数，链接进 `mpv-conf-test`，**不要靠肉眼验证**） |
 | `PiPWindow.xaml(.cs)` + `.Overlay.cs` + `.Resize.cs` | 画中画窗口 |
-| `MpvPlayerPage_Library.cs` | 库视图（126 KB，最大的手写文件） |
+| `MpvPlayerPage_Library.cs` | 库视图。最大的手写文件——通读它之前先确认真的需要 |
 | `MpvPlayerPage_Music.cs` | 音乐播放视图 + 专辑页 |
 | `MpvPlayerPage_PlaylistPanel.cs` | 覆盖式队列侧面板 |
 
@@ -61,4 +61,4 @@
 ## 上下文裁剪提示
 
 只改控制栏时读 `PlayerControl.ControlBar.cs` + `ControlBarAdaptiveLayout.cs` + 对应皮肤
-`.xaml`，不必打开 `MpvPlayerPage_Library.cs`（126 KB 与它们无关）。
+`.xaml`，不必打开 `MpvPlayerPage_Library.cs`（它是最长的文件，与它们无关）。

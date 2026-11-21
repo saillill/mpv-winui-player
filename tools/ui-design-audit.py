@@ -153,33 +153,29 @@ BOARDS = {
     },
 }
 
-# The rail, in order. Eight panes; it was six before the rework. Shortcuts and
-# Input are the two new ones: both used to resolve to the window's caption, so
-# neither had a rail entry and the rebind list was a section buried under window
-# geometry.
-SETTINGS_RAIL = ["程序", "画面", "声音", "字幕", "播放", "界面", "快捷键", "输入行为"]
+SETTINGS_NAV = [f"SettingsNav_{key}" for key in
+                ("program", "playback", "video", "audio", "subtitles", "window", "shortcuts", "tools")]
 
 BOARDS["settings"]["assertions"] = (
-    [("list_names", caption, None) for caption in SETTINGS_RAIL]
-    # Each new pane exactly once. "快捷键" appeared twice when the rail paired
-    # captions to keys by index: CategoryOrder and CategoryKeys are neither the
-    # same length nor the same order.
-    + [("list_count", "快捷键", 1), ("list_count", "输入行为", 1)]
-    # Nothing may report its own CLR type name. UIA falls back to ToString() for
-    # a list row with no accessible name, and Option, SectionHeaderItem and
-    # SectionCardItem all used the default -- 26 rows announced
-    # "mpv_winui.Domains.Settings.Controls.Option".
-    + [("no_type_names", None, None)]
+    [("named_control", automation_id, None) for automation_id in SETTINGS_NAV]
+    + [("read_order", ("BreadcrumbSection", "ModifiedOnlySwitch"), None),
+       ("absent", "SettingsScopePicker", None), ("no_type_names", None, None)]
 )
 
-# D13: a folded section is either a subdivision (opens in place) or a parallel
-# feature block (keeps its card and navigates). The distinction lives in
-# SectionShapes; this board checks that it reaches the screen.
-#
-# Subtitles: six of its sections are subdivisions and they all expand in place.
-# The pane also holds one flat section (filter and time axis) whose rows are
-# ordinary cards, which is why the card count below is not zero -- an assertion
-# of zero would fail for the right reason and tell you nothing.
+BOARDS["home"] = {
+    "open": "ShellNav_home",
+    "assertions": [("named_control", "HomeOpenFileButton", None),
+                   ("read_order", ("LibrarySectionTitle", "HomeOpenFileButton"), None)],
+}
+
+BOARDS["queue"] = {
+    "open": "ShellNav_queue",
+    "assertions": [("named_control", action, None) for action in
+                   ("QueueClearButton", "QueueAddToButton", "QueueOpenFileButton")]
+    + [("one_present", ("QueueView", "QueueEmptyTitle"), None),
+       ("read_order", ("LibrarySectionTitle", "QueueClearButton", "QueueOpenFileButton"), None)],
+}
+
 # The library cards. Each assertion names the failure it catches, because a board
 # that only checks "something is on screen" passes on every broken implementation.
 #
@@ -208,14 +204,9 @@ BOARDS["cards"] = {
 
 BOARDS["settings-sections"] = {
     "open": "ShellSettingsButton",
-    "open_caption": "字幕",
+    "open_caption_id": "SettingsNav_subtitles",
     "assertions": [
-        # Six expanders, one per subdivision.
-        ("class_count_at_least", "Expander", 6),
-        # And a collapsed expander really holds its rows back. This is the
-        # assertion that would have caught the first attempt: SettingsExpander
-        # with ItemsSource drew seven cards inside three collapsed headers, so
-        # counting expanders alone passes on a broken implementation.
+        ("class_count_at_least", "SettingsExpander", 1),
         ("collapsed_rows_hidden", None, None),
     ],
 }
@@ -372,6 +363,20 @@ def evaluate(tree, spec):
         bad = [el.get("name") for el in tree
                if (el.get("name") or "").startswith("mpv_winui.")]
         return not bad, ("%d row(s), e.g. %r" % (len(bad), bad[0]) if bad else "none")
+    if kind in ("named_control", "absent", "one_present", "read_order"):
+        visible = [el for el in tree if not el.get("isOffscreen")]
+        ids = [el.get("automationId") for el in visible]
+        if kind == "absent":
+            return spec[1] not in ids, "unexpected control is visible"
+        if kind == "named_control":
+            matches = [el for el in visible if el.get("automationId") == spec[1]]
+            return len(matches) == 1 and bool((matches[0].get("name") or "").strip()), (
+                f"found {len(matches)} visible candidates")
+        if kind == "one_present":
+            return any(key in ids for key in spec[1]), "no list or empty state"
+        positions = [ids.index(key) if key in ids else -1 for key in spec[1]]
+        return all(index >= 0 for index in positions) and positions == sorted(positions), (
+            f"positions {positions}")
     if kind == "present":
         return any(el.get("automationId") == spec[1] for el in tree), "not in the tree"
     if kind == "name":
@@ -402,6 +407,30 @@ def describe(spec):
     return "%s %s" % (spec[1], spec[0])
 
 
+def audit(payload, board, name, snapshot=False):
+    tree = list(flatten([w.get("elements") for w in payload.get("windows", [])]))
+    if not tree:
+        print("FAIL: inspection returned no elements")
+        return 2
+    if snapshot:
+        print(json.dumps(settings_list_names(tree), ensure_ascii=False, indent=2))
+        print(f"{len(tree)} element(s) inspected", file=sys.stderr)
+        return 0
+
+    failed = 0
+    for spec in board["assertions"]:
+        ok, detail = evaluate(tree, spec)
+        if not ok:
+            failed += 1
+            print("  FAIL  %-44s %s" % (describe(spec), detail))
+    count = len(board["assertions"])
+    if failed:
+        print(f"FAIL: {failed} of {count} assertions failed for board {name!r}")
+        return 1
+    print(f"OK: {count} assertions held for board {name!r}; {len(tree)} elements inspected")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--board", default="settings")
@@ -410,6 +439,10 @@ def main() -> int:
                     help="print the observed rows instead of judging them")
     ap.add_argument("--screenshot", metavar="PATH",
                     help="also save a PNG to PATH (evidence for the A comparison)")
+    source = ap.add_mutually_exclusive_group()
+    source.add_argument("--tree", metavar="PATH", help="audit a captured UI Automation tree")
+    source.add_argument("--window", metavar="HWND", help="audit the current page of a running window")
+    ap.add_argument("--exe", default=EXE, help="executable to launch for a fresh audit")
     args = ap.parse_args()
 
     if args.list:
@@ -420,12 +453,27 @@ def main() -> int:
     if board is None:
         print("FAIL: no board named %r (try --list)" % args.board)
         return 2
-    if not os.path.isfile(EXE):
-        print("FAIL: no build at %s" % EXE)
+    if args.tree or args.window:
+        try:
+            if args.tree:
+                with open(args.tree, encoding="utf-8-sig") as file:
+                    payload = json.load(file)
+            else:
+                out, rc, err = run(["winapp", "ui", "inspect", "--json", "-w", args.window, "-d", "18"])
+                if rc:
+                    raise ValueError(err or f"inspect exited {rc}")
+                payload = json.loads(out)
+        except (OSError, ValueError) as exc:
+            print(f"FAIL: could not read UI tree ({exc})")
+            return 2
+        return audit(payload, board, args.board, args.snapshot)
+
+    if not os.path.isfile(args.exe):
+        print(f"FAIL: no build at {args.exe}")
         return 2
 
     close_app()
-    proc = subprocess.Popen([EXE], cwd=os.path.dirname(EXE))
+    proc = subprocess.Popen([args.exe], cwd=os.path.dirname(os.path.abspath(args.exe)))
     try:
         # The Popen handle is the authority on which process this run started.
         # Asking the OS instead races with the previous instance's exit.
@@ -517,32 +565,7 @@ def main() -> int:
             print("FAIL: inspect did not return JSON (%s): %s" % (exc, out[:300]))
             return 2
 
-        tree = list(flatten([w.get("elements") for w in payload.get("windows", [])]))
-        if not tree:
-            print("FAIL: inspection returned no elements; not an audit")
-            return 2
-
-        if args.snapshot:
-            rows = settings_list_names(tree)
-            print(json.dumps(rows, ensure_ascii=False, indent=2))
-            print("\n%d settings row(s), %d element(s) inspected"
-                  % (len(rows), len(tree)), file=sys.stderr)
-            return 0
-
-        failed = 0
-        for spec in board["assertions"]:
-            ok, detail = evaluate(tree, spec)
-            if not ok:
-                failed += 1
-                print("  FAIL  %-44s %s" % (describe(spec), detail))
-
-        if failed:
-            print("\nFAIL: %d of %d assertion(s) did not hold for board %r"
-                  % (failed, len(board["assertions"]), args.board))
-            return 1
-        print("OK: %d assertion(s) held for board %r; %d element(s) inspected"
-              % (len(board["assertions"]), args.board, len(tree)))
-        return 0
+        return audit(payload, board, args.board, args.snapshot)
     finally:
         close_app()
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "文档写入守卫",
+    "description": "拒绝被委派会话写入仓库文档库，除非它运行 docs-writer preset。"
+  }
+}

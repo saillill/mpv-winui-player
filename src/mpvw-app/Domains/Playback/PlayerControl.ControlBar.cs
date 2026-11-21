@@ -35,6 +35,49 @@ namespace mpv_winui.Domains.Playback
                 AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.WindowPiP), AppContext.AppSetting.WindowPiP);
                 UpdatePiPButton();
             }
+
+            /// <summary>Raised when the music-mode mini-player entry is pressed.</summary>
+            public event EventHandler? AudioMiniRequested;
+            internal event EventHandler? MusicQueueRequested;
+            internal Func<MenuFlyoutSubItem>? ScreenshotMenu { get; set; }
+            internal Action? ToggleMediaStatistics { get; set; }
+
+            private bool _showVideoTools;
+            internal bool ShowVideoTools
+            {
+                get => _showVideoTools;
+                set
+                {
+                    if (_showVideoTools == value)
+                    {
+                        return;
+                    }
+                    _showVideoTools = value;
+                    ApplyControlBarStyle();
+                }
+            }
+            internal event EventHandler<bool>? MusicLyricsChanged;
+
+            private void OnMusicQueueClick(object sender, RoutedEventArgs e) =>
+                MusicQueueRequested?.Invoke(sender, EventArgs.Empty);
+
+            private void OnMusicLyricsClick(object sender, RoutedEventArgs e) =>
+                MusicLyricsChanged?.Invoke(this, MusicLyricsButton.IsChecked == true);
+
+            private void ToggleMusicLyricsFromMenu()
+            {
+                MusicLyricsButton.IsChecked = MusicLyricsButton.IsChecked != true;
+                MusicLyricsChanged?.Invoke(this, MusicLyricsButton.IsChecked == true);
+            }
+
+            private void OnAudioMiniClick(object sender, RoutedEventArgs e) =>
+                AudioMiniRequested?.Invoke(this, EventArgs.Empty);
+
+            /// <summary>Reflects the mini window's open state on the bar button.</summary>
+            public void SetAudioMiniOpen(bool open)
+            {
+                AudioMiniButton.IsChecked = open;
+            }
     
             private void UpdatePiPButton()
             {
@@ -72,7 +115,30 @@ namespace mpv_winui.Domains.Playback
             {
                 var layout = _compactMode ? "modernx" : ControlBarLayoutGrammar.Normalize(AppContext.AppSetting.ControlBarLayout);
                 ApplyControlBarOrder(layout);
-    
+
+                if (_isAudioMiniHost)
+                {
+                    _currentSegment = 0;
+                    ApplyBarOrders(
+                        LeftCommandBar,
+                        MiddleCommandBar,
+                        RightCommandBar,
+                        [VolumeMuteButton, VolumeSliderContainer],
+                        [PreviousTrackButton, PlayPauseButton, NextTrackButton],
+                        []);
+                    SetHidden(true,
+                        SkipBackwardButton, SkipForwardButton,
+                        ShuffleButton, RepeatButton, TrackSelectionButton,
+                        PlaybackRateButton, EqualizerButton, DelayButton,
+                        ZoomButton, PiPButton, AudioMiniButton,
+                        FullWindowButton, FullScreenButton, MoreButton);
+                    SetHidden(false, VolumeSliderContainer);
+                    TimeTextGrid.Visibility = Visibility.Visible;
+                    CompactTimeContainer.Visibility = Visibility.Collapsed;
+                    UpdateTimeTexts(MediaPlayer?.Position() ?? 0, MediaPlayer?.Duration() ?? 0);
+                    return;
+                }
+
                 if (_compactMode)
                 {
                     // PiP: volume button + always-visible horizontal slider
@@ -146,6 +212,9 @@ namespace mpv_winui.Domains.Playback
                 yield return ("panel", [ControlPanelButton]);
                 yield return ("aspect", [ZoomButton]);
                 yield return ("pip", [PiPButton]);
+                yield return (ControlBarButtonPolicy.AudioMiniId, [AudioMiniButton]);
+                yield return (ControlBarButtonPolicy.MusicQueueId, [MusicQueueButton]);
+                yield return (ControlBarButtonPolicy.MusicLyricsId, [MusicLyricsButton]);
                 yield return ("fullwindow", [FullWindowButton]);
                 yield return ("fullscreen", [FullScreenButton]);
             }
@@ -187,6 +256,34 @@ namespace mpv_winui.Domains.Playback
             private bool _audioOnly;
 
             /// <summary>
+            /// Number of audio tracks in the current file. The panel's track
+            /// page only exists above one; the bar entry does not exist in music
+            /// mode at all.
+            /// </summary>
+            public int AudioTrackCount
+            {
+                get => _audioTrackCount;
+                set
+                {
+                    var next = Math.Max(0, value);
+                    if (_audioTrackCount == next)
+                    {
+                        return;
+                    }
+
+                    _audioTrackCount = next;
+                    ApplyControlBarStyle();
+                    if (ControlPanelPopup.IsOpen)
+                    {
+                        _panelBuilt = false;
+                        EnsureControlPanel();
+                    }
+                }
+            }
+
+            private int _audioTrackCount;
+
+            /// <summary>
             /// Applies the resolved visibility to every control-bar button and
             /// shows the overflow button whenever something is hidden (by the
             /// user or by the width tier) so no action is ever unreachable.
@@ -196,6 +293,15 @@ namespace mpv_winui.Domains.Playback
                 foreach (var (id, elements) in AdaptiveControlMap())
                 {
                     var visible = ControlBarAdaptiveLayout.IsVisible(id, tier, userHidden);
+
+                    if (visible
+                        && !ControlBarButtonPolicy.IsAvailable(
+                            id,
+                            _audioOnly ? ControlBarMediaKind.Audio : ControlBarMediaKind.Video,
+                            _audioTrackCount))
+                    {
+                        visible = false;
+                    }
 
                     // The settings channel only knows "volume" and hides the
                     // mute button and its slider together; the tier treats the
@@ -237,7 +343,15 @@ namespace mpv_winui.Domains.Playback
                 // surviving control can still be on the bar, and a control the
                 // user hid on purpose is never offered back -- in both cases the
                 // button appeared and opened an empty menu.
-                SetHidden(!ControlBarAdaptiveLayout.HasOverflowContent(tier, userHidden), MoreButton);
+                SetHidden(
+                    !ShowVideoTools && !ControlBarAdaptiveLayout.HasOverflowContent(
+                        tier,
+                        userHidden,
+                        id => ControlBarButtonPolicy.IsAvailable(
+                            id,
+                            _audioOnly ? ControlBarMediaKind.Audio : ControlBarMediaKind.Video,
+                            _audioTrackCount)),
+                    MoreButton);
 
                 // Three controls a side plus the transport is more than the
                 // default 40px pitch fits in a portrait window; tighten it
@@ -303,6 +417,9 @@ namespace mpv_winui.Domains.Playback
                 yield return ControlPanelButton;
                 yield return ZoomButton;
                 yield return PiPButton;
+                yield return AudioMiniButton;
+                yield return MusicQueueButton;
+                yield return MusicLyricsButton;
                 yield return FullWindowButton;
                 yield return FullScreenButton;
                 yield return VolumeMuteButton;
@@ -337,6 +454,34 @@ namespace mpv_winui.Domains.Playback
                     }
                 }
             }
+
+            /// <summary>
+            /// Compact host used by the independent audio mini window. It is not
+            /// PiP: there is no swap chain and no video surface, and the main
+            /// window stays visible.
+            /// </summary>
+            public bool IsAudioMiniHost
+            {
+                get => _isAudioMiniHost;
+                set
+                {
+                    if (_isAudioMiniHost == value)
+                    {
+                        return;
+                    }
+
+                    _isAudioMiniHost = value;
+                    _compactMode = value;
+                    VolumeSlider.Width = (double)Application.Current.Resources[
+                        value ? "MpvMiniVolumeSliderWidth" : "MpvTransportVolumeSliderWidth"];
+                    ApplyControlBarStyle();
+                    SetOverlayMode(false);
+                }
+            }
+
+            private bool _isAudioMiniHost;
+
+            internal void FocusPlayPause() => PlayPauseButton.Focus(FocusState.Programmatic);
     
             /// <summary>PiP-only toggle hosted at the compact bar's far right (subtitle switch).</summary>
             public ToggleButton? PiPRightToggle
@@ -388,13 +533,28 @@ namespace mpv_winui.Domains.Playback
                     ("panel", ControlPanelButton),
                     ("aspect", ZoomButton),
                     ("pip", PiPButton),
+                    (ControlBarButtonPolicy.AudioMiniId, AudioMiniButton),
+                    (ControlBarButtonPolicy.MusicQueueId, MusicQueueButton),
+                    (ControlBarButtonPolicy.MusicLyricsId, MusicLyricsButton),
                     ("fullwindow", FullWindowButton),
                     ("fullscreen", FullScreenButton),
                 ];
     
-                int DefaultZone(string id) => layout == "modernx"
-                    ? (ControlBarIconCatalog.ModernXRight.Contains(id) ? 2 : 0)
-                    : (ControlBarIconCatalog.ClassicLeft.Contains(id) ? 0 : 2);
+                int DefaultZone(string id)
+                {
+                    if (id is ControlBarButtonPolicy.MusicQueueId or ControlBarButtonPolicy.MusicLyricsId)
+                    {
+                        return 2;
+                    }
+                    // The audio mini entry takes the video PiP slot when a song
+                    // is playing. The two ids never render in the same mode.
+                    var zoneId = id == ControlBarButtonPolicy.AudioMiniId
+                        ? ControlBarButtonPolicy.VideoPipId
+                        : id;
+                    return layout == "modernx"
+                        ? (ControlBarIconCatalog.ModernXRight.Contains(zoneId) ? 2 : 0)
+                        : (ControlBarIconCatalog.ClassicLeft.Contains(zoneId) ? 0 : 2);
+                }
     
                 var leftMovable = new List<(string, ICommandBarElement)>();
                 var rightMovable = new List<(string, ICommandBarElement)>();
@@ -595,6 +755,14 @@ namespace mpv_winui.Domains.Playback
 
                 foreach (var (id, respectsUserHide) in ControlBarAdaptiveLayout.OverflowEntries)
                 {
+                    if (!ControlBarButtonPolicy.IsAvailable(
+                        id,
+                        _audioOnly ? ControlBarMediaKind.Audio : ControlBarMediaKind.Video,
+                        _audioTrackCount))
+                    {
+                        continue;
+                    }
+
                     var ui = OverflowUiFor(id);
                     if (ui is null)
                     {
@@ -610,9 +778,27 @@ namespace mpv_winui.Domains.Playback
                         MoreFlyout.Items.Add(submenu());
                         continue;
                     }
+                    if (id == ControlBarButtonPolicy.MusicLyricsId)
+                    {
+                        var toggle = new ToggleMenuFlyoutItem { Text = label(), IsChecked = MusicLyricsButton.IsChecked == true };
+                        toggle.Click += (_, _) => invoke?.Invoke();
+                        MoreFlyout.Items.Add(toggle);
+                        continue;
+                    }
                     var item = new MenuFlyoutItem { Text = label() };
                     item.Click += (_, _) => invoke?.Invoke();
                     MoreFlyout.Items.Add(item);
+                }
+                if (ShowVideoTools && ScreenshotMenu is { } screenshot && ToggleMediaStatistics is { } toggleStatistics)
+                {
+                    if (MoreFlyout.Items.Count > 0)
+                    {
+                        MoreFlyout.Items.Add(new MenuFlyoutSeparator());
+                    }
+                    MoreFlyout.Items.Add(screenshot());
+                    var mediaInfo = new MenuFlyoutItem { Text = AppContext.AppLang.ViewMediaInfo };
+                    mediaInfo.Click += (_, _) => toggleStatistics();
+                    MoreFlyout.Items.Add(mediaInfo);
                 }
             }
 
@@ -649,6 +835,7 @@ namespace mpv_winui.Domains.Playback
                     "previous" => (PreviousTrackButton, () => AppContext.AppLang.MorePreviousTrack, () => PreviousTrackButton_Click(null, null), null),
                     "next" => (NextTrackButton, () => AppContext.AppLang.MoreNextTrack, () => NextTrackButton_Click(null, null), null),
                     "fullwindow" => (FullWindowButton, () => AppContext.AppLang.MoreFullWindow, () => ToggleFullWindow(), null),
+                    ControlBarButtonPolicy.MusicLyricsId => (MusicLyricsButton, () => AppContext.AppLang.PanelLyrics, ToggleMusicLyricsFromMenu, null),
                     _ => null,
                 };
 
@@ -680,10 +867,9 @@ namespace mpv_winui.Domains.Playback
 
         private void UpdateToolbarVisibility(double w)
             {
-                if (_isPiPHost)
+                if (_isPiPHost || _isAudioMiniHost)
                 {
-                    // PiP hosts the compact centered bar; the adaptive tiers
-                    // would collapse the transport buttons at small widths.
+                    // Compact windows have their own button and width policy.
                     if (_currentSegment != 0)
                     {
                         _currentSegment = 0;

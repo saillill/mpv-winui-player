@@ -59,6 +59,7 @@ namespace mpv_winui.Domains.Playback
 
         /// <summary>When this line starts. <see cref="TimeSpan.Zero"/> for an untimed file.</summary>
         public TimeSpan Time { get; }
+        internal bool HasTiming { get; init; } = true;
 
         /// <summary>
         /// When the line stops being sung: the next line's start when the file does
@@ -121,10 +122,13 @@ namespace mpv_winui.Domains.Playback
                 _activeForeground = value;
 
                 // Only the current line reads this one, so a repaint is only owed
-                // when this line is the current one.
+                // when this line is the current one. The sweep reads it too: the
+                // sung portion of the playing line is drawn in this same accent.
                 if (_isCurrent)
                 {
                     Raise(nameof(Foreground));
+
+                    Raise(nameof(AccentForeground));
                 }
             }
         }
@@ -156,23 +160,74 @@ namespace mpv_winui.Domains.Playback
         /// competing templates: the list is one item template, and swapping
         /// templates on every line change would rebuild the row.
         /// </summary>
-        public Microsoft.UI.Xaml.Media.Brush? Foreground =>
-            _isCurrent ? _activeForeground : _inactiveForeground;
+        public Microsoft.UI.Xaml.Media.Brush? Foreground => _inactiveForeground;
+
+        /// <summary>
+        /// Why <see cref="Foreground"/> ignores the sung flag.
+        ///
+        /// It used to answer the accent colour on the current line, so the not-yet-sung
+        /// text was ALREADY blue and the accent overlay then painted blue over blue. The
+        /// clip was advancing the whole time - logged at 1.0 to 121.7 DIP over two
+        /// seconds - and the screen did not change, because the layer underneath was
+        /// already the colour being drawn on top of it. That is the whole of "the
+        /// per-character colour never works, except once".
+        ///
+        /// The base is now the quiet colour everywhere, and the accent appears only
+        /// where the overlay has been unclipped.
+        /// </summary>
+
+        /// <summary>
+        /// How visible this row is where it sits in the column, 1 being untouched.
+        ///
+        /// <para>The dissolve at the column's ends is a fade of the row, not a colour
+        /// over it. Two painted masks were built and measured and both were rejected:
+        /// the field behind the text is a two-corner DIAGONAL gradient, so a
+        /// single-colour vertical mask differs from the wall at every point except one
+        /// and shows as a band with a hard edge. Sampled: the top band read
+        /// (255, 238, 226) where the field under it read (245, 237, 233).</para>
+        ///
+        /// <para>A row nearer the middle than either band stays 1.0 and is never
+        /// touched, so the line being read is never dimmed.</para>
+        /// </summary>
+        public double Opacity
+        {
+            get => _opacity;
+            set
+            {
+                var clamped = value < 0.0 ? 0.0 : value > 1.0 ? 1.0 : value;
+
+                // A quarter of a percent is below the eye's threshold on a text edge,
+                // so the notification is skipped rather than spent every frame.
+                if (Math.Abs(_opacity - clamped) < 0.004)
+                {
+                    return;
+                }
+
+                _opacity = clamped;
+
+                Raise(nameof(Opacity));
+            }
+        }
+
+        private double _opacity = 1.0;
 
         /// <summary>
         /// True on the line whose time has passed. The one flag the highlight
         /// writes; the colour follows from it.
         /// </summary>
         /// <summary>
-        /// What the translation line is drawn in - always the quiet colour, even on
-        /// the line being sung.
+        /// What the translation line is drawn in: the quiet colour, always.
         ///
-        /// It used to reuse Foreground with a 0.78 opacity on top, and a screenshot
-        /// measured what that costs: the playing line's translation came out at
-        /// 2.62:1, below every floor, because 0.78 of a colour that was only just
-        /// above 3:1 is not above anything. The palette already solves a colour that
-        /// clears 4.5:1 against this wall, so the translation uses that and applies no
-        /// further dimming. Only the original text carries the highlight.
+        /// <para><b>Never the accent.</b> The highlight says which line is being sung,
+        /// and the translation is not sung - it is there to be read alongside the line
+        /// that is. Colouring it too doubles the highlighted block and makes the pair
+        /// read as two sung lines. The user's rule, and it is the one that stands:
+        /// the Chinese line is not colour-changed.</para>
+        ///
+        /// <para>It was briefly made to follow the accent, on the reading that "the
+        /// translation and the lyric should match colours" meant "turn blue together".
+        /// That reading was wrong. What they match is the NON-accent colour, which is
+        /// what <see cref="_inactiveForeground"/> already is on every row.</para>
         /// </summary>
         public Microsoft.UI.Xaml.Media.Brush? TranslationForeground => _inactiveForeground;
 
@@ -187,126 +242,356 @@ namespace mpv_winui.Domains.Playback
                 }
 
                 _isCurrent = value;
+                Raise(nameof(CurrentStatus));
 
-                Raise(nameof(Foreground));
+                // Foreground does not depend on this flag any more - the base colour is
+                // the quiet one on every line - so what is announced is the overlay,
+                // which is the only thing that differs.
+                Raise(nameof(AccentForeground));
 
-                Raise(nameof(Scale));
-
+                // Weight carries the sung cue too, so it changes with this flag -
+                // and the translation follows it.
                 Raise(nameof(Weight));
+
+                Raise(nameof(TranslationWeight));
+
+                Raise(nameof(SweepFraction));
+
+                Raise(nameof(AccentVisibility));
+            }
+        }
+
+        public string CurrentStatus => _isCurrent ? AppContext.AppLang.MusicLyricCurrent : string.Empty;
+
+        /// <summary>
+        /// How much of this line has been sung, from 0 to 1, for the karaoke sweep.
+        ///
+        /// <para><b>Written by the clock, not by the row.</b> The page sets it every
+        /// frame from the play position and this line's own span, and only ever on
+        /// the line being sung: a line already finished is 1, a line not yet reached
+        /// is 0, and neither needs touching again.</para>
+        ///
+        /// <para>A number in the model rather than a converter, because the XAML side
+        /// needs it as a WIDTH and a width is a function of the rendered text - which
+        /// lives in the template and is not measurable from here.</para>
+        /// </summary>
+        public double Progress
+        {
+            get => _progress;
+            internal set
+            {
+                var clamped = value < 0 ? 0 : value > 1 ? 1 : value;
+
+                // A thousandth of a line is below one pixel on any line, so the
+                // notification is skipped rather than spent.
+                if (Math.Abs(_progress - clamped) < 0.0005)
+                {
+                    return;
+                }
+
+                _progress = clamped;
+
+                Raise(nameof(SweepFraction));
+
+                Raise(nameof(AccentVisibility));
             }
         }
 
         /// <summary>
-        /// Size multiplier for the line being sung: the second cue that says which
-        /// one it is, now that brightness carries the first.
+        /// The width the "already sung" layer is clipped to, in the row's own
+        /// coordinates.
+        ///
+        /// <para>Generous at the ends: nothing sung yet is 0, a finished line is
+        /// <see cref="Unclipped"/> so the accent covers all of it. The clip box in
+        /// the template is the row's own rectangle, so an over-wide number is capped
+        /// by the layout rather than by this property.</para>
+        ///
+        /// <para>Deliberately not bound to the row's measured width: a clipping box
+        /// that is also a layout participant creates a measure cycle, and the sweep
+        /// only ever needs "at least as wide as the text".</para>
         /// </summary>
         /// <summary>
-        /// Weight is the second cue, and the one the reference players actually use:
-        /// four of the seven cases compared mark the playing line with weight alone.
+        /// The clip rectangle for the swept layer: full height, and as wide as the
+        /// sung fraction asks for.
         ///
-        /// It is here because colour alone cannot carry it. The accent stays the
-        /// sleeve's colour at 3:1 rather than being walked to 4.5:1 - that walk was
-        /// measured and it drained the chroma from 53.9 to 14.7 - so on a pale wall
-        /// the neutral neighbours do carry more luminance contrast. Weight does not
-        /// trade against chroma, so it closes the gap the colour floor has to leave.
+        /// <para>A <c>Rect</c> rather than a bare number because
+        /// <c>RectangleGeometry.Rect</c> is what the template binds, and a Rect is
+        /// one notification instead of two. Width only - the height stays
+        /// <see cref="Unclipped"/> so the clip never cuts a wrapped line's descenders
+        /// or its second row.</para>
+        ///
+        /// <para>An over-wide clip is harmless: the clip is applied inside the row,
+        /// so it can never paint outside the row's own rectangle. That is why this
+        /// does not need to know the row's measured width.</para>
         /// </summary>
-        public Windows.UI.Text.FontWeight Weight =>
-            _isCurrent ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
 
-        public const double CurrentScale = 1.06;
+
+        private double _progress;
+
+        /// <summary>
+        /// The line's text, unchanged, for a single Run.
+        ///
+        /// <para><b>Why the line is no longer split.</b> The karaoke sweep used to cut
+        /// the text into a sung half and an unsung half and bind them to two Runs. The
+        /// WHITESPACE BETWEEN those two Run elements in the XAML is itself text, so the
+        /// layout grew a space at the boundary - measured on screen, a Japanese line
+        /// opened a gap in the middle of a word as the sweep passed through it. Two
+        /// strings cannot be concatenated without deciding what belongs between them,
+        /// so the text stays whole and the sweep is drawn over it instead.</para>
+        /// </summary>
+        public string LineText => Text;
+
+        /// <summary>
+        /// Whether the accent overlay is drawn on this row at all.
+        ///
+        /// <para>Only the line being sung has one, and only while it is part-sung: a
+        /// finished line would be covered by the accent exactly, and every other line
+        /// is grey with nothing over it. So most rows in the column are one TextBlock
+        /// and one collapsed sibling.</para>
+        /// </summary>
+        public Microsoft.UI.Xaml.Visibility AccentVisibility =>
+            _isCurrent && _progress > 0.0
+                ? Microsoft.UI.Xaml.Visibility.Visible
+                : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+        /// <summary>
+        /// How much of the line the accent has covered, 0 to 1.
+        ///
+        /// <para>Read by the page, not by a binding: the overlay's clip is an
+        /// absolute-pixel rectangle and its width is <c>this × the row's own
+        /// width</c>, which only the page can measure. See
+        /// <c>PaintLyricSweep</c>, which does it on the ONE realised row that is
+        /// being sung - one lookup per frame, not a walk of the column.</para>
+        /// </summary>
+        public double SweepFraction => _isCurrent ? _progress : 0.0;
+
+        /// <summary>The accent the sung part of the line takes.</summary>
+        public Microsoft.UI.Xaml.Media.Brush? AccentForeground => _activeForeground;
+
+        /// <summary>
+        /// The row's weight: Normal on every row, sung or not.
+        ///
+        /// <para><b>It does not change.</b> Weight was tried as a second cue for the
+        /// sung line, on the observation that four of the seven reference players mark
+        /// the playing line with weight. On this page it read as the FOCUSED row
+        /// bolding, because the sung line is the row the reading position sits on - so
+        /// scrolling to a line made it look like focus had thickened it. The user asked
+        /// for it to stop, and the accent colour already marks the sung line.</para>
+        ///
+        /// <para>Checked for other bold sources, since "focus bolds" has to be true of
+        /// nothing: the row's own ControlTemplate is a bare ContentPresenter with no
+        /// VisualStates; WinUI's ListViewItem template sets background, foreground and
+        /// a reveal border per state but never a FontWeight; and no other FontWeight is
+        /// set anywhere on the lyric path. This property and
+        /// <see cref="TranslationWeight"/> are the only two inputs to the type's weight,
+        /// and both are constant.</para>
+        /// </summary>
+        public Windows.UI.Text.FontWeight Weight => Microsoft.UI.Text.FontWeights.Normal;
+
+        /// <summary>
+        /// The translation's weight: always the same as the line it translates, which
+        /// is now a constant.
+        ///
+        /// <para>It had NO weight binding at all, so it fell back to Regular while the
+        /// Japanese line beside it took Light - and because the translation is the
+        /// Chinese line, the report was "the Chinese font is still bold". The two are
+        /// one sentence in two languages and must not differ in density.</para>
+        /// </summary>
+        public Windows.UI.Text.FontWeight TranslationWeight => Weight;
+
+        /// <summary>
+        /// Point size for this row, set from the page when the window's type scale
+        /// changes.
+        ///
+        /// <para>A model property rather than a <c>{StaticResource}</c> in the template:
+        /// a static resource resolves once, when the row is realised, so a resize would
+        /// leave every built row at its old size. Bound OneWay, this re-renders.</para>
+        /// </summary>
+        public double FontSize
+        {
+            get => _fontSize;
+            internal set
+            {
+                if (Math.Abs(_fontSize - value) < 0.01)
+                {
+                    return;
+                }
+
+                _fontSize = value;
+
+                Raise(nameof(FontSize));
+            }
+        }
+
+        /// <summary>
+        /// Point size for the translation, which carries its own so the two can differ.
+        /// </summary>
+        public double TranslationFontSize
+        {
+            get => _translationFontSize;
+            internal set
+            {
+                if (Math.Abs(_translationFontSize - value) < 0.01)
+                {
+                    return;
+                }
+
+                _translationFontSize = value;
+
+                Raise(nameof(TranslationFontSize));
+            }
+        }
+
+        private double _fontSize = 22;
+
+        private double _translationFontSize = 22;
+
+        public const double CurrentScale = 1.0;
 
         /// <summary>
         /// What the template binds for scale. 1.06 on the current line, 1.0 on the
         /// ones around it - a small lift, because the colour already marks the line
         /// and a large scale on a proportional list reflows every row.
         /// </summary>
-        public double Scale => _isCurrent ? CurrentScale : 1.0;
+        public double Scale => CurrentScale;
 
         /// <summary>
-        /// How far this line is from the one being sung, in rows, as an opacity.
+        /// How visible this line is where it currently sits in the column.
         ///
-        /// The reference lists fade with distance from the reading line instead of
-        /// using one dim value for "everything else". Measured on the QQ capture,
-        /// the implied ink alpha runs 0.89, 0.89, 0.89, 0.87, 0.71, 0.57, 0.31, 0.08
-        /// down the column - a continuous ramp, not two states. That ramp is what
-        /// makes the list read as depth rather than as a table with a highlighted
-        /// row.
+        /// <para><b>This is a function of POSITION, not of musical distance.</b>
+        /// It used to be written by the highlight - one opacity per line, recomputed
+        /// when the song moved to another line - which meant the column's ends did
+        /// not dissolve while the sheet scrolled, only when a line changed. The user
+        /// asked for the opposite in as many words: "the fade must change
+        /// continuously with the scroll position, not only when the playing line
+        /// changes".</para>
         ///
-        /// The floor is 0.12 rather than 0: a line at zero is a line the user cannot
-        /// see to scroll to, and the reference keeps its faintest row visible.
+        /// <para>So the page measures each row's offset from the column's own
+        /// middle - the line the reader is looking at is wherever the list has
+        /// scrolled to, which is not the same thing as which line is being sung -
+        /// and writes an alpha from that. The scroll timer already runs every 16 ms
+        /// during a glide, which is where it is written from.</para>
         ///
-        /// Distance is written by <see cref="SetDistanceFromCurrent"/>; the list
-        /// itself only knows which line is current, and turning that into a ramp is
-        /// what the page does when the highlight moves.
+        /// <para>The value is 1.0 when nothing has measured this line yet, so a row
+        /// that has just been realised draws solid for one frame instead of
+        /// blinking in from zero.</para>
         /// </summary>
-        public double FadeOpacity => _distance < 0 ? 1.0 : FadeFor(_distance);
+        public double FadeOpacity => _fade;
+
+
 
         /// <summary>
-        /// The opacity a line <paramref name="rows"/> away from the current one is
-        /// drawn at.
-        ///
-        /// Measured off the QQ capture, whose implied ink alphas down the column are
-        /// 0.89, 0.89, 0.89, 0.87, 0.71, 0.57, 0.31, 0.08 at distances 0..7. Read as
-        /// a curve against distance from the reading line those become:
-        ///
-        ///     d0  1.00   the line being sung
-        ///     d1  0.92   the line above and the line below - barely dimmed
-        ///     d2  0.86
-        ///     d3  0.64
-        ///     d4  0.42
-        ///     d5  0.26
-        ///     d6+ 0.12   the floor
-        ///
-        /// The shape that matters is the plateau: the three lines around the reading
-        /// position stay nearly solid, and the fade only becomes obvious past three
-        /// rows. An earlier version dimmed from the very first row, which made the
-        /// whole column grey and left nothing bright around the line being sung.
-        ///
-        /// The floor is 0.12 rather than 0: a line at zero cannot be seen to scroll
-        /// to, and the reference keeps its faintest row visible.
+        /// Smoothstep: eases in and out of the ramp so neither end has a visible
+        /// crease where the values begin or stop changing.
         /// </summary>
-        public static double FadeFor(int rows)
+        private static double Smooth(double value)
         {
-            var fade = rows switch
-            {
-                <= 0 => 1.0,
-                1 => 0.92,
-                2 => 0.86,
-                3 => 0.64,
-                4 => 0.42,
-                5 => 0.26,
-                _ => 0.12,
-            };
+            var t = Math.Clamp(value, 0.0, 1.0);
 
-            return fade;
+            return t * t * (3.0 - (2.0 * t));
         }
 
-        /// <summary>
-        /// How many rows this line sits from the one being sung: 0 on it, positive
-        /// below, negative above, and a large number when nothing is current.
-        /// </summary>
-        private int _distance = int.MinValue;
+        /// <summary>How much of a row's opacity the top ramp may take away.</summary>
+        /// <remarks>0.82 rather than 1.0: a line at zero cannot be seen to scroll
+        /// to, and the reference keeps its faintest row faintly visible. Lowered from
+        /// 0.88 because the top ramp now starts at the column's own edge, where a row
+        /// is close enough to read.</remarks>
+        private const double SharpTopDepth = 0.82;
+
+        /// <summary>How much of a row's opacity the bottom ramp may take away.</summary>
+        /// <remarks>0.55, so the bottom of the column settles at 0.45 rather than
+        /// disappearing. "Softer than the top" is the whole request, and the bottom of
+        /// a lyric column is where the next line is about to arrive.</remarks>
+        private const double SoftBottomDepth = 0.55;
 
         /// <summary>
-        /// Records how far this line is from the current one and, when that
-        /// changes, asks the template to redraw its opacity.
+        /// How far from each edge the ramp reaches, as a fraction of the box.
+        ///
+        /// <para>0.22 at the top means the top fifth of the column is dissolving, and
+        /// 0.34 at the bottom means the bottom third is - a longer, softer shoulder,
+        /// which is the asymmetry the reference has.</para>
+        ///
+        /// <para>Fractions rather than rows: a column four rows tall and one fourteen
+        /// rows tall then dissolve over the same part of their own height, instead of
+        /// the short one dissolving over its whole self.</para>
         /// </summary>
-        public void SetDistanceFromCurrent(int distance)
+        private const double TopReach = 0.22;
+
+        private const double BottomReach = 0.34;
+
+        /// <summary>
+        /// Sets the opacity from where the row sits in the column, 0 at the top edge
+        /// and 1 at the bottom.
+        ///
+        /// <para>The ramps start at the edges rather than at a reading line in the
+        /// middle: the middle of the box is where the eye is, so a ramp that began
+        /// there would dissolve the row being read.</para>
+        ///
+        /// <para>Called every frame from the glide, and once at rest, so the dissolve
+        /// follows the scroll continuously rather than stepping when the sung line
+        /// changes - which is the fourth thing the user asked for.</para>
+        /// </summary>
+        public void SetFadeAtFraction(double at)
         {
-            if (_distance == distance)
+            if (double.IsNaN(at))
             {
                 return;
             }
 
-            _distance = distance;
+            // Above the box the top ramp is already at full depth; below it, the
+            // bottom one. Both clamps are what make a row scrolled out of view stay
+            // at its end value rather than coming back.
+            var fromTop = Math.Clamp(at / TopReach, 0.0, 1.0);
+
+            var fromBottom = Math.Clamp((1.0 - at) / BottomReach, 0.0, 1.0);
+
+            // Whichever edge is nearer decides: a row in the top fifth is dissolved by
+            // the top ramp, one in the bottom third by the bottom ramp, and a row
+            // between them is fully opaque because both ramps are still at 1.
+            var top = 1.0 - (SharpTopDepth * (1.0 - Smooth(fromTop)));
+
+            var bottom = 1.0 - (SoftBottomDepth * (1.0 - Smooth(fromBottom)));
+
+            var fade = Math.Min(top, bottom);
+
+            if (Math.Abs(fade - _fade) < 0.002)
+            {
+                return;
+            }
+
+            _fade = fade;
 
             Raise(nameof(FadeOpacity));
         }
+
+        /// <summary>What this row's opacity currently is.</summary>
+        private double _fade = 1.0;
+
+
 
         public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
         private void Raise(string property) =>
             PropertyChanged?.Invoke(this, new(property));
+
+        /// <summary>
+        /// Re-announces every brush and number the template binds, after the page
+        /// has re-solved them for this track.
+        ///
+        /// A method rather than a list of Raise calls at the call site: the karaoke
+        /// sweep added a brush and a width to the set, and the two callers that set
+        /// colours predate both. One list, in the class that owns the properties.
+        /// </summary>
+        internal void RaiseAll()
+        {
+            Raise(nameof(Foreground));
+            Raise(nameof(TranslationForeground));
+            Raise(nameof(AccentForeground));
+            Raise(nameof(SweepFraction));
+            Raise(nameof(AccentVisibility));
+            Raise(nameof(Weight));
+            Raise(nameof(FadeOpacity));
+        }
     }
 
     /// <summary>
@@ -388,9 +673,8 @@ namespace mpv_winui.Domains.Playback
     ///   2. same folder, same base name + artist  song - Artist.lrc
     ///   3. nearest .lrc in the same folder       (a single-file album rip)
     ///
-    /// Timed LRC only. An untimed .txt is shown as a flat list with no highlight,
-    /// because pretending a file with no timestamps is synchronised produces a
-    /// constantly wrong highlight rather than no highlight.
+    /// Sidecar discovery expects timed LRC. A sheet explicitly chosen by the
+    /// user may contain plain text, which is displayed without highlighting.
     /// </summary>
     internal static class LyricsLoader
     {
@@ -408,8 +692,24 @@ namespace mpv_winui.Domains.Playback
             string? mediaPath,
             string? mediaTitle,
             string? artist = null,
-            string? album = null)
+            string? album = null,
+            string? preferredFile = null)
         {
+            if (preferredFile is not null)
+            {
+                try
+                {
+                    if (await SidecarLyricSource.ReadAsync(preferredFile, allowPlain: true) is { } chosen)
+                    {
+                        return chosen;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The selected version may have moved or become unreadable.
+                }
+            }
+
             foreach (var source in Sources.OrderBy(s => s.Order))
             {
                 LyricSheet? sheet;
@@ -470,30 +770,78 @@ namespace mpv_winui.Domains.Playback
 
             yield return Path.Combine(directory, baseName + ".lrc");
 
-            if (!string.IsNullOrWhiteSpace(mediaTitle) && mediaTitle != baseName)
+            if (!string.IsNullOrWhiteSpace(mediaTitle) && mediaTitle != baseName
+                && mediaTitle.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
             {
                 yield return Path.Combine(directory, mediaTitle + ".lrc");
             }
 
-            // Last resort: one .lrc in the folder. Only when there is exactly one,
-            // because picking a random lyric file for an album folder would put
-            // the wrong words under the song and there is no way to tell.
+            // Last resort: one .lrc in the folder, and only when the folder holds
+            // nothing else to be confused about.
+            //
+            // **This rule is what put the wrong words under a song.** It used to be
+            // `if (singles.Length == 1)` with no other condition, so playing
+            // "03. Cinderella step.flac" from an album that had exactly one lyric
+            // file matched that file - the lyrics of the album's first track, or of
+            // whatever single sheet happened to be there. The user reported it as
+            // "it keeps matching other songs' lyrics", and they were right: a folder
+            // with three tracks and one sheet is the exact shape that produces a
+            // confident wrong answer.
+            //
+            // The rule survives for the case it was written for and can be trusted
+            // in: a single-file rip, where the folder holds ONE media file and ONE
+            // lyric file. There, "the only sheet here" cannot mean anything else.
+            // As soon as there are two candidates on either side, the honest answer
+            // is no sheet - the page then offers the online search, which is a
+            // question the user answers.
             string[] singles;
+            string[] media;
 
             try
             {
                 singles = Directory.GetFiles(directory, "*.lrc");
+
+                media = Directory.GetFiles(directory);
             }
             catch (Exception)
             {
                 yield break;
             }
 
-            if (singles.Length == 1)
+            if (singles.Length != 1)
+            {
+                yield break;
+            }
+
+            var mediaFiles = 0;
+
+            foreach (var file in media)
+            {
+                if (LyricMediaExtensions.Contains(Path.GetExtension(file)))
+                {
+                    mediaFiles++;
+                }
+            }
+
+            if (mediaFiles == 1)
             {
                 yield return singles[0];
             }
         }
+
+        /// <summary>
+        /// The extensions that count as "a track" when deciding whether a folder is
+        /// a single-file rip.
+        ///
+        /// Deliberately conservative: only formats this player opens as audio or
+        /// video. A folder holding one song, its sheet and a .cue is still a
+        /// single-file rip, so the list does not include sidecars or images.
+        /// </summary>
+        private static readonly HashSet<string> LyricMediaExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".wv", ".ape",
+            ".mp4", ".mkv", ".webm", ".avi", ".mov", ".m4v", ".ts",
+        };
         /// <summary>
         /// Parses a sheet into rows the page can render.
         ///
@@ -504,9 +852,15 @@ namespace mpv_winui.Domains.Playback
         /// What stays here is the one part that needs this file's own types: the A2
         /// word timings, which become <see cref="LyricWord"/> values.
         /// </summary>
-        internal static IReadOnlyList<LyricLine> Parse(string text)
+        internal static IReadOnlyList<LyricLine> Parse(string text, bool allowPlain = false)
         {
             var rows = LyricsParser.Parse(text);
+            if (allowPlain && rows.Count == 0)
+            {
+                return LyricsParser.ParsePlain(text)
+                    .Select(line => new LyricLine(line, TimeSpan.Zero) { HasTiming = false })
+                    .ToArray();
+            }
 
             var lines = new List<LyricLine>(rows.Count);
 
@@ -519,19 +873,61 @@ namespace mpv_winui.Domains.Playback
                 // and stripping them there would make its output lossy.
                 var words = TryReadWordTimings(ref content, offsetMs: 0);
 
-                lines.Add(new LyricLine(content, row.Time, default, row.Translation)
+                // The TRANSLATION needs the same stripping, and did not get it.
+                //
+                // Measured on the user's own sheet: a bilingual Enhanced-LRC file has
+                // word stamps on the translation line too, and the translation arrives
+                // here through LyricsRow.Translation - a field the code above never
+                // touched. The page then drew "<00:25.00>如<00:25.57>今<00:26.14>我" as
+                // the small line under every verse.
+                //
+                // The translation's own timings are discarded on purpose: a bilingual
+                // sheet stamps both languages, and a sweep can only advance through one
+                // of them. The original carries the sweep; the translation is a caption.
+                var translation = row.Translation;
+
+                if (!string.IsNullOrEmpty(translation) && translation.Contains('<'))
+                {
+                    LyricsParser.ParseWordTimings(translation, out translation);
+                }
+
+                lines.Add(new LyricLine(content, row.Time, default, translation)
                 {
                     Words = words,
                     IsCredit = row.IsCredit,
                 });
             }
 
-            // A line ends where the next one starts. Files almost never carry an end
-            // time, and a sweep needs one, so it is derived here once rather than
-            // recomputed by every reader.
+            // A line ends where the next one STARTS LATER. Files almost never carry an
+            // end time, and a karaoke sweep needs one, so it is derived here once
+            // rather than recomputed by every reader.
+            //
+            // "Later", not "next": a translation pair is two rows on the same stamp,
+            // and this sheet has them as separate rows - 13.00 for a blank and for
+            // "曲：米津玄師", 25.00 for a Japanese verse and its Chinese translation.
+            // Taking the very next row's time therefore gave that pair a span of
+            // ZERO, and a sweep across zero width draws nothing: measured, every line
+            // reported start == end, so no line ever lit up progress by syllables.
+            //
+            // Scanning forward past equal stamps fixes it for both shapes at once -
+            // a credit block, a translation pair, and the repeated "夜に咲いた" lines
+            // at 2:41 and 2:42, which are genuinely two rows one second apart and
+            // should keep their own second.
             for (var i = 0; i < lines.Count; i++)
             {
-                lines[i].End = i + 1 < lines.Count ? lines[i + 1].Time : lines[i].Time;
+                var end = lines[i].Time;
+
+                for (var j = i + 1; j < lines.Count; j++)
+                {
+                    if (lines[j].Time > lines[i].Time)
+                    {
+                        end = lines[j].Time;
+
+                        break;
+                    }
+                }
+
+                lines[i].End = end;
             }
 
             return lines;
@@ -540,85 +936,33 @@ namespace mpv_winui.Domains.Playback
         /// <summary>
         /// Reads A2 word timings out of the line body, leaving the plain text behind.
         ///
-        /// A2 writes each syllable as &lt;mm:ss.xx&gt;text, where each stamp marks
-        /// where that syllable starts. The last syllable's end is unknown, so it
-        /// ends with the line.
+        /// <para>The parsing lives in <see cref="LyricsParser"/> because it is a pure
+        /// string-to-data transform with a specification behind it, and because this
+        /// class cannot be linked into the test project - it carries brushes and change
+        /// notification. What stays here is the offset, which is a property of this
+        /// playback rather than of the file.</para>
         /// </summary>
         private static IReadOnlyList<LyricWord> TryReadWordTimings(ref string content, int offsetMs)
         {
-            if (content.IndexOf('<') < 0)
+            var timings = LyricsParser.ParseWordTimings(content, out var plain);
+
+            if (timings.Count == 0)
             {
                 return [];
             }
-
-            var starts = new List<(int At, TimeSpan Start)>(8);
-
-            var builder = new StringBuilder(content.Length);
-
-            var index = 0;
-
-            while (index < content.Length)
-            {
-                var open = content.IndexOf('<', index);
-
-                if (open < 0)
-                {
-                    builder.Append(content, index, content.Length - index);
-
-                    break;
-                }
-
-                var close = content.IndexOf('>', open + 1);
-
-                if (close < 0)
-                {
-                    builder.Append(content, index, content.Length - index);
-
-                    break;
-                }
-
-                if (!LyricsParser.TryParseStamp(content[(open + 1)..close], out var stamp))
-                {
-                    builder.Append(content, index, close - index + 1);
-
-                    index = close + 1;
-
-                    continue;
-                }
-
-                builder.Append(content, index, open - index);
-
-                starts.Add((builder.Length, stamp < TimeSpan.Zero ? TimeSpan.Zero : stamp + TimeSpan.FromMilliseconds(offsetMs)));
-
-                index = close + 1;
-            }
-
-            if (starts.Count == 0)
-            {
-                return [];
-            }
-
-            var plain = builder.ToString();
 
             content = plain;
 
-            var words = new List<LyricWord>(starts.Count);
+            var words = new List<LyricWord>(timings.Count);
 
-            for (var i = 0; i < starts.Count; i++)
+            var shift = TimeSpan.FromMilliseconds(offsetMs);
+
+            foreach (var timing in timings)
             {
-                var start = starts[i].At;
-
-                var end = i + 1 < starts.Count ? starts[i + 1].At : plain.Length;
-
-                if (end <= start)
-                {
-                    continue;
-                }
-
                 words.Add(new LyricWord(
-                    plain[start..end],
-                    starts[i].Start,
-                    i + 1 < starts.Count ? starts[i + 1].Start : TimeSpan.MaxValue));
+                    timing.Text,
+                    timing.Start + shift,
+                    timing.End == TimeSpan.MaxValue ? timing.End : timing.End + shift));
             }
 
             return words;
@@ -699,28 +1043,26 @@ namespace mpv_winui.Domains.Playback
 
             foreach (var candidate in LyricsLoader.Candidates(mediaPath, mediaTitle))
             {
-                if (!File.Exists(candidate))
+                if (await ReadAsync(candidate) is { } sheet)
                 {
-                    continue;
+                    return sheet;
                 }
-
-                var text = await File.ReadAllTextAsync(candidate, LyricsLoader.DetectEncoding(candidate));
-
-                var parsed = LyricsLoader.Parse(text);
-
-                if (parsed.Count == 0)
-                {
-                    continue;
-                }
-
-                return new LyricSheet(
-                    parsed,
-                    LyricSourceKind.SidecarFile,
-                    candidate,
-                    parsed.Any(line => line.Words.Count > 0));
             }
 
             return null;
+        }
+
+        internal static async Task<LyricSheet?> ReadAsync(string path, bool allowPlain = false)
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            var text = await File.ReadAllTextAsync(path, LyricsLoader.DetectEncoding(path)).ConfigureAwait(false);
+            var parsed = LyricsLoader.Parse(text, allowPlain);
+            return parsed.Count == 0 ? null : new LyricSheet(
+                parsed, LyricSourceKind.SidecarFile, path, parsed.Any(line => line.Words.Count > 0));
         }
     }
 }

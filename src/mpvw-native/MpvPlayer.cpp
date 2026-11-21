@@ -28,6 +28,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <microsoft.ui.xaml.media.dxinterop.h>
+#include <mmdeviceapi.h>
 
 using namespace winrt;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -1337,6 +1338,82 @@ namespace winrt::mpv_winrt::implementation
         return pauseFlag != 0;
     }
 
+    float MpvPlayer::ReadAudioOutputPeak() noexcept
+    {
+        AudioSessionState state{};
+        float peak{};
+        if (m_outputMeter && SUCCEEDED(m_outputSession->GetState(&state))
+            && state == AudioSessionStateActive && SUCCEEDED(m_outputMeter->GetPeakValue(&peak)))
+        {
+            return peak;
+        }
+
+        m_outputMeter = nullptr;
+        m_outputSession = nullptr;
+        const auto now = GetTickCount64();
+        if (now < m_nextMeterLookup)
+        {
+            return -1.0f;
+        }
+        m_nextMeterLookup = now + 1200;
+
+        winrt::com_ptr<IMMDeviceEnumerator> enumerator;
+        winrt::com_ptr<IMMDeviceCollection> devices;
+        UINT deviceCount{};
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+            __uuidof(IMMDeviceEnumerator), enumerator.put_void()))
+            || FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, devices.put()))
+            || FAILED(devices->GetCount(&deviceCount)))
+        {
+            return -1.0f;
+        }
+
+        for (UINT i = 0; i < deviceCount; ++i)
+        {
+            winrt::com_ptr<IMMDevice> device;
+            winrt::com_ptr<IAudioSessionManager2> manager;
+            winrt::com_ptr<IAudioSessionEnumerator> sessions;
+            int count{};
+            if (FAILED(devices->Item(i, device.put()))
+                || FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_INPROC_SERVER, nullptr, manager.put_void()))
+                || FAILED(manager->GetSessionEnumerator(sessions.put()))
+                || FAILED(sessions->GetCount(&count)))
+            {
+                continue;
+            }
+            for (int j = 0; j < count; ++j)
+            {
+                winrt::com_ptr<IAudioSessionControl> session;
+                if (FAILED(sessions->GetSession(j, session.put()))
+                    || FAILED(session->GetState(&state)) || state != AudioSessionStateActive)
+                {
+                    continue;
+                }
+                const auto identified = session.try_as<IAudioSessionControl2>();
+                DWORD process{};
+                if (!identified || identified->GetProcessId(&process) != S_OK || process != GetCurrentProcessId())
+                {
+                    continue;
+                }
+                if (auto meter = session.try_as<IAudioMeterInformation>();
+                    meter && SUCCEEDED(meter->GetPeakValue(&peak)))
+                {
+                    m_outputSession = std::move(session);
+                    m_outputMeter = std::move(meter);
+                    return peak;
+                }
+            }
+        }
+        return -1.0f;
+    }
+
+    void MpvPlayer::ResetAudioOutputMeter() noexcept
+    {
+        m_outputMeter = nullptr;
+        m_outputSession = nullptr;
+        m_nextMeterLookup = 0;
+    }
+
     // Volume control methods
     double MpvPlayer::Volume()
     {
@@ -2637,15 +2714,42 @@ namespace winrt::mpv_winrt::implementation
 
     winrt::hstring MpvPlayer::GetPropertyString(winrt::hstring const& name)
     {
+        winrt::hstring value;
+        TryGetPropertyString(name, value);
+        return value;
+    }
+
+    bool MpvPlayer::TryGetPropertyString(winrt::hstring const& name, winrt::hstring& value)
+    {
+        value = {};
         if (!m_mpv || name.empty())
         {
-            return winrt::hstring();
+            return false;
         }
 
-        // A property that does not exist (e.g. video-params before a file is
-        // loaded) is not an error here: it reads as empty, which is what the
-        // caller logs.
-        return GetHStringProperty(winrt::to_string(name).c_str());
+        char* raw = nullptr;
+        if (mpv_get_property(m_mpv, winrt::to_string(name).c_str(), MPV_FORMAT_STRING, &raw) < 0)
+        {
+            return false;
+        }
+
+        if (raw)
+        {
+            value = winrt::to_hstring(raw);
+            mpv_free(raw);
+        }
+        return true;
+    }
+
+    bool MpvPlayer::TrySetFileOption(winrt::hstring const& name, winrt::hstring const& value)
+    {
+        if (!m_mpv || name.empty())
+        {
+            return false;
+        }
+
+        auto property = "file-local-options/" + winrt::to_string(name);
+        return mpv_set_property_string(m_mpv, property.c_str(), winrt::to_string(value).c_str()) >= 0;
     }
 
     winrt::Windows::Foundation::Collections::IVectorView<winrt::mpv_winrt::MpvMenuItem> MpvPlayer::GetMenu()

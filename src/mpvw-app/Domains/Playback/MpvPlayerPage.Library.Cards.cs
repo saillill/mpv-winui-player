@@ -631,6 +631,7 @@ namespace mpv_winui.Domains.Playback
                     }
                 }
 
+                UpdateLibrarySongActions(cardMenu, entry);
                 cardMenu.ShowAt(anchor);
             }
         }

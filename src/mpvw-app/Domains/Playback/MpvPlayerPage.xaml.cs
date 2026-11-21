@@ -72,10 +72,6 @@ namespace mpv_winui.Domains.Playback
 
             SetupLibrary();
 
-            // The three tool keys live on this page (see PlaybackTools in the
-            // XAML), so their icons and labels are set here too.
-            ApplyPlaybackToolStrings();
-
             // Pressing any transport button while the library is covering a
             // running video brings the video back first, then does what the
             // button does. One subscription on the bar's own funnel - see the
@@ -84,7 +80,15 @@ namespace mpv_winui.Domains.Playback
             {
                 PlayerControl.TransportInteraction += MpvPlayerPage_TransportInteraction;
 
-                PlayerControl.PositionTicked += UpdateLyricsHighlight;
+                // The highlight is NOT driven from the transport's tick any more: it
+                // is 100 ms coalesced, which is six frames late at 60 Hz. The lyric
+                // clock reads the position itself at frame rate - see
+                // MpvPlayerPage_Music.
+                //
+                // The one thing a clock cannot infer is whether playback stopped, so
+                // it still needs the player's own event. Subscribed on the bar's
+                // MediaPlayer because the bar does not re-publish it.
+                HookLyricClockToPlayer();
             }
 
             _task = CreateAsync();
@@ -92,6 +96,22 @@ namespace mpv_winui.Domains.Playback
             // The music page has no breakpoint list; its two blocks are sized from
             // the page's own rectangle, so every resize is a layout pass.
             MusicHost.SizeChanged += MusicHost_SizeChanged;
+
+            // The lyric list's own scroller does not exist until the list's
+            // template is applied, so the fade cannot subscribe here; it subscribes
+            // from the list's Loaded. What this line guarantees is that every track
+            // change - which replaces ItemsSource and realises new rows - goes back
+            // through that hook.
+            MusicLyricsView.Loaded += MusicLyricsView_Loaded;
+
+            // The list's ScrollViewer handles PointerWheelChanged before the event
+            // reaches the ListView, so a normal XAML handler never sees a real wheel
+            // notch. Register with handledEventsToo and let the handler decide
+            // whether the ScrollViewer already moved the list.
+            MusicLyricsView.AddHandler(
+                UIElement.PointerWheelChangedEvent,
+                new Microsoft.UI.Xaml.Input.PointerEventHandler(MusicLyricsView_PointerWheelChanged),
+                handledEventsToo: true);
 
             // The music page paints from the cover and from the page colour at the
             // same time, and RequestedTheme under Auto does not resolve to a value
@@ -516,6 +536,7 @@ namespace mpv_winui.Domains.Playback
 
             PlayerControl?.ApplyLocalizedStrings();
             ApplyLibraryStrings();
+            ApplySongActionStrings();
         }
 
         private async Task CreateAsync()

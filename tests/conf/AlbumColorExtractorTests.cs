@@ -120,6 +120,74 @@ public class AlbumColorExtractorTests
             + $"got hue {hue:F0} (#{palette.Accent:X8})");
     }
 
+    /// <summary>
+    /// A fragmented second colour is still a second colour.
+    ///
+    /// <para>This is the defect the music page shipped with, and it gets its own
+    /// test because the algorithm was right and the FILTER was wrong. The sleeve is
+    /// a blue sky with gold sparks, and the gold does not quantise into one colour:
+    /// it arrives as a spray of swatches at 0.4-0.6% each. Filtering swatches one at
+    /// a time before grouping them deleted the whole gold before the family that
+    /// would have added up to 3% was ever built - so the page painted one hue twice
+    /// while claiming to use the cover's colours, which is exactly what the user
+    /// reported seeing.</para>
+    ///
+    /// <para>The image is a saturated blue with a warm mark split into twelve
+    /// pieces, no piece larger than a third of a percent. The assertion is only that
+    /// a second hue comes back and that it is a different hue - not which one, since
+    /// that is the quantiser's business.</para>
+    /// </summary>
+    [Test]
+    public void AFragmentedSecondColourIsStillFound()
+    {
+        const int size = 48;
+
+        var pixels = Solid(size, size, 4, 120, 220);
+
+        // A warm mark of about 3%, scattered so the quantiser cannot pool it into
+        // one entry: every fourth row carries a short run, and the runs differ
+        // slightly in shade so they land in different quantised bins - which is what
+        // the gold on the real sleeve does, being sparks and a hair highlight rather
+        // than one paint.
+        var warm = 0;
+
+        for (var y = 0; y < size; y += 6)
+        {
+            for (var x = 0; x < size; x += 8)
+            {
+                var index = (((y * size) + x) * 4) + 0;
+
+                var shade = (byte)(130 + ((x * 7 + y * 3) % 40));
+
+                pixels[index + 0] = 40;      // B
+                pixels[index + 1] = 150;     // G
+                pixels[index + 2] = shade;   // R
+
+                warm++;
+            }
+        }
+
+        var share = warm / (double)(size * size);
+
+        Assert.That(share, Is.InRange(0.02, 0.06),
+            $"the mark is {share:P1} of the picture, which is not the case this test is about");
+
+        var palette = AlbumColorExtractor.Extract(pixels, size, size);
+
+        Assert.That(palette.Accent, Is.Not.EqualTo(0u), "the blue field must still be the accent");
+
+        Assert.That(palette.Second, Is.Not.EqualTo(0u),
+            $"a warm colour covering {share:P1} of the picture in scattered pieces was dropped, "
+            + $"leaving accent #{palette.Accent:X8} alone");
+
+        var accentHue = HueOf(palette.Accent);
+        var secondHue = HueOf(palette.Second);
+
+        Assert.That(Math.Abs(accentHue - secondHue), Is.GreaterThan(30.0),
+            $"the second colour is hue {secondHue:F0} against an accent at {accentHue:F0}; "
+            + "that is the same colour, not a second one");
+    }
+
     [Test]
     public void AGreyscaleCoverYieldsNothingRatherThanAGrey()
     {

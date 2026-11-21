@@ -20,10 +20,12 @@
             <Button
                 x:Name="ActionButton"
                 MinWidth="120"
+                Style="{StaticResource MpvPageActionButtonStyle}"
                 Click="OnActionClick" />
             <Button
                 x:Name="SecondaryActionButton"
                 MinWidth="120"
+                Style="{StaticResource MpvPageActionButtonStyle}"
                 Click="OnSecondaryActionClick"
                 Visibility="Collapsed" />
         </StackPanel>

@@ -37,6 +37,8 @@ public sealed partial class OptionStringListControl : OptionControlBase
         }
 
         Combo.IsEnabled = newValue.IsEnabled;
+        AutomationProperties.SetName(Combo, newValue.Label);
+        ToolTipService.SetToolTip(Combo, newValue.Label);
 
         // The free-text field that appears when the user picks "custom". It had no
         // accessible name, so a screen reader reached a focusable 195x56 text box and
@@ -81,7 +83,6 @@ public sealed partial class OptionStringListControl : OptionControlBase
                 {
                     Combo.SelectedIndex = index;
                     CustomInput.Visibility = Visibility.Collapsed;
-                    InputColumn.Width = new GridLength(260);
                 }
                 else
                 {
@@ -89,7 +90,6 @@ public sealed partial class OptionStringListControl : OptionControlBase
                     {
                         Combo.SelectedIndex = _choices.Count > 0 ? 0 : -1;
                         CustomInput.Visibility = Visibility.Collapsed;
-                        InputColumn.Width = new GridLength(260);
                         return;
                     }
                     _lastCustom = current;
@@ -146,7 +146,6 @@ public sealed partial class OptionStringListControl : OptionControlBase
             return;
         }
         CustomInput.Visibility = Visibility.Visible;
-        InputColumn.Width = new GridLength(260);
         if (showAndFocus)
         {
             CustomInput.Focus(FocusState.Programmatic);
@@ -163,14 +162,12 @@ public sealed partial class OptionStringListControl : OptionControlBase
         if (val == CustomKey)
         {
             CustomInput.Visibility = Visibility.Visible;
-            InputColumn.Width = new GridLength(260);
             CustomInput.Text = _lastCustom;
             CustomInput.Focus(FocusState.Programmatic);
         }
         else
         {
             CustomInput.Visibility = Visibility.Collapsed;
-            InputColumn.Width = new GridLength(260);
             Setting?.Setter?.Invoke(val);
             Setting?.NotifyChanged();
         }

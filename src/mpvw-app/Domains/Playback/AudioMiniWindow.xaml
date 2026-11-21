@@ -1,0 +1,77 @@
+<Window
+    x:Class="mpv_winui.Domains.Playback.AudioMiniWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:mpv_winui.Domains.Playback">
+
+    <Grid x:Name="RootGrid" Background="{ThemeResource MpvShellContentBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid
+            x:Name="HeaderBand"
+            Margin="{StaticResource MpvSpaceMThickness}"
+            ColumnSpacing="{StaticResource MpvSpaceS}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <local:MediaHeader x:Name="MiniHeader" IsCompact="True" />
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Top"
+                Orientation="Horizontal"
+                Spacing="{StaticResource MpvSpaceXs}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceXs}">
+                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE9D9;" AutomationProperties.AccessibilityView="Raw" />
+                    <ToggleSwitch x:Name="LevelMeterButton" MinWidth="0" OnContent="" OffContent="" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceXs}">
+                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE718;" AutomationProperties.AccessibilityView="Raw" />
+                    <ToggleSwitch x:Name="PinButton" MinWidth="0" OnContent="" OffContent="" />
+                </StackPanel>
+                <Button
+                    x:Name="ReturnButton"
+                    Padding="{StaticResource MpvCompactButtonPadding}"
+                    Click="ReturnButton_Click">
+                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE72B;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid
+            x:Name="LyricsViewport"
+            Grid.Row="1"
+            Margin="{StaticResource MpvMiniLyricsMargin}"
+            VerticalAlignment="Center"
+            Visibility="Collapsed">
+            <Grid.Clip>
+                <RectangleGeometry x:Name="LyricsClip" />
+            </Grid.Clip>
+            <StackPanel x:Name="LyricRows">
+                <TextBlock
+                    x:Name="CurrentLyric"
+                    Height="{StaticResource MpvMiniLyricRowHeight}"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap" />
+                <TextBlock
+                    x:Name="NextLyric"
+                    Height="{StaticResource MpvMiniLyricRowHeight}"
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap" />
+            </StackPanel>
+        </Grid>
+
+        <local:PlayerControl
+            x:Name="MiniControls"
+            Grid.Row="2"
+            VerticalAlignment="Bottom" />
+    </Grid>
+</Window>

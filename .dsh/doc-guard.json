@@ -1,0 +1,6 @@
+{
+  "protectedRoots": ["docs", "specs"],
+  "protectedFiles": ["AGENTS.md", "CONTEXT.md"],
+  "exemptPresets": ["docs-writer"],
+  "tools": ["write", "edit", "apply_patch", "pwsh", "bash"]
+}

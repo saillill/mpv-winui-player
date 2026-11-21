@@ -1,23 +1,19 @@
-# 分区 6 · 本地化 / Language
+# 分区 L · 本地化 / Language
 
 ## 职责
 
 9 种语言的词汇表。`AppLang` 是**唯一的用户可见文案来源**，`Languages/*.json` 是
 运行时加载的译文。
 
-## 实测数字
+## 数字
 
-| 文件 | 属性数 | 可手改 |
-|---|---:|---|
-| `AppLang.cs` | 1367 | 是 |
-| `AppLang.Gen.cs` | 712 | **否**（生成器覆盖，356 label + 356 desc） |
-| `AppLang.Shell.cs` | 67 | 是 |
-| `AppLang.Sections.Gen.cs` | 44 | **否** |
-| `AppLang.MpvConfEditor.cs` | 6 | 是 |
-| **合计** | **2196** | |
+**本文件不写数字。** 属性数与各语言缺口由检查器给出：
 
-9 个 JSON 各 1526 键，`zh-CN.json` 2238（多出的 **712** 是 `Schema*` 译文，
-其余 8 种语言这些键为 0）。缺口与后果见 [`docs/localization.md`](../../../../docs/localization.md) §2。
+```powershell
+python tools\check-localization.py    # AppLang 属性总数 × 9 个语言文件，并列出每种语言的缺口
+```
+
+权威读数与缺口后果见 [`docs/localization.md`](../../../../docs/localization.md) §2。
 
 ## 入口文件
 
@@ -26,8 +22,8 @@
 | `LanguageManager.cs` | 加载 / 归一化语言代码 / 发 `LanguageChanged` |
 | `LanguageFile.cs` | JSON 解析（一次解析成字典，不反射） |
 | `LanguageCode.cs` | 语言代码常量与 `Normalize` |
-| `AppLang*.cs` | 词汇表（见上表） |
-| `CustomizeStrings.cs` | **独立伴随表**，不是 `AppLang` 成员（设置定制模式专用，49 键） |
+| `AppLang*.cs` | 词汇表。手写 partial 可改，`.Gen.cs` 由生成器覆盖 |
+| `CustomizeStrings.cs` | **独立伴随表**，不是 `AppLang` 成员（设置定制模式专用） |
 
 ## 对外接口
 
@@ -53,10 +49,10 @@
 ## 改完必跑
 
 ```bash
-python tools/check-localization.py    # 2196 属性 × 9 文件
+python tools/check-localization.py
 ```
 
 ## 上下文裁剪提示
 
-加一条文案 → 只读 `AppLang.Shell.cs`（67 属性）或对应 partial 的相邻 10 行，
-再改 `en-US.json` + `zh-CN.json`。**不要打开 `AppLang.cs`（164 KB）通读。**
+加一条文案 → 只读 `AppLang.Shell.cs` 或对应 partial 的相邻 10 行，
+再改 `en-US.json` + `zh-CN.json`。**不要通读 `AppLang.cs`。**

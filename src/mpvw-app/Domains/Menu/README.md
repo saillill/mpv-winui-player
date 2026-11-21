@@ -1,4 +1,4 @@
-# 分区 4 · 菜单 / Menu
+# 分区 5 · 菜单 / Menu
 
 ## 三条互相独立的菜单路径（先分清，别混改）
 
@@ -6,9 +6,9 @@
 |---|---|---|---|
 | **A. 菜单栏**（窗口顶部） | `MenuBar/MenuBarService.cs`、`Player/Menu/MenuBarBuilder.cs`、`MpvPlayerPage_MenuBar.cs` | `Menus/menus.json` | `MenuBar` 控件 |
 | **B. 右键菜单** | `Player/MpvPlayerPage_MpvMenu.cs` | mpv 的 `menu-data`（由 `dyn_menu.lua` 从 `input.conf` 的 `#menu:` 注解生成） | `MenuFlyout`，纯文本 |
-| **C. 菜单编辑器** | `MenuEditor/MenuEditorWindow.xaml(.cs)` + 5 个 partial | `Menus/menus.json` | 编辑后写 `menu.conf` |
+| **C. 菜单编辑器** | `MenuEditor/MenuEditorWindow.xaml(.cs)` + `MenuEditorPage` 的 5 个 partial | `Menus/menus.json` | 编辑后写 `menu.conf` |
 
-三条路径**互不影响**。历史上把 A 和 B 当成一件事改，结果两处都错。
+三条路径**互不影响**。把 A 和 B 当成一件事改，两处都会错。
 
 ## 职责
 
@@ -43,16 +43,15 @@
 
 ## 关键约定
 
-- **右键菜单是纯文本，没有图标、没有过滤、没有重命名**。要隐藏条目就改 `input.conf`，
-  `HiddenMenuTitles` 已被移除。
+- **右键菜单是纯文本，没有图标、没有过滤、没有重命名**。要隐藏条目就改 `input.conf`。
 - **菜单项顺序 = `input.conf` 注解顺序**（与 mpv-menu-plugin 一致），不要在 UI 层重排。
 - **`dyn_menu.lua` 是 GPL-2.0-only 的上游文件 + 有记录的本地补丁**，不是本项目代码。
   改它要走 `data/scripts/LOCAL-PATCHES.md` 的补丁流程，保持 GPL 边界。
-- **`dynamic_menu.lua`（6.6 KB）与 `dyn_menu.lua`（66 KB）不是重复**：
+- **`dynamic_menu.lua` 与 `dyn_menu.lua` 不是重复**：
   前者生成 VSR/HDR 动态子菜单，通过 `menu-ready` 脚本消息被后者通知刷新。
   合并它们会破坏这个契约。
 
 ## 上下文裁剪提示
 
-只改右键菜单 → 读 `MpvPlayerPage_MpvMenu.cs`（10 KB）+ `input.conf` 的 `#menu:` 行。
+只改右键菜单 → 读 `MpvPlayerPage_MpvMenu.cs` + `input.conf` 的 `#menu:` 行。
 只改菜单编辑器 → 只碰 `MenuEditor/` 目录，它和播放路径没有共享状态。

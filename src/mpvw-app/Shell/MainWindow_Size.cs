@@ -32,12 +32,63 @@ namespace mpv_winui
         ///
         /// <para>The settings window is its own window with its own floor
         /// (SettingsWindow, currently 720 x 480) and is not governed by this.</para>
+        ///
+        /// <para><b>THE MUSIC PAGE HAS ITS OWN, LARGER FLOOR AND IT WINS.</b> That
+        /// page's geometry is a square sleeve plus a fixed-height header, and the
+        /// user asked for it to stop shrinking rather than to keep compressing:
+        /// "give the song page a minimum height that includes its top and bottom
+        /// margins, and once the window reaches it, stop". 250 is below what that
+        /// page needs, so while a song is playing the floor is raised to the
+        /// number the page computes - see <see cref="MusicPageMinimumHeight"/>. The
+        /// floor is a property of the window, not of the page, because
+        /// PreferredMinimumHeight applies to every resize path: dragging an edge,
+        /// a snap layout and a keyboard resize all obey it, whereas a MinHeight on
+        /// a child would only stop the child.</para>
         /// </summary>
         private const int MIN_LOGICAL_WIDTH = 500;
 
         public const int MIN_LOGICAL_HEIGHT = 250;
 
-        private int GetMinLogicalWidth() => MIN_LOGICAL_WIDTH;
+        /// <summary>
+        /// What the music page needs from a window, or 0 when it is not the page
+        /// on screen.
+        ///
+        /// Set by <c>MpvPlayerPage</c> as it enters and leaves the music page:
+        /// only that page knows the sleeve it arrived at and the header it has to
+        /// fit above it. Zero means "not showing", and the floor falls back to
+        /// <see cref="MIN_LOGICAL_HEIGHT"/>.
+        /// </summary>
+        public int MusicPageMinimumHeight { get; set; }
+
+        /// <summary>
+        /// The WIDTH the music page needs, or 0 when it is not the page on screen.
+        ///
+        /// <para>The height floor alone was not enough. The page's two blocks are the
+        /// same width, so a window narrower than two sleeves plus their gap makes the
+        /// layout's own fit branch shrink the sleeve - and the lyric rows the height
+        /// floor was sized for go with it. The width is therefore a floor too, and it
+        /// comes from the same three-row derivation.</para>
+        /// </summary>
+        public int MusicPageMinimumWidth { get; set; }
+
+        /// <summary>The floor in force right now: the music page's while it is up.</summary>
+        private int GetMinLogicalWidth() =>
+            MusicPageMinimumWidth > MIN_LOGICAL_WIDTH ? MusicPageMinimumWidth : MIN_LOGICAL_WIDTH;
+
+        /// <summary>The floor in force right now: the music page's while it is up.</summary>
+        private int GetMinLogicalHeight() =>
+            MusicPageMinimumHeight > MIN_LOGICAL_HEIGHT ? MusicPageMinimumHeight : MIN_LOGICAL_HEIGHT;
+
+        /// <summary>
+        /// Pushes the current floor at the presenter.
+        ///
+        /// The three call sites that set it are all lifecycle moments - body
+        /// loaded, XamlRoot changed, theme applied - and none of them fires when
+        /// the music page comes or goes. This is the one the page calls for that,
+        /// so a page change does not have to fake one of those events to be heard.
+        /// </summary>
+        public void ReapplyWindowMinimumSize() =>
+            this.SetWindowMinSize(GetMinLogicalWidth(), GetMinLogicalHeight());
 
         private int _x;
         private int _y;
@@ -164,7 +215,7 @@ namespace mpv_winui
             if (sender is FrameworkElement body)
             {
                 body.XamlRoot?.Changed += RootGridXamlRoot_Changed;
-                this.SetWindowMinSize(GetMinLogicalWidth(), MIN_LOGICAL_HEIGHT);
+                this.SetWindowMinSize(GetMinLogicalWidth(), GetMinLogicalHeight());
             }
         }
 
@@ -178,7 +229,7 @@ namespace mpv_winui
 
         private void RootGridXamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
         {
-            this.SetWindowMinSize(GetMinLogicalWidth(), MIN_LOGICAL_HEIGHT);
+            this.SetWindowMinSize(GetMinLogicalWidth(), GetMinLogicalHeight());
         }
     }
 }

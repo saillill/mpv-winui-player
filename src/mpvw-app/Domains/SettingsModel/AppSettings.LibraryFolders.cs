@@ -37,6 +37,13 @@ namespace mpv_winui.Domains.SettingsModel
             set => _dataSetting.SetValue(nameof(MusicLibraryFolders), value);
         }
 
+        /// <summary>Bit flags for Songs, Albums, and Artists list views.</summary>
+        internal int MusicLibraryListViews
+        {
+            get => _dataSetting.GetValue(nameof(MusicLibraryListViews), 0);
+            set => _dataSetting.SetValue(nameof(MusicLibraryListViews), value);
+        }
+
         /// <summary>The video folders, split and cleaned.</summary>
         public IReadOnlyList<string> GetVideoLibraryFolders() => Split(VideoLibraryFolders);
 

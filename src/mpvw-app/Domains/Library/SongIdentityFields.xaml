@@ -1,0 +1,26 @@
+<UserControl
+    x:Class="mpv_winui.Domains.Library.SongIdentityFields"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid
+        ColumnSpacing="{StaticResource MpvSpaceM}"
+        RowSpacing="{StaticResource MpvSpaceM}">
+        <Grid.Resources>
+            <DataTemplate x:Key="SongFieldHeader">
+                <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding}" />
+            </DataTemplate>
+        </Grid.Resources>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBox x:Name="TitleBox" HeaderTemplate="{StaticResource SongFieldHeader}" />
+        <TextBox x:Name="ArtistBox" Grid.Column="1" HeaderTemplate="{StaticResource SongFieldHeader}" />
+        <TextBox x:Name="AlbumBox" Grid.Row="1" HeaderTemplate="{StaticResource SongFieldHeader}" />
+        <TextBox x:Name="AlbumArtistBox" Grid.Row="1" Grid.Column="1" HeaderTemplate="{StaticResource SongFieldHeader}" />
+    </Grid>
+</UserControl>

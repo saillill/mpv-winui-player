@@ -1,4 +1,4 @@
-# 分区 3 · mpv 配置 / MpvConf
+# 分区 4 · mpv 配置 / MpvConf
 
 ## 职责
 
@@ -18,7 +18,7 @@
 | `Conf/MpvConfLine.cs` | 一行的模型（键、值、注释、是否被禁用） |
 | `MpvConfEditorPage.xaml(.cs)` | 编辑器页面 |
 | `MpvConfEditorWindow.xaml(.cs)` | 编辑器窗口壳 |
-| `MpvConfTextWindow.xaml(.cs)` | 纯文本视图（25 KB，含查找/替换） |
+| `MpvConfTextWindow.xaml(.cs)` | 纯文本视图，含查找/替换 |
 | `MpvConfProfileItem.cs` | `profiles.conf` 的 profile 条目 |
 | `Schema/` | `mpv-options.json` 的强类型模型 + 取值校验 |
 | `Option/` | 选项控件（`MpvConfOptionControl` 等），与 Settings 的 `Option*Control` **不是同一套** |
@@ -36,10 +36,12 @@
 - 依赖：`Common/Utils`（`AtomicFile`）、`MpvConfOptions/mpv-options.json`（构建时拷入输出）。
 - **不依赖** `Settings`。`MpvConfManager` 通过回调拿到"保存前要做什么"，
   这把 `mpv-conf-test` 从 WinUI 依赖里解耦出来了——**不要再把 Settings 引回来**，
-  那会让整个测试工程编译不了（历史上发生过，两个已发布缺陷因此无人发现）。
+  那会让整个测试工程编译不了，而两个已发布的缺陷正是这样无人发现的。
+  （本区两个文件里残留的 `using mpv_winui.Domains.Settings;` 是未使用的，见
+  `docs/architecture.md` §3.2。）
 
 ## 上下文裁剪提示
 
-改解析 → 只读 `MpvConfParser.cs` + `MpvConfLine.cs`，跑 `mpv-conf-test`（527 个用例）。
-改 schema → `MpvConfOptions/mpv-options.json`（820 条）+ `Schema/`，改完跑
+改解析 → 只读 `MpvConfParser.cs` + `MpvConfLine.cs`，跑 `mpv-conf-test`。
+改 schema → `MpvConfOptions/mpv-options.json` + `Schema/`，改完跑
 `tools/gen-schema-options.py --check`。

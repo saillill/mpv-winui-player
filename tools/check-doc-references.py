@@ -24,19 +24,18 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Every document under docs/, globbed so a new one cannot be forgotten.
-# Two exclusions, each for a reason the text itself cannot carry:
-#
-#   history-filtering-log.md  append-only record. Its tables cite past commits and
-#                             paths; those citations are correct history, so
-#                             "fixing" them would falsify the record.
-#   compare-upstream.md       does not exist; a DOCS entry must never name a
-#                             missing file, because the loop below silently skips it.
-EXCLUDE = {"history-filtering-log.md", "compare-upstream.md"}
-DOCS = sorted(
-    "docs" + os.sep + name
-    for name in os.listdir(os.path.join(REPO, "docs"))
-    if name.endswith(".md") and name not in EXCLUDE
-)
+# No exclusions. An entry naming a file that does not exist is worse than none:
+# the loop below skips a missing path silently, so the exclusion would hide a typo
+# while looking like a considered decision.
+EXCLUDE = set()
+DOCS = []
+for _root, _dirs, _files in os.walk(os.path.join(REPO, "docs")):
+    _dirs[:] = [d for d in _dirs if d not in
+                ("bin", "obj", "dist", "libs", "node_modules", ".git", "_work")]
+    for _name in sorted(_files):
+        if _name.endswith(".md") and _name not in EXCLUDE:
+            DOCS.append(os.path.relpath(os.path.join(_root, _name), REPO))
+DOCS.sort()
 
 REF = re.compile(r"([A-Za-z0-9_\-./\\]+\.(?:cs|xaml|py|ps1|lua|idl|json|md))"
                  r":(\d+)(?:[,\-/](\d+))?")

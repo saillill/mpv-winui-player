@@ -210,6 +210,7 @@
                     <TextBlock
                         x:Name="ShellTitleText"
                         Margin="{StaticResource MpvShellTitleMargin}"
+                        MinWidth="240"
                         VerticalAlignment="Center"
                         FontSize="{StaticResource MpvShellTitleFontSize}"
                         TextTrimming="CharacterEllipsis" />
@@ -506,6 +507,15 @@
                     <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
                     <Thickness x:Key="TopNavigationViewContentGridBorderThickness">0</Thickness>
                     <Thickness x:Key="NavigationViewContentGridBorderThemeThickness">0</Thickness>
+
+                    <!--  The content host is square. Its default 8 DIP top-left
+                          radius cut a dark wedge out of the playing surface,
+                          because the window's background showed through the
+                          clipped corner. Zero all three display-mode variants
+                          so switching pane shapes cannot bring the curve back. -->
+                    <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
+                    <CornerRadius x:Key="TopNavigationViewContentGridCornerRadius">0</CornerRadius>
+                    <CornerRadius x:Key="NavigationViewMinimalContentGridCornerRadius">0</CornerRadius>
 
                     <!--  The pane content grid draws NavigationViewItemSeparatorForeground
                           as a BorderBrush on the ORIGINAL template. Neutralised. -->

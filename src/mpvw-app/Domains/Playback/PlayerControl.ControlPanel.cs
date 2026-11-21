@@ -17,6 +17,7 @@ namespace mpv_winui.Domains.Playback
     public sealed partial class PlayerControl
     {
         private bool _panelBuilt;
+        internal Func<ControlDescriptor<double>>? SongLyricOffsetField { get; set; }
 
         /// <summary>
         /// Which page set the built panel holds.
@@ -104,6 +105,8 @@ namespace mpv_winui.Domains.Playback
             EnsureControlPanel();
         }
 
+        internal void DismissQuickControls() => ControlPanelPopup.IsOpen = false;
+
         /// <summary>
         /// Shows the panel above <paramref name="anchor"/>.
         ///
@@ -122,6 +125,10 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private void OpenControlPanel(FrameworkElement anchor)
         {
+            // Every open is a new read of the live player. Reusing the tree
+            // opened with the previous values was exactly how an externally
+            // changed brightness stayed displayed as zero.
+            _panelBuilt = false;
             EnsureControlPanel();
             if (_panelPageHost is null)
             {
@@ -247,11 +254,7 @@ namespace mpv_winui.Domains.Playback
 
             _panelBuiltForAudio = _audioOnly;
 
-            // Wire the host once per build; the section builders read these
-            // on demand (mpv commands, equalizer state, gain list).
             ControlPanelHost.MediaPlayer = _mediaPlayer;
-            ControlPanelHost.ApplyEqualizer = ApplyEqualizer;
-            ControlPanelHost.EqGains = _eqGains;
 
             var lang = AppContext.AppLang;
             ControlPanelHost.ContentPanel.Children.Clear();
@@ -278,22 +281,33 @@ namespace mpv_winui.Domains.Playback
             // A song has no picture to adjust, and a film has no ReplayGain
             // to normalise: the two sets are about different things, so the
             // panel builds one or the other rather than greying rows out.
-            var pages = _audioOnly
-                ? new (string Text, string Glyph, Action<StackPanel> Build)[]
+            var pages = new List<(string Text, string Glyph, Action<StackPanel> Build)>();
+            if (_audioOnly)
+            {
+                pages.Add((lang.SettingsCategoryPlayback, "\uF608", root => ControlPanelHost.BuildMusicPlay(root)));
+                pages.Add((lang.PanelQuality, "\uEB30", root => ControlPanelHost.BuildMusicQuality(root)));
+                pages.Add((lang.PanelEqualizer, "\uF407", root => ControlPanelHost.BuildMusicEqualizer(root)));
+                if (SongLyricOffsetField is { } lyricOffset)
                 {
-                    (lang.SettingsCategoryPlayback, "\uF608", root => ControlPanelHost.BuildMusicPlay(root)),
-                    (lang.PanelQuality, "\uEB30", root => ControlPanelHost.BuildMusicQuality(root)),
-                    (lang.PanelEqualizer, "\uF407", root => ControlPanelHost.BuildMusicEqualizer(root)),
-                    (lang.PanelLyrics, "\uF6EC", root => ControlPanelHost.BuildMusicLyrics(root)),
+                    pages.Add((lang.PanelLyrics, "\uF6EC", root => QuickControlPanel.BuildLyricsOffset(root, lyricOffset())));
                 }
-                : new (string Text, string Glyph, Action<StackPanel> Build)[]
+
+                var audioTracks = _mediaPlayer?.GetAudioTracks() ?? [];
+                if (ControlBarButtonPolicy.ShowsAudioTrackEntry(
+                    ControlBarMediaKind.Audio,
+                    audioTracks.Count))
                 {
-                    (lang.SettingsCategoryAudio, "\uF472", root => ControlPanelHost.BuildAudio(root)),
-                    (lang.SettingsCategoryVideo, "\uF84D", root => ControlPanelHost.BuildVideo(root)),
-                    (lang.SettingsCategorySubtitles, "\uEBCD", root => ControlPanelHost.BuildSubtitles(root)),
-                };
-            var items = new List<SelectorBarItem>(pages.Length);
-            var scrollers = new List<ScrollViewer>(pages.Length);
+                    pages.Add((lang.ControlBarIconTracks, "\uE8D6", root => ControlPanelHost.BuildMusicTracks(root, audioTracks)));
+                }
+            }
+            else
+            {
+                pages.Add((lang.SettingsCategoryAudio, "\uF472", root => ControlPanelHost.BuildAudio(root)));
+                pages.Add((lang.SettingsCategoryVideo, "\uF84D", root => ControlPanelHost.BuildVideo(root)));
+                pages.Add((lang.SettingsCategorySubtitles, "\uEBCD", root => ControlPanelHost.BuildSubtitles(root)));
+            }
+            var items = new List<SelectorBarItem>(pages.Count);
+            var scrollers = new List<ScrollViewer>(pages.Count);
             foreach (var (text, glyph, build) in pages)
             {
                 // Cards keep their natural height. The old filler-stretch
@@ -303,10 +317,31 @@ namespace mpv_winui.Domains.Playback
                 // 400px).
                 var cards = new StackPanel
                 {
-                    Spacing = 8,
-                    Margin = new Thickness(0, 8, 0, 0),
+                    Spacing = QuickControlPanel.PopupMetric("MpvSpaceS"),
+                    Margin = new Thickness(0, QuickControlPanel.PopupMetric("MpvSpaceS"), 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                 };
+                var playbackScope = new Grid { ColumnSpacing = QuickControlPanel.PopupMetric("MpvSpaceS") };
+                playbackScope.ColumnDefinitions.Add(new ColumnDefinition());
+                playbackScope.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                playbackScope.Children.Add(new TextBlock
+                {
+                    Text = lang.SettingsCurrentPlaybackScopeHint,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontSize = QuickControlPanel.PopupMetric("MpvPopupLabelFontSize"),
+                });
+                var defaultsLink = new HyperlinkButton { Content = lang.SettingsDefaultsLink };
+                AutomationProperties.SetAutomationId(defaultsLink, "PlaybackDefaultsLink");
+                ToolTipService.SetToolTip(defaultsLink, lang.SettingsDefaultsLink);
+                defaultsLink.Click += (_, _) =>
+                {
+                    DismissQuickControls();
+                    (App.Window as MainWindow)?.OpenSettingWindow(showPlaybackDefaults: true);
+                };
+                Grid.SetColumn(defaultsLink, 1);
+                playbackScope.Children.Add(defaultsLink);
+                cards.Children.Add(playbackScope);
                 build(cards);
                 var scroller = new ScrollViewer
                 {
@@ -315,7 +350,7 @@ namespace mpv_winui.Domains.Playback
                     HorizontalScrollMode = ScrollMode.Disabled,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                     VerticalScrollMode = ScrollMode.Auto,
-                    Padding = new Thickness(0, 0, 4, 0),
+                    Padding = new Thickness(0, 0, QuickControlPanel.PopupMetric("MpvSpaceXs"), 0),
                     // Only the selected page is laid out, so the three
                     // scrollers cannot each grab the host's height.
                     Visibility = Visibility.Collapsed,
@@ -332,11 +367,11 @@ namespace mpv_winui.Domains.Playback
                 var item = new SelectorBarItem
                 {
                     Text = text,
-                    FontSize = 12,
+                    FontSize = QuickControlPanel.PopupMetric("MpvPopupLabelFontSize"),
                     Icon = new FontIcon
                     {
                         Glyph = glyph,
-                        FontSize = 16,
+                        FontSize = QuickControlPanel.PopupMetric("MpvPopupIconSize"),
                         FontFamily = QuickControlPanel.PanelIconFont,
                     },
                 };

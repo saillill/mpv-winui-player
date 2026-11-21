@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Docs writer preset",
+    "description": "Agent preset for the only delegated sessions allowed to write a repository's documentation tree."
+  }
+}

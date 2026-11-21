@@ -45,9 +45,9 @@
 | `queue` | EA37 | 播放队列（`videos` 之后插入分隔线） |
 | `playlists` | E8FD | 用户命名的播放列表（每张表一个 `.m3u`） |
 
-`playlists` 曾被移除过，因为它当时渲染的是 **mpv 自己的播放列表**——和 `queue`、侧栏重复。
-那条判断现在仍然成立，那个东西也仍然不在。现在这一项是用户自己命名的列表：独立存储、
-独立内容，也是产品里唯一能看到自建列表的地方。理由记在 `ShellSections` 上方。
+`playlists` 是**用户自己命名**的列表：独立存储、独立内容，每张表一个 `.m3u`，
+是产品里唯一能看到自建列表的地方。它与 `queue` 不是一回事——`queue` 是 mpv 自己的
+`playlist` 属性，两个都出现在导航里是刻意的。理由记在 `ShellSections` 上方。
 
 每项的 `AutomationId` 是 `ShellNav_<key>`，供 MCP 断言用；
 `AutomationProperties.SetAutomationId` 是附加属性，不是控件的 CLR 成员。
@@ -57,7 +57,10 @@
 - **标题栏**：`Window.ExtendsContentIntoTitleBar = true` + `Window.SetTitleBar(控件)`。
   **不要**用 `AppWindow.TitleBar.ExtendsContentIntoTitleBar`（拖拽区域不生效），
   也**不要**手工 `SetRegionRects(Caption, 整栏)`（会吞掉按钮点击）。
-- **侧栏**：`PaneDisplayMode="Auto"`，≥960 展开（240）、640–960 rail（48）、<640 覆盖式。
+- **侧栏**：`PaneDisplayMode="Auto"`，断点与宽度都是令牌，不在页面里写字面量：
+  ≥`ExpandedModeThresholdWidth`（1120）展开，宽度 `MpvNavPaneWidth`（320）；
+  `CompactModeThresholdWidth`（760）到 1120 之间是 rail，宽度 `MpvNavPaneRailWidth`（48）；
+  低于 760 覆盖式。四个值都在 `MainWindow.xaml` 与 `Styles/Styles.xaml` 的令牌块里。
   收起按钮**只在非展开态**可见。rail 态框架会折叠整个 `PaneHeader`，
   所以 rail 专用按钮**不能**放在 `PaneHeader`，要用 `NavigationView.AutoSuggestBox` 槽位。
 - **主题色**：只在 `App.xaml` 覆盖 7 个 `SystemAccentColor*` 色阶。
@@ -67,6 +70,6 @@
 
 ## 上下文裁剪提示
 
-改导航 → `MainWindow.xaml.cs` 的 `ShellSections` + `BuildShellNavigation`（两处，20 行）。
+改导航 → `MainWindow.xaml.cs` 的 `ShellSections` + `BuildShellNavigation` 两处。
 改标题栏 → `MainWindow.xaml` 的 `ShellTitleBar` 段 + `MainWindow.xaml.cs` 的 `UpdateShellPaneChrome`。
 **不要**为了改导航去读 `MainWindow.xaml.cs` 剩余 1000+ 行。

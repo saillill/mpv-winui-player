@@ -1,6 +1,6 @@
 # 怎么验证改动
 
-构建、检查器、测试，以及**已知盲区**。先读 `§4`：20 个检查器不在任何构建链路上。
+构建、检查器、测试，以及**已知盲区**。先读 `§4`：22 个检查器不在任何构建链路上。
 
 ---
 
@@ -38,17 +38,17 @@
 
 ---
 
-## 2. 31 个检查器
+## 2. 32 个检查器
 
-总数：`(git ls-files 'tools/check-*.py' | Measure-Object).Count` → **31**。
+总数：`(git ls-files 'tools/check-*.py' | Measure-Object).Count` → **32**。
 
 | 由谁调用 | 数量 | 名单 |
 |---|---|---|
 | `build.ps1` | 5 | `check-xaml`、`check-script-opts`、`check-name-collisions`、`check-winrt-events`、`check-localization`（`-CheckLocalization` 时） |
-| CI | 8 | 上述 4 个 + `check-settings-drift`、`check-doc-tooling`、`check-doc-freshness`、`check-ui-tooltips` |
+| CI | 9 | `check-localization`、`check-settings-drift`、`check-xaml`、`check-doc-tooling`、`check-doc-freshness`、`check-doc-links`、`check-ui-tooltips`、`check-script-opts`、`check-winrt-events` |
 | **两边都不跑** | **22** | 其余 |
 
-本仓库没有任何一条链路会跑全 31 个：`build.ps1` 跑 5 个、CI 跑 8 个，两边并集 9 个。
+本仓库没有任何一条链路会跑全 32 个：`build.ps1` 跑 5 个、CI 跑 9 个，两边并集 10 个。
 开发期曾有一份能跑全量的 gate 脚本，它随该轮工作一起归到了 `archive/`（不随仓库分发），
 因此本仓库不再提供全量入口——这也正是下面那张「两边都不跑」表存在的原因。
 
@@ -71,7 +71,7 @@
 | `check-resources` | `{StaticResource X}` 的 key ↔ 全部 XAML `x:Key` ∪ WinUI `generic.xaml` | 手动 |
 | `check-scroll-maxwidth` | 可横向滚动的 `ScrollViewer` 直接子元素是否带 `MaxWidth` | 手动 |
 | `check-visual-state-layout` | `VisualState` 的 `<Setter>` ↔ 无负 margin / 不改对齐 | 手动 |
-| `check-ui-tooltips` | 每个交互控件的 AutomationName 与 ToolTip | 手动 |
+| `check-ui-tooltips` | 每个交互控件的可访问名称与工具提示 ↔ 三种设置路径（XAML、`Apply*Strings`、`FindDescendant`） | **仅 CI** |
 | `check-icon-standard` | `FontIcon` codepoint ↔ 它声明的字体 | 手动 |
 | `check-typography-standard` | 间距/字号字面量 ↔ `Styles.xaml` 令牌 | 手动 |
 | `check-more-glyph` | `MoreButton` 的 `Glyph` ↔ `&#xE712;` | 手动 |
@@ -83,8 +83,9 @@
 | `check-doc-references` | 文档里 `file:line` 是否存在（同上） | 手动 |
 | `check-doc-freshness` | 文档里不得有日期基线 / 历史态 / 已删文件的虚报声称 | 手动 |
 | `check-doc-tooling` | 文档写出的 `tools/`、`docs/` 路径 ↔ `git ls-files`（干净检出里是否真有） | 手动 |
+| `check-doc-links` | 每个相对链接是否解析得到；`docs/` 下每份文档是否能从 `docs/README.md` 到达 | **仅 CI** |
 | `check-advanced-flag` | 折叠后每个分区实际留下的行数 ↔ 分区底限与折叠底限；行序是否按分区成组 | 手动 |
-| `check-ui-tooltips` | 每个交互控件的可访问名称与工具提示 ↔ 三种设置路径（XAML、`Apply*Strings`、`FindDescendant`） | 手动 |
+| `check-build-warnings` | 构建警告按代码计数 ↔ `tools/build-warning-budget.txt`；未列入预算或超额的失败 | 手动（§4.7） |
 
 `check-doc-ranges` 与 `check-doc-references` 用 glob 扫 `docs/*.md`，排除
 `history-filtering-log.md`（只增不改的记录，它的 `file:line` 是正确的历史）。
@@ -108,24 +109,32 @@
 
 ## 3. 两个测试套件
 
-| 套件 | .cs | `[Test]` | `[TestCase]` | `[Explicit]` | 实跑 |
-|---|---:|---:|---:|---:|---:|
-| `tests/conf/mpv-conf-test` | 22 | 295 | 232 | 0 | **527** |
-| `tests/native/mpv-winrt-test` | 3 | 22 | 6 | 1 fixture | **26** |
+| 套件 | .cs | `[Test]` | `[TestCase]` | 用例合计 | `[Explicit]` |
+|---|---:|---:|---:|---:|---|
+| `tests/conf/mpv-conf-test` | 38 | 505 | 243 | **748** | 0 |
+| `tests/native/mpv-winrt-test` | 3 | 22 | 6 | **28** | 2 个用例（`CoverArtProbe` 整个 fixture） |
 
-`dotnet test` 实测：`通过: 527` / `通过: 26`。`CoverArtProbe` 整个 fixture 标了
-`[Explicit]` 且硬编码路径在本机不存在，28 个里恒跳 2 个。
+上表是**静态计数**（`[Test]` + `[TestCase(...)]`），不是实跑结果。`CoverArtProbe`
+硬编码的路径在本机不存在，它的 2 个用例恒被跳过，所以 `mpv-winrt-test` 实际执行
+26 个。
 
-**`mpv-conf-test` 测什么**：它用 `<Compile Include>` **链接**应用源码（16 条目 → 27 文件），
+> **实跑需要在能创建测试宿主的终端里做。** 在 agent 会话中 `dotnet test` 会在
+> `testhost` 启动阶段失败（`Process.EnsureWatchingForExit` 拿不到进程句柄，报
+> 「测试运行已中止」，退出码 1），与测试本身无关。所以这里的数字只承诺**用例存在
+> 多少**，不承诺**通过多少**；通过数必须由人跑一遍才能写进来，而写进来就要附那次
+> 运行的结果。
+
+**`mpv-conf-test` 测什么**：它用 `<Compile Include>` **链接**应用源码（29 条目），
 所以只覆盖不依赖 WinUI 的纯逻辑——`mpv.conf` 行级解析/写回（引号语义、`--` 前缀、
 定长引号、CRLF/BOM、section 增删）、`Quote`/`Unquote` 双射与**重复写读不增长**
-（对应那次 896 MB 缺陷）、`SettingValueCodec` 的 uint→bool、`menu.conf` round-trip、
-`AtomicFile`、`FileService`、`MpvProtocolUri`、`LanguageCode`，以及纯函数
-（控制栏档位、首字母归档、索引栏缩放、频谱、专辑主色、弹簧曲线）。
+（这一条对应一个把 `mpv.conf` 涨到 896 MB 的真实缺陷）、`SettingValueCodec` 的
+uint→bool、`menu.conf` round-trip、`AtomicFile`、`FileService`、`MpvProtocolUri`、
+`LanguageCode`，以及纯函数（控制栏档位、首字母归档、索引栏缩放、频谱、专辑主色、
+弹簧曲线）。
 
 **不覆盖**：任何 XAML / 渲染；任何 Page code-behind；`PlayerControl`；`MainWindow`；
 `ManagedMpvConfig`、`MpvConfWatcher`、`MpvConfOverrides`（被 `onBeforeSave` 解耦出去）；
-`MpvSettings` 的 1422 行映射表；`AppSettings`；`Option*Control` 全族；主题/Mica；
+`MpvSettings` 的 1455 行映射表；`AppSettings`；`Option*Control` 全族；主题/Mica；
 任何 Windows 运行时互操作。
 
 **`mpv-winrt-test` 测什么**：`ProjectReference` 投影工程，驱动**真** `MpvPlayer`——
@@ -146,25 +155,32 @@ PiP、HDR/VSR、MediaInfo 标签与封面、`mpv.conf` 优先级、任何 UI。
 
 | 区域 / 文件 | 行数 | 测试引用 |
 |---|---:|---:|
-| `MpvPlayerPage*.cs`（25 个） | **9657** | 0 |
-| `SettingsPage*.cs`（17 个） | **17725** | 0（仅注释） |
-| `PlayerControl.xaml.cs` | 2576 | 0 |
-| `Lexicon/Language/AppLang.cs` | 2063 | 0 |
-| `Domains/MpvConf/MpvSettings.cs` | 1422 | 0 |
-| `Shell/MainWindow.xaml.cs` | 1103 | 0 |
-| `Controls/OptionListControl.xaml.cs` | 1074 | 0 |
-| `Infrastructure/Motion/MotionBehaviors.cs` | 876 | 0 |
-| `Domains/MpvConf/ManagedMpvConfig.cs` | 712 | 0 |
+| `MpvPlayerPage*.cs`（29 个） | **15954** | 0 |
+| `SettingsPage*.cs`（20 个） | **19368** | 0（仅注释） |
+| `PlayerControl.xaml.cs` | 2878 | 0 |
+| `Lexicon/Language/AppLang.cs` | 2111 | 0 |
+| `Domains/MpvConf/MpvSettings.cs` | 1455 | 0 |
+| `Shell/MainWindow.xaml.cs` | 2668 | 0 |
+| `Controls/OptionListControl.xaml.cs` | 1109 | 0 |
+| `Infrastructure/Motion/MotionBehaviors.cs` | 927 | 0 |
+| `Domains/MpvConf/ManagedMpvConfig.cs` | 756 | 0 |
 | `Domains/MpvConf/MpvConfWatcher.cs` | 242 | 0 |
 
-单文件最大的是 `MpvPlayerPage_Library.cs`（1472 行）。
-`mpv-conf-test` 链接的 27 个文件约占应用代码的 5%。
+单文件最大的是 `MpvPlayerPage_Library.cs`（3021 行）。
+`mpv-conf-test` 通过 `<Compile Include>` 链接 29 个文件，约占应用代码的 5%。
 
 ### 4.2 两个基线检查器的扫描根
 
 `check-icon-standard.py` 与 `check-typography-standard.py` 都从
 `APP_DIR = REPO / "src" / "mpvw-app"`（`:38` / `:40`）出发 `rglob("*.xaml")`，
-覆盖全部 40 个 XAML。两个基线文件合计 61 条（49 + 12），全部落在被扫描的目录里。
+覆盖该目录下的全部 XAML。基线文件是 `tools/icon-standard-baseline.txt`（34 条）
+与 `tools/typography-baseline.txt`（12 条），全部落在被扫描的目录里。
+
+**这两个检查器当前是红的，红在代码而不是文档**：`check-icon-standard` 报
+3 条新增（`MpvPlayerPage.xaml` 三处字面量 `FontSize=16` 与 `MpvPopupIconSize` /
+`MpvSectionHeaderIconSize` 重复），`check-typography-standard` 报 2 条新增
+（同文件 `Spacing="4"` / `Spacing="2"` 与 `MpvSpaceXs` / `MpvSpaceXxs` 重复）。
+在它们变绿之前，这两个数字不能当作「无违规」的证据，只能当作「有 5 处待处理」。
 
 **不要让扫描根变成枚举子目录**：枚举子目录时，`Modules` → `Domains` 这类改名会让
 检查器只看到 1 个 XAML，而它仍打印 `OK: 1 XAML file(s)`——健康的措辞掩盖失明的量。
@@ -198,7 +214,7 @@ PiP、HDR/VSR、MediaInfo 标签与封面、`mpv.conf` 优先级、任何 UI。
 
 **例外：页签切换现在有运行时检查。** 两个 `Pivot`→`SelectorBar` 迁移各留下一对脚本。
 每对都包含「断言」与「证明断言能红」两半，因为本仓库已经用一轮失败换来过这个教训：
-29 个检查器里 28 个在未改任何代码时就已 exit 0，"全部通过"不构成证据。
+32 个检查器里 30 个在未改任何代码时就已 exit 0，"全部通过"不构成证据。
 
 | 脚本 | 断言什么 |
 |---|---|
@@ -290,7 +306,7 @@ python tools/check-build-warnings.py --full     # 另加 C++ 与测试工程
 
 本地过、CI 红是可能的（`check-settings-drift`、生成器新鲜度，以及三个只在 CI 跑的
 文档与无障碍检查器）。
-CI 过也不等于 31 个检查器都过——两边并集只有 9 个。
+CI 过也不等于 32 个检查器都过——两边并集只有 10 个。
 
 **加检查器的三条规则**：
 ① 先看它红——注入**真实**违规，不是合成违规；② 拒绝不可信输入——
@@ -305,33 +321,32 @@ CI 过也不等于 31 个检查器都过——两边并集只有 9 个。
 ```powershell
 Select-String -Path build.ps1 -Pattern 'check-|MSBuild|dotnet build|dotnet test|Write-Host "==>'
 
-(git ls-files 'tools/check-*.py' | Measure-Object).Count                    # 30
-Select-String -Path build.ps1 -Pattern 'check-[\w-]+\.py' -AllMatches | % { $_.Matches.Value } | Sort-Object -Unique   # 4
-Select-String -Path .github/workflows/build.yml -Pattern 'check-[\w-]+\.py' -AllMatches | % { $_.Matches.Value } | Sort-Object -Unique   # 8
-(Get-ChildItem -Recurse -File -Include *.ps1,*.yml | Select-String 'gate\.py').Count   # 0
+(git ls-files 'tools/check-*.py' | Measure-Object).Count                    # 32
+Select-String -Path build.ps1 -Pattern 'check-[\w-]+\.py' -AllMatches | % { $_.Matches.Value } | Sort-Object -Unique   # 5
+Select-String -Path .github/workflows/build.yml -Pattern 'check-[\w-]+\.py' -AllMatches | % { $_.Matches.Value } | Sort-Object -Unique   # 9
 
 foreach ($s in @('conf','native')) { foreach ($p in @('\[Test\]','\[TestCase','\[Explicit')) {
   "{0,-7}{1,-12}{2}" -f $s,$p,((Select-String -Path "tests\$s\*.cs" -Pattern $p -AllMatches | % { $_.Matches.Count } | Measure-Object -Sum).Sum) } }
 dotnet test tests\conf\mpv-conf-test.csproj -c Release                       # 527
 dotnet test tests\native\mpv-winrt-test.csproj -c Release -p:Platform=x64    # 26
 
-# 两个基线检查器的扫描根（§4.2）
+# 两个基线检查器的扫描根与当前状态（§4.2）
 Select-String -Path tools\check-icon-standard.py, tools\check-typography-standard.py -Pattern 'APP_DIR = REPO'
-python tools\check-icon-standard.py                                          # OK: 40 XAML file(s), 145 FontIcon(s)
-python tools\check-typography-standard.py                                    # OK: 40 XAML file(s)
+python tools\check-icon-standard.py        # FAIL: 3 NEW（31 known）；退出码 1
+python tools\check-typography-standard.py  # FAIL: 2 NEW（12 known）；退出码 1
 
-# 盲区行数
-Get-ChildItem src\mpvw-app\Domains\Playback -Filter 'MpvPlayerPage*.cs' | % { [System.IO.File]::ReadAllLines($_.FullName).Count } | Measure-Object -Sum   # 9657
-Get-ChildItem src\mpvw-app\Domains\Settings -Filter 'SettingsPage*.cs'  | % { [System.IO.File]::ReadAllLines($_.FullName).Count } | Measure-Object -Sum   # 17725
+# 盲区行数（ReadAllLines 计空行，与 §4.1 的表同口径）
+Get-ChildItem src\mpvw-app\Domains\Playback -Filter 'MpvPlayerPage*.cs' | % { [System.IO.File]::ReadAllLines($_.FullName).Count } | Measure-Object -Sum   # 15954
+Get-ChildItem src\mpvw-app\Domains\Settings -Filter 'SettingsPage*.cs'  | % { [System.IO.File]::ReadAllLines($_.FullName).Count } | Measure-Object -Sum   # 19368
 Select-String -Path tests\conf\*.cs, tests\native\*.cs -Pattern 'MpvPlayerPage|SettingsPage'   # 1 条注释
-Select-String -Path tests\conf\mpv-conf-test.csproj -Pattern 'Compile Include=' | Measure-Object   # 16
+Select-String -Path tests\conf\mpv-conf-test.csproj -Pattern 'Compile Include=' | Measure-Object   # 29
 ```
 
 ---
 
 ## 7. 原因不明
 
-- **为什么 20 个检查器不在任何链路上**：它们是针对具体改动类型的局部约束（改设置、
+- **为什么 22 个检查器不在任何链路上**：它们是针对具体改动类型的局部约束（改设置、
   改分区、改文档各有一组），全量跑一次约 8 秒但会连无关的检查器一起红。是"只在需要时
   手动跑"的设计，还是流水线遗漏，仓库里没有说明——但 CI 已经补进了三个曾经完全不跑
   的（文档断链、文档新鲜度、无障碍），因为那三个的失效是静默的。

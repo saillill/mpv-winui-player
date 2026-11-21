@@ -34,7 +34,8 @@
         <DataTemplate x:Key="BooleanTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionBooleanControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -44,7 +45,8 @@
         <DataTemplate x:Key="TextTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionStringControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -54,7 +56,8 @@
         <DataTemplate x:Key="IntegerTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionIntegerControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -64,7 +67,8 @@
         <DataTemplate x:Key="DoubleTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionDoubleControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -74,7 +78,8 @@
         <DataTemplate x:Key="TextListTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionStringListControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -84,7 +89,8 @@
         <DataTemplate x:Key="ColorTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionColorControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -94,7 +100,8 @@
         <DataTemplate x:Key="ActionTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionActionControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -104,7 +111,8 @@
         <DataTemplate x:Key="CheckListTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionCheckListControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -114,7 +122,8 @@
         <DataTemplate x:Key="LayoutTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionLayoutControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -124,7 +133,8 @@
         <DataTemplate x:Key="MultiListTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionMultiListControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -134,7 +144,8 @@
         <DataTemplate x:Key="ShaderListTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
                 Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind Description, Mode=OneWay}">
+                Description="{x:Bind CardDescription, Mode=OneWay}"
+                Style="{StaticResource MpvSettingsCardStyle}">
                 <ctl:OptionShaderListControl
                     Setting="{x:Bind}"
                     VerticalAlignment="Center" />
@@ -150,11 +161,13 @@
                  which is the case for a folder the user created - a label on
                  its own is the right answer there, not an empty second line
                  reserving height. -->
-            <StackPanel Spacing="{StaticResource MpvSpaceXxs}">
+            <StackPanel Margin="{StaticResource MpvSettingsSectionHeadingMargin}" Spacing="{StaticResource MpvSpaceXxs}">
                 <TextBlock
                     Style="{StaticResource MpvSectionHeaderStyle}"
                     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    Text="{x:Bind Caption, Mode=OneTime}" />
+                    Margin="0"
+                    Text="{x:Bind Caption, Mode=OneTime}"
+                    TextWrapping="Wrap" />
                 <TextBlock
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Style="{StaticResource CaptionTextBlockStyle}"

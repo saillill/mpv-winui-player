@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Microsoft.UI.Xaml;
 
 namespace mpv_winui.Domains.Playback;
 
@@ -11,17 +12,20 @@ public sealed class EqualizerBand : INotifyPropertyChanged
 {
     private double _value;
 
-    public EqualizerBand(string band, double value)
+    public EqualizerBand(string band, double value, bool isKnown = true)
     {
         Band = band;
         _value = value;
+        IsKnown = isKnown;
     }
 
     public string Band { get; }
+    public bool IsKnown { get; private set; }
 
     /// <summary>Current gain formatted for the label above the slider.</summary>
     public string ValueText =>
-        _value == 0d
+        !IsKnown ? AppContext.AppLang.UnknownValue
+            : _value == 0d
             ? "0"
             : _value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -35,13 +39,24 @@ public sealed class EqualizerBand : INotifyPropertyChanged
                 return;
             }
             _value = value;
-            ValueChanged?.Invoke(value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValueText)));
+            ValueChanged?.Invoke(value);
         }
     }
 
-    /// <summary>PlayerControl subscribes to keep _eqGains in sync.</summary>
+    public void UpdateFromPlayer(double value, bool isKnown)
+    {
+        if (_value == value && IsKnown == isKnown)
+        {
+            return;
+        }
+        _value = value;
+        IsKnown = isKnown;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ValueText)));
+    }
+
     public Action<double>? ValueChanged { get; set; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -62,19 +77,6 @@ public sealed partial class QuickControlPanel : UserControl
         get;
         set;
     }
-
-    public Action? ApplyEqualizer
-    {
-        get;
-        set;
-    }
-
-    /// <summary>Shared 10-band gain state kept in sync with PlayerControl's equalizer.</summary>
-    public IList<double> EqGains
-    {
-        get;
-        set;
-    } = new List<double>(10) { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
     internal bool PanelUpdating
     {
@@ -105,6 +107,22 @@ public sealed partial class QuickControlPanel : UserControl
     /// <summary>Equalizer page for a song: preset, bands, level offset.</summary>
     public void BuildMusicEqualizer(StackPanel root) => BuildPanelMusicEqualizer(root);
 
-    /// <summary>Lyrics page for a song: the sync slider and what it does.</summary>
-    public void BuildMusicLyrics(StackPanel root) => BuildPanelMusicLyrics(root);
+    /// <summary>Audio-track page, emitted only for a multi-track song.</summary>
+    internal void BuildMusicTracks(StackPanel root, IReadOnlyList<mpv_winrt.MpvTrack> tracks) =>
+        BuildPanelMusicTracks(root, tracks);
+
+    internal static void BuildLyricsOffset(StackPanel root, ControlDescriptor<double> field)
+    {
+        var lang = AppContext.AppLang;
+        root.Children.Add(PanelOptionCard(PanelSliderRow(
+            lang.MusicLyricOffset, field,
+            SongLyricTiming.Minimum, SongLyricTiming.Maximum, SongLyricTiming.Step)));
+        root.Children.Add(new TextBlock
+        {
+            Text = lang.MusicLyricOffsetHelp,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+        });
+    }
+
 }

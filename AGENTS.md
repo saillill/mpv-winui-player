@@ -78,7 +78,8 @@ docs/                  契约与事实；索引是 docs/README.md
   改 XAML 跑 `check-xaml` + `check-resources` + `check-scroll-maxwidth`；
   改设置跑 `check-settings-drift` + `check-conf-lines` + `check-mpvconf-precedence`；
   改分区跑 `check-sections` + `check-empty-sections` + `check-section-icons` + `check-localization`；
-  改文档跑 `check-doc-freshness` + `check-doc-references` + `check-doc-tooling`。
+  改文档跑 `check-doc-freshness` + `check-doc-references` + `check-doc-ranges` +
+  `check-doc-tooling` + `check-doc-links`。
   完整清单与「哪些没有自动化」见 [`docs/verification.md`](docs/verification.md)。
 
 ### 加检查器的三条规则
@@ -112,6 +113,80 @@ docs/                  契约与事实；索引是 docs/README.md
 
 `docs/README.md` 是索引，并规定了每份文档的类别与数字口径。**文档与代码冲突时以代码为准**，
 并把冲突记进对应文档。
+
+---
+
+## 文档维护（改代码的人必读，且不可协商）
+
+文档只描述**架构**：模块边界、职责划分、依赖关系、数据流、对外契约、关键设计决策。
+实现细节不进文档，文档只给 `path:line` 让读者去看代码。
+
+### 谁能写文档
+
+| 角色 | 可以做什么 |
+|---|---|
+| 改代码的会话 | **只能提交修改建议**，不得编辑 `docs/`、`specs/`、`AGENTS.md`、`CONTEXT.md` |
+| 主代理（队长） | 裁定建议是否采纳；采纳后派文档编写子代理执行 |
+| 文档编写子代理 | 运行 `docs-writer` agent preset 的会话，唯一被允许写文档库的委派身份 |
+
+这条规则由插件强制，不是约定：`tools/doc-guard/` 注册一个 `ctx.tools.guard`，
+对**被委派会话**（`session.header.delegationDepth > 0`）写入受保护路径的调用直接拒绝，
+唯一豁免是 `session.header.agentPreset === "docs-writer"`。策略文件是本仓库的
+[`.dsh/doc-guard.json`](.dsh/doc-guard.json)。机制、边界与已知局限见
+[`tools/doc-guard/README.md`](tools/doc-guard/README.md)。
+
+被拒绝时**不要换工具、换路径写法或写脚本绕开**：把改动内容写进回复，交给派你的会话。
+
+### 写什么、不写什么
+
+| 写 | 不写 |
+|---|---|
+| 模块边界与职责划分 | 算法步骤、逐行解释、控件属性值 |
+| 依赖方向与允许/禁止的引用 | 变更记录、时间线、提交哈希、日期基线 |
+| 数据流与所有权（谁读、谁写、何时） | 已经不起作用的方案、被推翻的结论 |
+| 对外契约与不变量 | 计划、未完成项、任何面向未来的清单 |
+| 关键设计决策**及其仍然生效的理由** | 能从代码直接读出来的事实 |
+
+判断方法：这句话明年还成立吗？不成立就不写。文档里不出现「现在」「最近」「已经」「将」
+这类时间词，只写「是什么」。
+
+### 删除优先于标注
+
+一段内容过时了，删掉它，不要留下「保留当时的结论」这类标注。历史由 git 承担。一份文档
+如果需要「只增不改」「保留当时的结论」这类豁免，它记录的就是历史，不属于这个仓库的
+文档集——本仓库为此删掉过一份 77 KB 的筛选日志、四份实施计划和整棵调研目录。
+
+### 数字
+
+- 新增数字一律附**重算命令**；缺命令就不写数字。
+- **同一个数字只写一处。** 权威读数在 `docs/architecture.md` §7 与
+  `docs/verification.md` §6；模块 README 与 `DOMAINS.md` 不重复这些数字，
+  只给命令或链接。副本必然先过时，而读者无法判断该信哪一处。
+- 行数按「数 `\n`，末尾无换行则 +1」。`Measure-Object -Line` 不计空行，会少报约 10%。
+
+### 目录
+
+| 目录 | 内容 | 权威索引 |
+|---|---|---|
+| `docs/` | 架构：系统现在是怎么组织的 | [`docs/README.md`](docs/README.md) |
+| `specs/` | 规范：系统必须做到什么（可判真假的行为约束） | [`specs/README.md`](specs/README.md) |
+| `src/**/README.md` | 模块索引：改这个区该打开哪几个文件 | [`src/mpvw-app/DOMAINS.md`](src/mpvw-app/DOMAINS.md) |
+
+`docs/` 与 `specs/` 都**没有子目录层级豁免**：新增文档必须能从各自的 `README.md` 到达，
+否则 `check-doc-links.py` 失败。
+
+### 改完文档必跑
+
+```bash
+python tools/check-doc-freshness.py    # 日期基线、历史叙述、虚报删除
+python tools/check-doc-references.py   # 每个 file:line 是否解析得到
+python tools/check-doc-ranges.py       # 每个 file:a-b 两端是否同一块
+python tools/check-doc-tooling.py      # 引用路径在干净检出里是否存在
+python tools/check-doc-links.py        # 相对链接是否解析、文档是否可达
+```
+
+五个都**没有排除名单**。排除名单曾经指向一个已删除的文件，于是检查器一直报 OK，
+而索引里还在列着那个文件。
 
 ---
 
@@ -183,8 +258,8 @@ docs/                  契约与事实；索引是 docs/README.md
 ## 许可证
 
 - 应用代码：LGPL-2.1。本项目自写的配置层文件：LGPL-2.1-or-later。
-- `dyn_menu.lua` 是 GPL-2.0-only 源码，带一处有记录的本地补丁；
-  `dialog.lua` 已移除（不再有菜单引用它）——见 `data/scripts/LOCAL-PATCHES.md`。
+- `dyn_menu.lua` 是 GPL-2.0-only 源码，带一处有记录的本地补丁——见
+  `data/scripts/LOCAL-PATCHES.md`。菜单动作不经 `menu.dll`：该二进制不随包分发。
 - 加第三方组件时更新 `data/licenses/THIRD_PARTY_NOTICES.md`。
 - `main` **刻意不设上游跟踪分支**：理由与后果见 [`docs/upstream-gap.md`](docs/upstream-gap.md) §1.1。
   例行 `git pull` 会把 GPLv3 期的提交拉进来，本仓库的 LGPL-2.1 声明随即失效。

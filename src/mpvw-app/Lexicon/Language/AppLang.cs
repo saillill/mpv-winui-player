@@ -67,11 +67,11 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsGroupOsdMetadata { get; set; } = "OSD metadata";
         public string SettingsGroupScreenshotLocation { get; set; } = "Screenshot location";
         public string SettingsGroupScreenshotQuality { get; set; } = "Screenshot quality";
-        public string SettingsResetConfirm { get; set; } = "Reset all settings to their defaults?";
+        public string SettingsResetConfirm { get; set; } = "Restore the default values for these settings?";
         public string ResetCurrentCategory { get; set; } = "Reset current category";
         public string ResetAllSettings { get; set; } = "Reset all settings";
         public string SettingsResetAllConfirm { get; set; } = "Reset all settings to their defaults? This cannot be undone.";
-        public string SettingsResetDone { get; set; } = "Category reset";
+        public string SettingsResetDone { get; set; } = "Defaults restored";
         public string SettingsResetAllDone { get; set; } = "All settings reset";
         public string Test { get; set; } = "Test";
         public string Open { get; set; } = "Open";
@@ -155,6 +155,31 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsExportConfig { get; set; } = "Export settings";
         public string SettingsHelpExportConfig { get; set; } = "Save all settings to a settings file.";
         public string SettingsImportConfig { get; set; } = "Import settings";
+        public string SettingsBasic { get; set; } = "Basic settings";
+        public string SettingsAdvancedMpv { get; set; } = "Advanced mpv settings";
+        public string SettingsToolsCategory { get; set; } = "Configuration & tools";
+        public string SettingsApplicationSection { get; set; } = "App";
+        public string SettingsResumeSection { get; set; } = "Resume playback";
+        public string SettingsPlaybackOrderSection { get; set; } = "Playback order";
+        public string SettingsSeekBarSection { get; set; } = "Seek bar";
+        public string SettingsAudioSyncSection { get; set; } = "Sync & loudness";
+        public string SettingsSubtitleSyncSection { get; set; } = "Synchronization";
+        public string SettingsPlaybackControlsSection { get; set; } = "Playback controls";
+        public string SettingsDiagnosticsSection { get; set; } = "Diagnostics";
+        public string SettingsWindowCategory { get; set; } = "Interface & window";
+        public string SettingsBasicGeneral { get; set; } = "General";
+        public string SettingsBasicAudio { get; set; } = "Audio";
+        public string SettingsBasicVideo { get; set; } = "Video";
+        public string SettingsBasicSubtitles { get; set; } = "Subtitles and OSD";
+        public string SettingsAdvancedNetwork { get; set; } = "Network, cache and demuxing";
+        public string SettingsModifiedOnly { get; set; } = "Show modified only";
+        public string SettingsConfigActions { get; set; } = "Import / export";
+        public string SettingsDefaultsScopeHint { get; set; } = "Options here are saved as application defaults.";
+        public string SettingsAdvancedScopeHint { get; set; } = "Search mpv option names and edit the raw configuration here.";
+        public string SettingsNoMatchingOptions { get; set; } = "No settings match.";
+        public string SettingsDefaultsLink { get; set; } = "Edit playback defaults";
+        public string SettingsImportConfirm { get; set; } = "Values in this file will replace the corresponding saved settings.";
+        public string SettingsCurrentPlaybackScopeHint { get; set; } = "Adjustments here apply to the current playback.";
         public string SettingsHelpImportConfig { get; set; } = "Restore settings from a settings file.";
         public string SettingsConfigExported { get; set; } = "Settings exported.";
         public string SettingsConfigImported { get; set; } = "Settings imported. Some options take effect on the next launch.";
@@ -221,14 +246,42 @@ namespace mpv_winui.Lexicon.Language
     // The music page.
     public string MusicNoLyrics { get; set; } = "No lyrics found for this track.";
     public string MusicPage { get; set; } = "Now playing";
-    /// <summary>Heading over the queue slice on the music page.</summary>
-    public string MusicUpNext { get; set; } = "Up next";
+    // What the page offers a track that has no lyrics. Two verbs, and they are
+    // only ever on screen together with the "no lyrics" caption: a track with a
+    // sheet shows words and nothing else.
+    //
+    // Import comes first because it is the one that always works - it needs no
+    // network and no service that has heard of this recording.
+    public string MusicLyricImport { get; set; } = "Import lyrics";
 
-    /// <summary>Heading over the same-album slice on the music page.</summary>
-    public string MusicAlbumMore { get; set; } = "More from this album";
+    /// <summary>Shown when a picked file turns out not to be a lyric sheet.</summary>
+    public string MusicLyricImportFailed { get; set; } = "No readable lyrics in this file.";
 
-    /// <summary>Shown instead of the queue slice when the queue ends here.</summary>
-    public string MusicUpNextEmpty { get; set; } = "Nothing queued after this track.";
+    public string MusicLyricSearch { get; set; } = "Search lyrics online";
+    public string MusicLyricSearching { get; set; } = "Searching\u2026";
+    public string MusicLyricSearchEmpty { get; set; } = "No lyrics found for this song.";
+    public string MusicLyricSearchOffline { get; set; } = "Could not reach the lyric service.";
+    public string MusicLyricSearchTimed { get; set; } = "synced";
+    public string MusicLyricSearchUntimed { get; set; } = "no timings";
+    public string MusicLyricSearchMatch { get; set; } = "matches this recording";
+    public string MusicSongActions { get; set; } = "Song actions";
+    public string MusicLyricDownload { get; set; } = "Download lyrics";
+    public string MusicLyricEdit { get; set; } = "Edit lyrics";
+    public string MusicLyricSync { get; set; } = "Sync lyrics";
+    public string MusicLyricPreview { get; set; } = "Lyric preview";
+    public string MusicLyricResults { get; set; } = "Matching lyrics";
+    public string MusicLyricDuration { get; set; } = "Duration";
+    public string MusicLyricDifferentRecording { get; set; } = "different duration";
+    public string MusicLyricMatchUnknown { get; set; } = "duration match unknown";
+    public string MusicLyricOverwrite { get; set; } = "Replace the existing lyric file?";
+    public string MusicLyricSaved { get; set; } = "Lyrics saved";
+    public string MusicLyricSaveFailed { get; set; } = "Could not save lyrics or sync settings.";
+    public string MusicLyricOffset { get; set; } = "Lyric offset (s)";
+    public string MusicLyricOffsetHelp { get; set; } = "Positive values show lyrics later in this song.";
+    public string MusicLyricCurrent { get; set; } = "Current lyric line";
+    public string MusicLyricNext { get; set; } = "Next lyric line";
+    public string MusicLyricEmptyHint { get; set; } = "Open Song actions to add lyrics.";
+    public string MusicLyricText { get; set; } = "Lyrics (LRC or plain text)";
 
 
     // The music library's three tabs.
@@ -793,6 +846,7 @@ namespace mpv_winui.Lexicon.Language
         public string No { get; set; } = "No";
         public string Browse { get; set; } = "Select";
         public string NotSet { get; set; } = "Not set";
+        public string UnknownValue { get; set; } = "Unknown";
         public string KeySpace { get; set; } = "Space";
         public string KeyEnter { get; set; } = "Enter";
         public string KeyEsc { get; set; } = "Esc";
@@ -820,6 +874,12 @@ namespace mpv_winui.Lexicon.Language
     public string PanelQuality { get; set; } = "Audio quality";
     /// <summary>Page title: the lyrics page of the quick-control panel.</summary>
     public string PanelLyrics { get; set; } = "Lyrics";
+    public string PanelMpvConfSource { get; set; } = "Default from mpv.conf. Changes apply to the current playback only.";
+    /// <summary>Window and button: the independent audio mini player.</summary>
+    public string AudioMiniPlayer { get; set; } = "Audio mini player";
+    public string AudioMiniReturn { get; set; } = "Return to main window";
+    public string AudioMiniMeter { get; set; } = "Audio level animation";
+    public string AudioMiniOutputLevel { get; set; } = "Audio output level";
     /// <summary>One slider for audio delay and lyric offset, in milliseconds.</summary>
     public string PanelAvSync { get; set; } = "Audio / lyric sync";
     /// <summary>ReplayGain preamp, the gain added before normalisation.</summary>
@@ -865,7 +925,10 @@ namespace mpv_winui.Lexicon.Language
         public string PanelRotate { get; set; } = "Rotate";
         public string PanelZoomIn { get; set; } = "Zoom in";
         public string PanelZoomOut { get; set; } = "Zoom out";
-        public string PanelZoomReset { get; set; } = "Reset";
+        public string PanelZoomReset { get; set; } = "Reset zoom";
+        public string ResetFieldFormat { get; set; } = "Reset {0}";
+        public string SettingsShortcutMediaGroup { get; set; } = "Audio, video and subtitles";
+        public string SettingsBasicOsdGroup { get; set; } = "OSD";
         public string PanelOn { get; set; } = "On";
         public string PanelSeek { get; set; } = "Seek";
         public string PanelAbHint { get; set; } = "Set A then B to loop that range.";

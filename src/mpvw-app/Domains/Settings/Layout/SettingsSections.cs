@@ -70,6 +70,7 @@ internal static class SettingsSections
         new("window", l => l.SettingsCategoryWindow),
         new("shortcuts", l => l.SettingsCategoryShortcuts),
         new("input", l => l.SettingsCategoryInput),
+        new("tools", l => l.SettingsToolsCategory),
     ];
 
     /// <summary>

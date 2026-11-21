@@ -42,7 +42,7 @@ mpv-winui-player 的配置层，基于 [hooke007/mpv_PlayKit](https://github.com
 | `licenses/` | 本层许可证：`LICENSE.md`（自创内容 LGPL-2.1-or-later）、`THIRD_PARTY_NOTICES.md`（第三方汇总）、`MediaInfo-BSD-2-Clause.txt`（MediaInfo 全文） |
 | `docs/` | 本文件 |
 
-历史菜单整理与当前审计记录见 [`../../docs/audit-and-roadmap-20260828.md`](../../docs/audit-and-roadmap-20260828.md)。
+本层与 App 的分工、部署规则与所有权见 [`../../docs/deploy-layout.md`](../../docs/deploy-layout.md)；`mpv.conf` 的优先级模型见 [`../../docs/mpv-conf.md`](../../docs/mpv-conf.md)。
 
 ## 部署
 

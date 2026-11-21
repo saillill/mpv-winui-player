@@ -3,6 +3,7 @@
     x:Class="mpv_winui.Domains.Library.SongTagEditor"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:mpv_winui.Domains.Library"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="">
 
@@ -10,7 +11,7 @@
           and the surface; this is only the field grid, so it can be reused by a
           window later without moving any logic. Layout is the reference's own:
           two columns, labels above boxes, the path and its link under them. -->
-    <Grid Width="520" RowSpacing="{StaticResource MpvSpaceM}">
+    <Grid Width="{StaticResource MpvSongDialogWidth}" RowSpacing="{StaticResource MpvSpaceM}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -25,43 +26,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!--  Row 0: title (left, required) and performing artists (right, required). -->
-        <StackPanel
-            Grid.Row="0"
-            Grid.Column="0"
-            Margin="0,0,6,0"
-            Spacing="{StaticResource MpvSpaceXs}">
-            <TextBlock x:Name="TitleLabel" Style="{StaticResource CaptionTextBlockStyle}" />
-            <TextBox x:Name="TitleBox" />
-        </StackPanel>
-
-        <StackPanel
-            Grid.Row="0"
-            Grid.Column="1"
-            Margin="6,0,0,0"
-            Spacing="{StaticResource MpvSpaceXs}">
-            <TextBlock x:Name="ArtistLabel" Style="{StaticResource CaptionTextBlockStyle}" />
-            <TextBox x:Name="ArtistBox" />
-        </StackPanel>
-
-        <!--  Row 1: album (left, required) and album artist (right, required). -->
-        <StackPanel
-            Grid.Row="1"
-            Grid.Column="0"
-            Margin="0,0,6,0"
-            Spacing="{StaticResource MpvSpaceXs}">
-            <TextBlock x:Name="AlbumLabel" Style="{StaticResource CaptionTextBlockStyle}" />
-            <TextBox x:Name="AlbumBox" />
-        </StackPanel>
-
-        <StackPanel
-            Grid.Row="1"
-            Grid.Column="1"
-            Margin="6,0,0,0"
-            Spacing="{StaticResource MpvSpaceXs}">
-            <TextBlock x:Name="AlbumArtistLabel" Style="{StaticResource CaptionTextBlockStyle}" />
-            <TextBox x:Name="AlbumArtistBox" />
-        </StackPanel>
+        <local:SongIdentityFields x:Name="IdentityFields" Grid.ColumnSpan="2" />
 
         <!--  Row 2: track number (left) and genre (right, optional). -->
         <StackPanel

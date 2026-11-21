@@ -1,4 +1,4 @@
-# 分区 7 · 文件系统 / FileSystem
+# 分区 P · 文件系统 / FileSystem
 
 ## 职责
 
@@ -33,10 +33,10 @@
 - **`ConfigDeployer` 必须在任何配置写入之前完成**：`ManagedMpvConfig` 和
   `PluginConfigWriter` 是**合并**进已存在的文件，配置层不在磁盘上就无从合并。
 - **部署是增量的**：只覆盖"我们部署且用户没改过"的文件；用户改过的保留。
-  这条规则不能简化：整文件覆盖写坏过一次 `mpv.conf`，`AtomicFile` 与增量部署是它的两道防线。
+  这条规则不能简化：整文件覆盖会把 `mpv.conf` 写坏，`AtomicFile` 与增量部署是两道防线。
 - **路径常量集中在 `AppData`**，不要在别处拼 `%LOCALAPPDATA%`。
 
 ## 上下文裁剪提示
 
-改部署规则 → `ConfigDeployer.cs`（17.5 KB）+ `data/deploy-config.ps1`。
+改部署规则 → `ConfigDeployer.cs` + `data/deploy-config.ps1`。
 换路径 → 只改 `AppData.cs`，然后全库 grep 该常量确认没有重复定义。

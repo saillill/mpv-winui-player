@@ -62,6 +62,8 @@
              overflow button decided by a question the menu does not ask) are
              only visible by asking the table directly. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\ControlBarAdaptiveLayout.cs" Link="Player\ControlBarAdaptiveLayout.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingDescriptor.cs" Link="Settings\SettingDescriptor.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\ControlState\**\*.cs" Link="Player\ControlState\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\LibraryIndexLetter.cs" Link="Player\LibraryIndexLetter.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\Cards\**\*.cs" Link="Player\Cards\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\IndexRailHover.cs" Link="Player\IndexRailHover.cs" />
@@ -72,6 +74,7 @@
              happens at 900 wide, does the pair stay centred, does the sleeve
              collapse - are answerable without a window. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\MusicStageLayout.cs" Link="Player\Audio\MusicStageLayout.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\LyricSpring.cs" Link="Player\Audio\LyricSpring.cs" />
         <!-- Lyric text colours are chosen from the measured wall brightness, so the
              contrast ladder can be asserted without a window. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\Audio\LyricPalette.cs" Link="Player\Audio\LyricPalette.cs" />
@@ -91,6 +94,7 @@
              LyricsLoader itself touches the file system and WinUI, so the parsing
              is a pure function over a string and lives beside it. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\LyricsParser.cs" Link="Player\LyricsParser.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\SongLyricStore.cs" Link="Player\SongLyricStore.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,
              its state file and script-opts. Linked for the usual reason: the
@@ -98,6 +102,7 @@
              either sees the whole old file or the whole new one, and no
              temporary is left behind", which only a real file system can show. -->
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Common\Utils\AtomicFile.cs" Link="Common\Utils\AtomicFile.cs" />
+        <Compile Include="..\..\src\mpvw-app\Infrastructure\Common\Utils\MediaKinds.cs" Link="Common\Utils\MediaKinds.cs" />
         <!-- The mpvw:// protocol contract. Linked for the usual reason, and here
              it is the whole point: the scheme was written in four places (two
              constants and two string literals) and the parser accepted a fifth

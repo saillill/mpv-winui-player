@@ -473,7 +473,7 @@
                                  (41%). Both are the official's own numbers. -->
                             <Grid Width="50" Height="50">
                                 <Ellipse
-                                    Stroke="{StaticResource MpvTransportPlayRingBrush}"
+                                    Stroke="{ThemeResource MpvTransportPlayRingBrush}"
                                     StrokeThickness="4" />
                                 <Viewbox
                                     Width="27"
@@ -638,7 +638,9 @@
                       The card is ONE rounded plate holding the title and the picture, the way
                       the official player draws its own peek: measured there, the plate is
                       442 x 80 in a 1130 x 117 bar with its picture inset 4 on every side, and
-                      it sits 4 from the side edge and 4 from the bottom - the two equal.
+                       it sits 4 from the side edge and 4 from the bottom - the two equal.
+                       This bar keeps the 4 at the bottom but leaves 12 at the right edge,
+                       so the card reads as a card rather than a slab clipped by the frame.
 
                       The layout is that card mirrored, because this bar keeps its buttons on
                       the left and the official keeps them on the right: text first, picture
@@ -647,7 +649,7 @@
                 <Border
                     x:Name="PlayingPeek"
                     Grid.Column="2"
-                    Margin="12,0,0,4"
+                    Margin="12,0,12,4"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
                     Background="Transparent"
@@ -870,7 +872,7 @@
                              a 44-tall row, which is what over-corrected it. -->
                         <ycc:SliderExt
                             x:Name="VolumeSlider"
-                            Width="88"
+                            Width="{StaticResource MpvTransportVolumeSliderWidth}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             SmallChange="10"
@@ -1071,6 +1073,40 @@
                                 FontFamily="{StaticResource MpvIconFontFamily}"
                                 FontSize="{StaticResource MpvTransportIconSize}"
                                 Glyph="&#xF5FE;" />
+                        </AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+
+                    <AppBarToggleButton
+                        x:Name="AudioMiniButton"
+                        Style="{StaticResource AppBarToggleButtonStyle}"
+                        AutomationProperties.Name="Audio mini player"
+                        Visibility="Collapsed">
+                        <AppBarToggleButton.Icon>
+                            <SymbolIcon Symbol="Audio" />
+                        </AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+
+                    <AppBarButton
+                        x:Name="MusicQueueButton"
+                        Style="{StaticResource AppBarButtonStyle}"
+                        Visibility="Collapsed"
+                        Click="OnMusicQueueClick">
+                        <AppBarButton.Icon>
+                            <PathIcon x:Name="MusicQueueIcon" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+
+                    <AppBarToggleButton
+                        x:Name="MusicLyricsButton"
+                        Style="{StaticResource AppBarToggleButtonStyle}"
+                        IsChecked="True"
+                        Visibility="Collapsed"
+                        Click="OnMusicLyricsClick">
+                        <AppBarToggleButton.Icon>
+                            <FontIcon
+                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                FontSize="{StaticResource MpvTransportIconSize}"
+                                Glyph="&#xF6EC;" />
                         </AppBarToggleButton.Icon>
                     </AppBarToggleButton>
 

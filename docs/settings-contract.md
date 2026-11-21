@@ -181,7 +181,7 @@ sticky 意味着每个给 `OptionList` 赋值的分支都必须记得清空它�
 | A-9 | `ControlBarHiddenIcons` 无 `sectionMap`/`optionOrder` 条目，属性保留 | `SettingsPage.Options.cs:1101-1102`、`AppSettings.cs:569-572` |
 | A-10 | `Option.cs` 无孤儿 XML 注释 | 全文 0 次 "Display tier" |
 | A-12 | 样式词汇四角色统一（`MpvOptionLabel/Desc/Warning/ErrorStyle`） | 定义 `Styles.xaml:1102,1115,1144,1162`；3 个校验控件各 1 处引用 |
-| A-15 | `OptionMultiListControl` 有 `WarningText`、无 `ErrorText` | `Controls/OptionMultiListControl.xaml:21-35`、`Controls/OptionMultiListControl.xaml.cs:66` |
+| A-15 | `OptionMultiListControl` 既无 `WarningText` 也无 `ErrorText`：四个选项都是 `AllowEmpty` 的自由文本列表，没有可达的校验面 | `Controls/OptionMultiListControl.xaml:14-23`（注释给出理由，控件只画 `RowsPanel`） |
 | A-17 | `check-empty-sections` 读生成分区 | `tools/check-empty-sections.py:36,51,101-104`；实测 `EMPTY: none` |
 | A-18 | `Speed` 有 `ToCommand` 分支、`Mpv_speed` 已消失 | `MpvSettings.cs:358,872,1095-1110` |
 | A-19 | 8 个手写键已补 `optionOrder`（2001–2601） | `SettingsPage.Options.cs:444-449,476,689` |

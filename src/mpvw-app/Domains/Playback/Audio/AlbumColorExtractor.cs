@@ -8,7 +8,7 @@ using MaterialColorUtilities.Utils;
 namespace mpv_winui.Domains.Playback.Audio;
 
 /// <summary>
-/// Picks the colour a page should take from its cover art.
+/// Picks the colours a page should take from its cover art.
 ///
 /// The arithmetic is Google's, not this file's. Material Color Utilities
 /// publishes the extraction pipeline used by Material You, and the two halves of
@@ -30,6 +30,16 @@ namespace mpv_winui.Domains.Playback.Audio;
 /// is what lets a small saturated accent beat it, which is the colour a person
 /// names when asked what an album cover looks like.
 ///
+/// <b>The second colour is a second HUE, not the second entry of the score.</b>
+/// Scorer's list is ordered by score, and its runners-up are routinely the same
+/// hue at a different tone - a sky has a dozen blues. Taking scored[1] as "the
+/// other colour of the sleeve" therefore produced two blues for a blue cover and
+/// then, when the field averaged them, a field of one hue with no movement. What
+/// the page needs is the second COLOUR, so the quantised swatches are grouped
+/// into hue families and the runner-up is the next family, which is the shape
+/// Tauon's artwork theme uses (and the only part of it taken: see the licence
+/// note in <see cref="MusicBackdropGradient"/>).
+///
 /// The file stays on the BCL plus that one package so the test project, which
 /// links it into a plain net10.0 target, can assert it by number.
 /// </summary>
@@ -42,7 +52,7 @@ internal static class AlbumColorExtractor
     /// hue. Used for glyphs, bars and the lyric highlight.</param>
     /// <param name="Surface">The same hue pulled down to the tonal band a page
     /// background lives in, so light text can sit on it.</param>
-    /// <param name="Second">A second hue from the same sleeve, or 0 when the
+    /// <param name="Second">A different hue from the same sleeve, or 0 when the
     /// sleeve yielded only one.</param>
     internal readonly record struct Palette(uint Accent, uint Surface, uint Second = 0u);
 
@@ -124,60 +134,246 @@ internal static class AlbumColorExtractor
 
         var surface = Hct.From(accentHct.Hue, accentHct.Chroma, SurfaceTone).ToInt();
 
-        // The second hue, when the sleeve has one.
-        //
-        // Scorer already thins its output so no two entries sit within a shrinking
-        // hue distance of each other, so scored[1] is a genuinely different colour
-        // in the same picture - measured on the Evangelion sleeve it is the amber
-        // field, the red stripe and the teal, three hues. Taking only scored[0]
-        // and then rotating it with a Material style is what made the page look
-        // invented: a blue sleeve came back magenta at the middle of the gradient,
-        // a hue that sleeve does not contain.
-        var second = 0u;
-
-        for (var i = 1; i < scored.Count; i++)
-        {
-            if (!quantized.ContainsKey(scored[i]))
-            {
-                continue;
-            }
-
-            var candidate = Hct.FromInt(scored[i]);
-
-            if (candidate.Chroma < MinSecondChroma)
-            {
-                continue;
-            }
-
-            if (HueDistance(candidate.Hue, accentHct.Hue) < MinSecondHueGap)
-            {
-                continue;
-            }
-
-            second = scored[i];
-
-            break;
-        }
+        var second = SecondHue(quantized, accentHct);
 
         return new Palette(accent, surface, second);
     }
 
     /// <summary>
-    /// Below this chroma a second colour is a shade of the first, not a hue.
+    /// The second HUE in the picture, or 0 when there is only one.
     ///
-    /// A grey shadow inside a sleeve is technically a different representative and
-    /// would make a legitimate-looking second stop, but it adds no colour the
-    /// sleeve is recognised by.
+    /// <para>Group the quantised swatches by hue, weigh each group by how much of
+    /// the picture it covers and how colourful it is, then take the strongest
+    /// group whose hue is far enough from the accent's to be a separate colour.
+    /// A group is a set of swatches within <see cref="HueWindow"/> degrees of a
+    /// seed, and its hue is the circular mean of its members - not the arithmetic
+    /// mean, which breaks across the 0/360 seam and would put a red-and-magenta
+    /// sleeve at cyan.</para>
+    ///
+    /// <para>Within a group the members' own tones are irrelevant: this asks
+    /// "which hue", and the field decides tones later. That is deliberate. The
+    /// alternative - taking Scorer's second entry - returns the same hue at a
+    /// different brightness on almost every real sleeve, because a sky is a dozen
+    /// blues and Scorer thins by score, not by hue.</para>
     /// </summary>
-    private const double MinSecondChroma = 18.0;
+    /// <param name="quantized">The quantised picture, which is the material a
+    /// family is built from.</param>
+    /// <param name="accentHct">The scored accent's HCT form.</param>
+    private static uint SecondHue(
+        IReadOnlyDictionary<uint, uint> quantized,
+        Hct accentHct)
+    {
+        if (quantized.Count == 0)
+        {
+            return 0u;
+        }
+
+        var total = 0L;
+
+        foreach (var count in quantized.Values)
+        {
+            total += count;
+        }
+
+        if (total <= 0)
+        {
+            return 0u;
+        }
+
+        // **Every chromatic swatch joins the pool, however small it is.**
+        //
+        // The first version dropped swatches under 0.4% of the picture BEFORE
+        // looking for hue families, and that is the defect the field shipped with:
+        // the gold in this sleeve is not one quantised colour, it is a spray of
+        // sparks and a hair highlight, so it arrived as a dozen swatches of 0.4 to
+        // 0.6% each - every one of them under the per-swatch gate, and all of them
+        // gone before the family that would have added up to 3% was ever built. The
+        // page then had one hue and painted it twice, which is what "it is not using
+        // the cover's colours" looked like on screen.
+        //
+        // A family is the unit that has to be big enough to matter, not a swatch:
+        // twelve fragments of the same gold are one colour and the picture is
+        // wrong without it. So the per-swatch floor is gone - the colourfulness
+        // gate above already removes greys - and the size test happens once, on the
+        // family, in MinFamilyCoverage.
+        var swatches = new List<Swatch>(quantized.Count);
+
+        foreach (var pair in quantized)
+        {
+            var hct = Hct.FromInt(pair.Key);
+
+            if (hct.Chroma < LyricPalette.MinAccentChroma)
+            {
+                continue;
+            }
+
+            swatches.Add(new Swatch(pair.Value / (double)total, hct.Hue, hct.Chroma));
+        }
+
+        if (swatches.Count == 0)
+        {
+            return 0u;
+        }
+
+        var families = new List<HueFamily>();
+
+        foreach (var seed in swatches)
+        {
+            var members = new List<Swatch>();
+            var weight = 0.0;
+            var x = 0.0;
+            var y = 0.0;
+            var chroma = 0.0;
+
+            foreach (var candidate in swatches)
+            {
+                if (HueDistance(candidate.Hue, seed.Hue) > HueWindow)
+                {
+                    continue;
+                }
+
+                var memberWeight = candidate.Coverage * (0.30 + (candidate.Chroma / 100.0));
+
+                members.Add(candidate);
+
+                weight += memberWeight;
+                chroma += memberWeight * candidate.Chroma;
+
+                var radians = candidate.Hue * Math.PI / 180.0;
+
+                x += memberWeight * Math.Cos(radians);
+                y += memberWeight * Math.Sin(radians);
+            }
+
+            if (members.Count == 0 || weight <= 0)
+            {
+                continue;
+            }
+
+            var hue = Math.Atan2(y, x) * 180.0 / Math.PI;
+
+            hue = (hue + 360.0) % 360.0;
+
+            var coverage = 0.0;
+
+            foreach (var member in members)
+            {
+                coverage += member.Coverage;
+            }
+
+            families.Add(new HueFamily(coverage, hue, chroma / weight));
+        }
+
+        if (families.Count == 0)
+        {
+            return 0u;
+        }
+
+        // Strongest first: area matters, but a vivid small mark outranks a large
+        // dull field of the same size, which is the same trade Scorer makes.
+        families.Sort((first, second) =>
+            (second.Coverage * (0.55 + (second.Chroma / 100.0)))
+                .CompareTo(first.Coverage * (0.55 + (first.Chroma / 100.0))));
+
+        // One representative per hue: the sliding window above produces near
+        // duplicates of the same family, and picking two of them would give the
+        // field one hue again.
+        var kept = new List<HueFamily>();
+
+        foreach (var family in families)
+        {
+            var duplicate = false;
+
+            foreach (var existing in kept)
+            {
+                if (HueDistance(existing.Hue, family.Hue) < MinFamilySeparation)
+                {
+                    duplicate = true;
+
+                    break;
+                }
+            }
+
+            if (!duplicate)
+            {
+                kept.Add(family);
+            }
+        }
+
+        Diagnostics?.Invoke($"swatches={swatches.Count} families={families.Count} kept={kept.Count}"
+            + string.Join(" | ", System.Linq.Enumerable.Select(kept,
+                f => $"h{f.Hue:F0} c{f.Coverage:P1} x{f.Chroma:F0}")));
+
+        foreach (var family in kept)
+        {
+            if (family.Coverage < MinFamilyCoverage)
+            {
+                continue;
+            }
+
+            if (HueDistance(family.Hue, accentHct.Hue) < MinSecondHueGap)
+            {
+                continue;
+            }
+
+            // The family's hue at the accent's own tone, so the two ends of the
+            // field differ in hue rather than in brightness: the tone is chosen
+            // once by the gradient.
+            return Opaque(Hct.From(family.Hue, Math.Min(family.Chroma, MaxSecondChroma), Math.Round(accentHct.Tone)).ToInt());
+        }
+
+        return 0u;
+    }
 
     /// <summary>
-    /// How far apart two hues have to be before they read as two colours.
+    /// Told what the hue-family pass found, when a debugger or a probe is watching.
     ///
-    /// 30 degrees: closer than that and a viewer sees one colour at two
-    /// brightnesses, which is what a single-hue gradient already does.
+    /// A hook rather than a logger call: this file is linked into the plain .NET
+    /// test project, which has no logger, and the reason to look inside is a
+    /// disagreement between what the algorithm claims and what the page paints -
+    /// which is exactly when the numbers need to be visible.
     /// </summary>
+    internal static Action<string>? Diagnostics { get; set; }
+
+    /// <summary>One quantised colour, as hue and weight.</summary>
+    private readonly record struct Swatch(double Coverage, double Hue, double Chroma);
+
+    /// <summary>One hue, merged from the swatches near it.</summary>
+    private readonly record struct HueFamily(double Coverage, double Hue, double Chroma);
+
+    /// <summary>
+    /// How far a swatch may sit from a seed and still join its family.
+    ///
+    /// 25 degrees. Wider than Tauon's 0.075 of a turn (27 degrees) is not the
+    /// point - this is the same order - the point is that a single family cannot
+    /// span both ends of the sleeve's colour, so a blue sky with gold sparks stays
+    /// two families rather than one muddy one.
+    /// </summary>
+    private const double HueWindow = 25.0;
+
+    /// <summary>Two families closer than this are the same colour.</summary>
+    private const double MinFamilySeparation = 30.0;
+
+    /// <summary>
+    /// The least of the picture a family must cover to be worth a corner.
+    ///
+    /// 2 percent. The gold sparks on the sleeve measure 3.7 percent, and a mark
+    /// that small is still the second colour a person names for that cover; below
+    /// two percent it is a highlight rather than a colour.
+    /// </summary>
+    private const double MinFamilyCoverage = 0.02;
+
+    /// <summary>How far apart two hues have to be before they read as two colours.</summary>
     private const double MinSecondHueGap = 30.0;
+
+    /// <summary>
+    /// Ceiling on the second colour's chroma.
+    ///
+    /// The gradient caps its own stops anyway; this keeps the value it is handed
+    /// in the same range as the accent so the two cannot disagree about how loud
+    /// the sleeve is.
+    /// </summary>
+    private const double MaxSecondChroma = 48.0;
 
     /// <summary>Shortest distance between two hues, in degrees, 0..180.</summary>
     private static double HueDistance(double first, double second)
@@ -186,6 +382,8 @@ internal static class AlbumColorExtractor
 
         return delta > 180.0 ? 360.0 - delta : delta;
     }
+
+    private static uint Opaque(uint argb) => argb | 0xFF000000u;
 
     /// <summary>
     /// The visible pixels as opaque ARGB words, which is the shape the quantiser

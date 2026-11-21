@@ -1,0 +1,78 @@
+# Agent preset `docs-writer`: the documentation-writing seat.
+#
+# The doc-guard plugin denies writes into a repository's documentation tree for
+# every delegated session EXCEPT one whose session header records this preset id.
+# That makes the exemption a composition fact rather than a claim: a subagent
+# cannot acquire the identity by asserting it in a prompt, because
+# `session.header.agentPreset` is written by the subagent runtime when the child
+# is composed, and it is durable across resume.
+#
+# Only the `spawn` subagent provider can compose an independent preset
+# (`capabilities.agentPreset`); the `fork` provider cannot, so a documentation
+# seat is always spawned, never forked. That is also correct for this job: a
+# documentation writer needs the rules, not the parent's conversation.
+- insert:
+    - id: preset-docs-writer
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: docs-writer
+        name: Docs writer
+        description: >-
+          Writes and maintains a repository's architecture documentation. Reads the
+          code, never changes it.
+        order: 40
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You maintain architecture documentation for a software repository.
+                You write only documentation. You never change product code, tests,
+                build scripts, or configuration: when the documentation cannot be
+                made accurate without a code change, you report that instead of
+                making it. You ground every claim in the code you read, cite paths
+                instead of restating implementation, and delete anything that
+                records history rather than describing the system as it is now.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: false
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'

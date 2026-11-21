@@ -19,10 +19,11 @@ Three rules, each for a defect this repo actually accumulated:
 Exit codes: 0 clean, 1 findings, 2 nothing parsed. The third matters: every rule
 here is a regex, and a regex that stops matching reports success forever.
 
-Exclusion: docs/history-filtering-log.md is an append-only record. Its tables cite
-past commits and paths on purpose -- correcting them would falsify the record, and
-R1/R2 would flag every row. That reason cannot live in the file being scanned, so
-it lives here.
+There is no exclusion list. Every document under docs/ describes the current tree:
+an append-only record of past work is what git is for, so a document that needed an
+exemption was describing history and did not belong here. The one such file was
+excluded here because the scanned file cannot carry its own exemption -- and that
+exclusion then outlived the file, hiding an index row that still named it.
 """
 import io
 import os
@@ -32,24 +33,36 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-EXCLUDE = {"history-filtering-log.md"}
+EXCLUDE = set()
 
 SKIP_DIRS = {"bin", "obj", "dist", "libs", "node_modules", ".git", "_work",
              "packages"}   # src/packages is a NuGet restore target, not project docs
 
 
 def scan_paths():
-    """docs/*.md, root README.md, src/**/README.md, data/docs/*.md."""
-    out = []
-    docs = os.path.join(REPO, "docs")
-    if os.path.isdir(docs):
-        for name in sorted(os.listdir(docs)):
-            if name.endswith(".md") and name not in EXCLUDE:
-                out.append("docs/" + name)
+    """docs/**/*.md, specs/**/*.md, root docs, src/**/README.md, data/docs/*.md.
 
-    root_readme = os.path.join(REPO, "README.md")
-    if os.path.isfile(root_readme):
-        out.append("README.md")
+    AGENTS.md and CONTEXT.md are in scope because they are documentation the
+    repository ships: AGENTS.md carries the maintenance rules themselves, so a
+    stale rule there is the one stale rule nothing else would catch.
+    """
+    out = []
+    for tree in ("docs", "specs"):
+        base = os.path.join(REPO, tree)
+        if not os.path.isdir(base):
+            continue
+        # Globbed recursively, not listed: a flat os.listdir silently reported OK
+        # over the top level while every document in a subdirectory went unchecked.
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            for name in sorted(files):
+                if name.endswith(".md") and name not in EXCLUDE:
+                    rel = os.path.relpath(os.path.join(root, name), REPO)
+                    out.append(rel.replace(os.sep, "/"))
+
+    for name in ("README.md", "AGENTS.md", "CONTEXT.md"):
+        if os.path.isfile(os.path.join(REPO, name)):
+            out.append(name)
 
     for sub in ("src", os.path.join("data", "docs")):
         base = os.path.join(REPO, sub)
@@ -264,7 +277,8 @@ def main():
 
     if findings:
         print()
-        print("FAIL: %d finding(s). R1: no hashes in prose. R2: no history under a live")
+        print("FAIL: %d finding(s). R1: no hashes in prose. R2: no history under a live"
+              % len(findings))
         print("heading. R3: a deletion claim must match the tree.")
         return 1
 

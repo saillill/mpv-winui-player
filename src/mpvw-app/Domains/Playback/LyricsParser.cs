@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Text;
 
 namespace mpv_winui.Domains.Playback;
 
@@ -79,9 +81,10 @@ internal static class LyricsParser
 
         var offsetMs = 0;
 
-        foreach (var raw in text.Split('\n'))
+        using var reader = new StringReader(text);
+        while (reader.ReadLine() is { } raw)
         {
-            var line = raw.Trim('\r', ' ', '\t');
+            var line = raw.Trim(' ', '\t');
 
             if (line.Length == 0)
             {
@@ -152,6 +155,21 @@ internal static class LyricsParser
         // banner filter only ever looks at the main text - so the advert survives in
         // the small line instead of being removed.
         return CollapseTranslations(WithoutBanner(pending));
+    }
+
+    internal static IReadOnlyList<string> ParsePlain(string text)
+    {
+        var lines = new List<string>();
+        using var reader = new StringReader(text);
+        while (reader.ReadLine() is { } raw)
+        {
+            var line = raw.Trim();
+            if (line.Length > 0 && !(line.StartsWith('[') && line.EndsWith(']')))
+            {
+                lines.Add(line);
+            }
+        }
+        return lines;
     }
 
     /// <summary>
@@ -253,6 +271,128 @@ internal static class LyricsParser
         value = TimeSpan.FromSeconds((minutes * 60) + seconds + (hundredths / 100.0));
 
         return true;
+    }
+
+    /// <summary>One word of a line, with where it starts and where it stops being it.</summary>
+    internal readonly record struct WordTiming(string Text, TimeSpan Start, TimeSpan End);
+
+    /// <summary>
+    /// Reads Enhanced LRC (A2) word timings out of a line's body.
+    ///
+    /// <para><b>The format, from the specification rather than invented.</b> A2 is
+    /// the extension A2 Media Player added to LRC, and it puts an angle-bracketed
+    /// stamp before each word inside the line:</para>
+    ///
+    /// <code>
+    /// [00:15.32]&lt;00:15.32&gt;I &lt;00:15.55&gt;could &lt;00:15.82&gt;lie,
+    /// </code>
+    ///
+    /// <para>The line stamp opens the line, each angle stamp marks where that word
+    /// starts, and the LAST word ends with the line - no end stamps are written. The
+    /// spaces between words sit outside the stamps, so stripping the stamps leaves
+    /// text that reads normally, which is what makes the file still play in a
+    /// line-timed player.</para>
+    ///
+    /// <para>Japanese and Chinese sheets stamp per CHARACTER rather than per word,
+    /// because those languages have no spaces to break on. Both shapes parse here:
+    /// this returns one timing per stamp, whatever the stamp is followed by.</para>
+    ///
+    /// <para>Anything that is not a stamp is left in place - a stray angle bracket in
+    /// the lyric text stays as text rather than silently deleting the word after
+    /// it.</para>
+    /// </summary>
+    /// <param name="body">The line after its own stamp has been removed.</param>
+    /// <param name="plain">The line with every word stamp removed, for display.</param>
+    internal static IReadOnlyList<WordTiming> ParseWordTimings(string body, out string plain)
+    {
+        if (body.IndexOf('<') < 0)
+        {
+            plain = body;
+
+            return [];
+        }
+
+        var starts = new List<(int At, TimeSpan Start)>(8);
+
+        var builder = new StringBuilder(body.Length);
+
+        var index = 0;
+
+        while (index < body.Length)
+        {
+            var open = body.IndexOf('<', index);
+
+            if (open < 0)
+            {
+                builder.Append(body, index, body.Length - index);
+
+                break;
+            }
+
+            var close = body.IndexOf('>', open + 1);
+
+            if (close < 0)
+            {
+                builder.Append(body, index, body.Length - index);
+
+                break;
+            }
+
+            if (!TryParseStamp(body[(open + 1)..close], out var stamp))
+            {
+                // Not a stamp: an angle bracket that belongs to the words.
+                //
+                // ONLY the '<' is emitted, not the whole bracketed span. Keeping the
+                // span swallowed real stamps behind a stray bracket - measured with
+                // "a < b <00:02.00>c", where the unpaired '<' paired with the first
+                // '>' it could find and the genuine 00:02 stamp came out as text. A
+                // '<' that is not a stamp is one character of lyric; everything after
+                // it has to be read again from there.
+                builder.Append(body, index, open - index);
+
+                builder.Append('<');
+
+                index = open + 1;
+
+                continue;
+            }
+
+            builder.Append(body, index, open - index);
+
+            starts.Add((builder.Length, stamp < TimeSpan.Zero ? TimeSpan.Zero : stamp));
+
+            index = close + 1;
+        }
+
+        plain = builder.ToString();
+
+        if (starts.Count == 0)
+        {
+            return [];
+        }
+
+        var words = new List<WordTiming>(starts.Count);
+
+        for (var i = 0; i < starts.Count; i++)
+        {
+            var start = starts[i].At;
+
+            var end = i + 1 < starts.Count ? starts[i + 1].At : plain.Length;
+
+            // A stamp with no text between it and the next one is a pause marker
+            // rather than a word, and carries nothing to draw.
+            if (end <= start)
+            {
+                continue;
+            }
+
+            words.Add(new WordTiming(
+                plain[start..end],
+                starts[i].Start,
+                i + 1 < starts.Count ? starts[i + 1].Start : TimeSpan.MaxValue));
+        }
+
+        return words;
     }
 
     /// <summary>

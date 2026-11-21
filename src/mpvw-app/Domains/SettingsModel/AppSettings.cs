@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
+using System.Reflection;
 
 namespace mpv_winui.Domains.SettingsModel
 {
@@ -13,7 +15,7 @@ namespace mpv_winui.Domains.SettingsModel
     public partial class AppSettings
     {
         private readonly IDataSetting _dataSetting;
-        private readonly CachedDataSetting _settingsCache;
+        private readonly CachedDataSetting? _settingsCache;
 
         public AppSettings()
         {
@@ -26,7 +28,43 @@ namespace mpv_winui.Domains.SettingsModel
         }
 
         /// <summary>Flushes pending in-memory settings to the backend (used on app exit).</summary>
-        public void Flush() => _settingsCache.Flush();
+        public void Flush() => _settingsCache?.Flush();
+
+        private AppSettings(IDataSetting values) => _dataSetting = values;
+
+        private static readonly AppSettings Defaults = new(new DefaultValues());
+        private static readonly Dictionary<string, PropertyInfo> StoredProperties = typeof(AppSettings)
+            .GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(property => property.CanRead && property.CanWrite)
+            .ToDictionary(property => property.Name, StringComparer.Ordinal);
+
+        internal bool IsStoredProperty(string key) => StoredProperties.ContainsKey(key);
+
+        internal bool IsModified(string key) =>
+            StoredProperties.TryGetValue(key, out var property)
+            && !Equals(property.GetValue(this), property.GetValue(Defaults));
+
+        internal void ImportSettings(IReadOnlyDictionary<string, object> values)
+        {
+            foreach (var (key, value) in values)
+            {
+                if (IsStoredProperty(key))
+                {
+                    _dataSetting.SetValue(key, value);
+                }
+            }
+            Flush();
+        }
+
+        private sealed class DefaultValues : IDataSetting
+        {
+            public T GetValue<T>(string key, T defaultValue) => defaultValue;
+            public bool SetValue<T>(string key, T value) => false;
+            public void ResetAll() { }
+            public void ResetKeys(IEnumerable<string> keys) { }
+            public IReadOnlyDictionary<string, object> ExportAll() => new Dictionary<string, object>();
+            public void ImportAll(IReadOnlyDictionary<string, object> values) { }
+        }
 
         /// <summary>
         /// Schema version of the stored settings. Migrations run once per

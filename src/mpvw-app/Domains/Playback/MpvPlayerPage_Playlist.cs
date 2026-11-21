@@ -19,17 +19,19 @@ using Microsoft.Windows.Storage.Pickers;
 
 namespace mpv_winui.Domains.Playback
 {
-    public struct PlaylistItem(MpvPlaylistItem item)
+    public struct PlaylistItem(MpvPlaylistItem? item, string? savedPath = null)
     {
-        public readonly int Index => item.Index;
-        public readonly int Id => item.Id;
-        public readonly bool IsCurrent => item.IsCurrent || item.IsPlaying;
-        public readonly string Title => item.Title;
-        public readonly string Path => item.Filename;
-        public readonly string Filename => System.IO.Path.GetFileName(item.Filename);
+        public readonly int Index => item?.Index ?? -1;
+        public readonly int Id => item?.Id ?? -1;
+        public readonly bool IsCurrent => item is not null && (item.IsCurrent || item.IsPlaying);
+        public readonly string Title => item?.Title ?? string.Empty;
+        public readonly string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Filename : Title;
+        public override readonly string ToString() => DisplayTitle;
+        public readonly string Path => item?.Filename ?? savedPath ?? string.Empty;
+        public readonly string Filename => System.IO.Path.GetFileName(Path);
 
         /// <summary>Media duration in seconds, or &lt;= 0 when unknown.</summary>
-        public readonly double Duration => item.Duration;
+        public readonly double Duration => item?.Duration ?? 0;
 
         /// <summary>
         /// " · WxH" for the currently playing row - mpv only exposes video
@@ -42,11 +44,11 @@ namespace mpv_winui.Domains.Playback
         {
             get
             {
-                if (item.Duration <= 0)
+                if (Duration <= 0)
                 {
                     return string.Empty;
                 }
-                var total = (int)Math.Round(item.Duration);
+                var total = (int)Math.Round(Duration);
                 var hours = total / 3600;
                 var minutes = (total % 3600) / 60;
                 var seconds = total % 60;
@@ -211,7 +213,6 @@ namespace mpv_winui.Domains.Playback
             // The music page lists what plays next from this same collection, so
             // it has to be told when the queue moved: an auto-advance is exactly
             // the case where the slice it drew is already wrong.
-            RefreshMusicSuggestions();
         }
 
         private static bool PlaylistItemChanged(PlaylistItem a, PlaylistItem b)

@@ -16,6 +16,55 @@
     SizeChanged="Page_SizeChanged">
 
     <Page.Resources>
+        <DataTemplate x:Key="QueueRowTemplate" x:DataType="local:PlaylistItem">
+            <Grid MinHeight="{StaticResource MpvPlaybackHitSize}">
+                <Border
+                    Margin="8,1"
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    CornerRadius="4"
+                    Visibility="{x:Bind IsCurrent, Mode=OneTime}" />
+                <Grid
+                    Margin="12,0"
+                    VerticalAlignment="Center"
+                    ColumnSpacing="{StaticResource MpvSpaceM}"
+                    SizeChanged="QueueRow_SizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <FontIcon
+                        Grid.Column="0"
+                        FontSize="{StaticResource MpvPopupIconSize}"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        Glyph="&#xE768;"
+                        Visibility="{x:Bind IsCurrent, Mode=OneTime}" />
+                    <FontIcon
+                        Grid.Column="0"
+                        FontSize="{StaticResource MpvPopupIconSize}"
+                        Glyph="&#xE8B2;"
+                        Visibility="{x:Bind bc:BindConvertor.InvertVisibility(IsCurrent), Mode=OneTime}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        Text="{x:Bind DisplayTitle, Mode=OneTime}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
+                    <TextBlock
+                        x:Name="QueueRowDuration"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind DurationText, Mode=OneTime}" />
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
         <MenuFlyout x:Key="PlaylistContextMenu">
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
@@ -401,7 +450,7 @@
                         <Grid Background="Transparent">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
-                                <RowDefinition Height="2" />
+                                <RowDefinition Height="3" />
                             </Grid.RowDefinitions>
                             <Border
                                 x:Name="TabHover"
@@ -411,16 +460,18 @@
                             <ContentPresenter
                                 x:Name="TabContent"
                                 Grid.Row="0"
-                                Margin="0,0,0,7"
+                                Margin="0,7,0,7"
                                 VerticalAlignment="Center"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
-                                FontSize="16"
+                                FontSize="{StaticResource MpvLibraryTabFontSize}"
                                 FontWeight="Normal"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <Border
                                 x:Name="TabIndicator"
                                 Grid.Row="1"
+                                Width="{StaticResource MpvLibraryTabIndicatorWidth}"
+                                HorizontalAlignment="Center"
                                 Background="{ThemeResource AccentFillColorDefaultBrush}"
                                 CornerRadius="1"
                                 Opacity="0" />
@@ -1069,83 +1120,6 @@
             </MenuBarItem>
         </MenuBar>
 
-            <!-- The three tool keys, at the far right of the menu row. Same
-                 44x44 pitch as the transport buttons, transparent fill so the row
-                 keeps one surface, and no scrim: a menu row is already opaque.
-
-                 Each glyph goes through a Viewbox pinned to MpvTransportIconSize.
-                 Setting Width/Height on a PathIcon does NOT scale it: PathIcon
-                 draws its geometry at the source's native 24 units and the
-                 element box only clips. At the 20 this token carries, the three
-                 glyphs therefore lost their outer ring - the camera's body, the
-                 info circle's circumference and the list's right-hand rules all
-                 touched the clip edge - and because their ink fills the 24 grid by
-                 different amounts they also looked like three different sizes.
-                 The Viewbox is what makes 20 mean 20 and makes all three agree.
-                 Every other PathIcon in this app already does this; these three
-                 and the OSD capsule were the ones that did not. -->
-            <StackPanel
-                x:Name="PlaybackTools"
-                Grid.Column="1"
-                Margin="0,0,8,0"
-                VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Visibility="Collapsed">
-                <Button
-                    x:Name="ScreenshotButton"
-                    Width="{StaticResource MpvTransportButtonSize}"
-                    Height="{StaticResource MpvTransportButtonSize}"
-                    Padding="0"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    CornerRadius="{StaticResource ControlCornerRadius}"
-                    Click="ScreenshotButton_Click">
-                    <Viewbox
-                        Width="{StaticResource MpvTransportIconSize}"
-                        Height="{StaticResource MpvTransportIconSize}">
-                        <PathIcon
-                            x:Name="ScreenshotIcon"
-                            Width="24"
-                            Height="24" />
-                    </Viewbox>
-                </Button>
-                <Button
-                    x:Name="MediaInfoButton"
-                    Width="{StaticResource MpvTransportButtonSize}"
-                    Height="{StaticResource MpvTransportButtonSize}"
-                    Padding="0"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    CornerRadius="{StaticResource ControlCornerRadius}"
-                    Click="MediaInfoButton_Click">
-                    <Viewbox
-                        Width="{StaticResource MpvTransportIconSize}"
-                        Height="{StaticResource MpvTransportIconSize}">
-                        <PathIcon
-                            x:Name="MediaInfoIcon"
-                            Width="24"
-                            Height="24" />
-                    </Viewbox>
-                </Button>
-                <Button
-                    x:Name="PlaylistPanelButton"
-                    Width="{StaticResource MpvTransportButtonSize}"
-                    Height="{StaticResource MpvTransportButtonSize}"
-                    Padding="0"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    CornerRadius="{StaticResource ControlCornerRadius}"
-                    Click="PlaylistPanelButton_Click">
-                    <Viewbox
-                        Width="{StaticResource MpvTransportIconSize}"
-                        Height="{StaticResource MpvTransportIconSize}">
-                        <PathIcon
-                            x:Name="PlaylistPanelIcon"
-                            Width="24"
-                            Height="24" />
-                    </Viewbox>
-                </Button>
-            </StackPanel>
         </Grid>
 
         <!-- The content area is a two-layer stack.
@@ -1173,7 +1147,8 @@
         <Grid
             x:Name="ContentHost"
             Grid.Row="1"
-            Background="Transparent">
+            Background="Transparent"
+            SizeChanged="PlaylistHost_SizeChanged">
 
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -1197,7 +1172,7 @@
                 x:Name="PlaybackInfoBar"
                 Grid.Row="0"
                 MaxWidth="560"
-                Margin="16"
+                Margin="{StaticResource MpvSpaceLThickness}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 Canvas.ZIndex="30"
@@ -1355,7 +1330,7 @@
                         Margin="0,0,0,4"
                         Visibility="Collapsed" />
 
-                    <Grid ColumnSpacing="{StaticResource MpvSpaceL}">
+                    <Grid ColumnSpacing="{StaticResource MpvPageSectionSpacing}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -1366,19 +1341,16 @@
                             x:Name="LibrarySectionTitle"
                             Grid.Column="0"
                             VerticalAlignment="Bottom"
-                            FontSize="{StaticResource MpvPageHeadingFontSize}"
-                            FontWeight="SemiBold"
-                            Style="{StaticResource TitleTextBlockStyle}"
+                            Style="{StaticResource MpvLibraryHeadingStyle}"
                             TextTrimming="CharacterEllipsis" />
 
                         <!-- The tabs, on the heading's own baseline. -->
                         <StackPanel
                             x:Name="LibraryHeadingTabs"
                             Grid.Column="1"
-                            VerticalAlignment="Bottom"
-                            Margin="0,0,0,6"
+                            VerticalAlignment="Center"
                             Orientation="Horizontal"
-                            Spacing="24"
+                            Spacing="{StaticResource MpvPageSectionSpacing}"
                             Visibility="Collapsed">
                             <RadioButton
                                 x:Name="VideoTabAll"
@@ -1399,10 +1371,9 @@
                         <StackPanel
                             x:Name="MusicHeadingTabs"
                             Grid.Column="1"
-                            VerticalAlignment="Bottom"
-                            Margin="0,0,0,6"
+                            VerticalAlignment="Center"
                             Orientation="Horizontal"
-                            Spacing="24"
+                            Spacing="{StaticResource MpvPageSectionSpacing}"
                             Visibility="Collapsed">
                             <RadioButton
                                 x:Name="MusicTabSongs"
@@ -1430,6 +1401,24 @@
                               as hanging off the line. Center puts its middle on the
                               heading own middle. The tabs keep Bottom: they belong on
                               the baseline. -->
+                        <SplitButton
+                            x:Name="HomeOpenFileButton"
+                            Grid.Column="2"
+                            MinHeight="{StaticResource MpvActionMinHeight}"
+                            VerticalAlignment="Center"
+                            Click="HomeOpenFile_Click"
+                            Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
+                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE838;" />
+                                <TextBlock x:Name="HomeOpenFileText" />
+                            </StackPanel>
+                            <SplitButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Name="HomeOpenFolderItem" Click="HomeOpenFolder_Click" />
+                                    <MenuFlyoutItem x:Name="HomeOpenUrlItem" Click="HomeOpenUrl_Click" />
+                                </MenuFlyout>
+                            </SplitButton.Flyout>
+                        </SplitButton>
                         <Button
                             x:Name="VideoAddFolderButton"
                             Grid.Column="2"
@@ -1668,6 +1657,7 @@
                             <DropDownButton
                                 x:Name="MusicGenreButton"
                                 Grid.Column="2"
+                                Margin="16,0,0,0"
                                 Padding="0,4,8,4"
                                 HorizontalAlignment="Right"
                                 Background="Transparent"
@@ -1988,7 +1978,7 @@
                             Spacing="{StaticResource MpvSpaceL}">
                             <RadioButton
                                 x:Name="LibraryViewGridButton"
-                                Click="LibraryViewGrid_Click"
+                                Checked="LibraryViewGrid_Click"
                                 GroupName="LibraryViewMode"
                                 Style="{StaticResource MpvUnderlineIconTabStyle}">
                                 <Viewbox
@@ -2004,7 +1994,7 @@
                             </RadioButton>
                             <RadioButton
                                 x:Name="LibraryViewListButton"
-                                Click="LibraryViewList_Click"
+                                Checked="LibraryViewList_Click"
                                 GroupName="LibraryViewMode"
                                 Style="{StaticResource MpvUnderlineIconTabStyle}">
                                 <Viewbox
@@ -2075,6 +2065,7 @@
                               content is not a flat list of one item type. -->
                         <StackPanel
                             x:Name="LibraryListGroups"
+                            Margin="{StaticResource MpvLibraryListInsets}"
                             Visibility="Collapsed" />
 
                         <!-- The named playlists, as rows rather than cards.
@@ -2236,7 +2227,7 @@
                             x:Name="LibraryEmptyIcon"
                             Width="24"
                             Height="24"
-                            Foreground="{StaticResource MpvEmptyStateIconBrush}" />
+                            Foreground="{ThemeResource MpvTransportPlayRingBrush}" />
                     </Viewbox>
                     <StackPanel
                         Grid.Column="2"
@@ -2287,9 +2278,58 @@
                      three ways. Only the queue section renders it; the rest of
                      the library never does. -->
                 <Grid
+                    x:Name="SavedPlaylistDetail"
+                    Grid.Row="1"
+                    Margin="{StaticResource MpvLibraryAlignedInsets}"
+                    RowSpacing="{StaticResource MpvPageSectionSpacing}"
+                    Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid ColumnSpacing="{StaticResource MpvSpaceS}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="SavedPlaylistBackButton"
+                            Click="SavedPlaylistBack_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}">
+                            <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE72B;" />
+                        </Button>
+                        <TextBlock
+                            x:Name="SavedPlaylistTitle"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SubtitleTextBlockStyle}"
+                            TextTrimming="CharacterEllipsis" />
+                        <Button
+                            x:Name="SavedPlaylistPlayButton"
+                            Grid.Column="2"
+                            Click="SavedPlaylistPlay_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}" />
+                    </Grid>
+                    <ListView
+                        x:Name="SavedPlaylistView"
+                        Grid.Row="1"
+                        ItemContainerStyle="{StaticResource MpvQueueItemStyle}"
+                        ItemTemplate="{StaticResource QueueRowTemplate}"
+                        SelectionMode="None" />
+                    <TextBlock
+                        x:Name="SavedPlaylistEmpty"
+                        Grid.Row="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource MpvEmptyStateCaptionStyle}"
+                        Visibility="Collapsed" />
+                </Grid>
+
+                <Grid
                     x:Name="QueueHost"
                     Grid.Row="1"
-                    Margin="{StaticResource MpvLibraryHostPadding}"
+                    Margin="{StaticResource MpvLibraryAlignedInsets}"
                     Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -2353,7 +2393,7 @@
                         </Grid.ColumnDefinitions>
                         <Button
                             x:Name="QueueClearButton"
-                            Padding="{StaticResource MpvActionButtonPaddingTight}"
+                            Style="{StaticResource MpvPageActionButtonStyle}"
                             Click="QueueClear_Click">
                             <StackPanel
                                 Orientation="Horizontal"
@@ -2375,7 +2415,7 @@
                         <Button
                             x:Name="QueueAddToButton"
                             Grid.Column="1"
-                            Padding="{StaticResource MpvActionButtonPaddingTight}"
+                            Style="{StaticResource MpvPageActionButtonStyle}"
                             Click="QueueAddTo_Click">
                             <StackPanel
                                 Orientation="Horizontal"
@@ -2401,7 +2441,7 @@
                         <Button
                             x:Name="QueueOpenFileButton"
                             Grid.Column="3"
-                            Padding="{StaticResource MpvActionButtonPaddingTight}"
+                            Style="{StaticResource MpvPageActionButtonStyle}"
                             Click="QueueOpenFile_Click">
                             <StackPanel
                                 Orientation="Horizontal"
@@ -2431,65 +2471,9 @@
                         IsItemClickEnabled="True"
                         ItemClick="QueueView_ItemClick"
                         ItemsSource="{x:Bind PlaylistItems, Mode=OneWay}"
-                        SelectionMode="None">
-                        <ListView.ItemContainerStyle>
-                            <Style
-                                BasedOn="{StaticResource DefaultListViewItemStyle}"
-                                TargetType="ListViewItem">
-                                <Setter Property="Margin" Value="0" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            </Style>
-                        </ListView.ItemContainerStyle>
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:PlaylistItem">
-                                <Grid Height="44">
-                                    <!-- The current row's highlight sits behind
-                                         the content, and the accent play glyph
-                                         in the icon column is the now-playing
-                                         marker the official queue puts on the
-                                         row that is on air. -->
-                                    <Border
-                                        Margin="8,1"
-                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                        CornerRadius="4"
-                                        Visibility="{x:Bind IsCurrent, Mode=OneTime}" />
-                                    <Grid
-                                        Margin="12,0"
-                                        ColumnSpacing="{StaticResource MpvSpaceM}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon
-                                            Grid.Column="0"
-                                            FontSize="16"
-                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                            Glyph="&#xE768;"
-                                            Visibility="{x:Bind IsCurrent, Mode=OneTime}" />
-                                        <FontIcon
-                                            Grid.Column="0"
-                                            FontSize="16"
-                                            Glyph="&#xE8B2;"
-                                            Visibility="{x:Bind bc:BindConvertor.InvertVisibility(IsCurrent), Mode=OneTime}" />
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            VerticalAlignment="Center"
-                                            Text="{x:Bind Filename, Mode=OneTime}"
-                                            TextTrimming="CharacterEllipsis"
-                                            ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
-                                        <TextBlock
-                                            Grid.Column="2"
-                                            VerticalAlignment="Center"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Text="{x:Bind DurationText, Mode=OneTime}" />
-                                    </Grid>
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                        SelectionMode="None"
+                        ItemContainerStyle="{StaticResource MpvQueueItemStyle}"
+                        ItemTemplate="{StaticResource QueueRowTemplate}" />
 
                     <!-- The empty queue, the same shape the other sections use
                          for an empty state. Its words are Home's empty strings
@@ -2516,7 +2500,7 @@
                                 x:Name="QueueEmptyIcon"
                                 Width="24"
                                 Height="24"
-                                Foreground="{StaticResource MpvEmptyStateIconBrush}" />
+                                Foreground="{ThemeResource MpvTransportPlayRingBrush}" />
                         </Viewbox>
                         <StackPanel
                             Grid.Column="2"
@@ -2749,7 +2733,7 @@
 
                 <ScrollViewer
                     Grid.Row="1"
-                    Padding="{StaticResource MpvLibraryHostPadding}"
+                    Padding="{StaticResource MpvLibraryAlignedInsets}"
                     HorizontalScrollBarVisibility="Disabled"
                     HorizontalScrollMode="Disabled"
                     VerticalScrollBarVisibility="Auto"
@@ -2764,7 +2748,7 @@
                             Visibility="Collapsed" />
 
                         <!--  The album tracks, as the library rows the songs tab uses.
-                        
+
                               The same component rather than a table of this page own: the two
                               are the same kind of object, and a second rendering of "a track" is
                               what let this page drift into a text grid while the songs tab drew
@@ -2819,7 +2803,7 @@
 
                     <StackPanel
                         Grid.Row="0"
-                        Margin="0,8,0,0">
+                        Margin="6,8,6,0">
 
                         <!--  The header card: portrait on the left, identity and actions
                               on the right, as ONE rounded surface - the same arrangement
@@ -3072,7 +3056,7 @@
                                 Spacing="{StaticResource MpvSpaceL}">
                                 <RadioButton
                                     x:Name="ArtistViewGridButton"
-                                    Click="ArtistViewGrid_Click"
+                                    Checked="ArtistViewGrid_Click"
                                     GroupName="ArtistViewMode"
                                     IsChecked="True"
                                     Style="{StaticResource MpvUnderlineIconTabStyle}">
@@ -3089,7 +3073,7 @@
                                 </RadioButton>
                                 <RadioButton
                                     x:Name="ArtistViewListButton"
-                                    Click="ArtistViewList_Click"
+                                    Checked="ArtistViewList_Click"
                                     GroupName="ArtistViewMode"
                                     Style="{StaticResource MpvUnderlineIconTabStyle}">
 <Viewbox
@@ -3127,6 +3111,7 @@
 
                             <StackPanel
                                 x:Name="ArtistTrackList"
+                                Margin="{StaticResource MpvLibraryListInsets}"
                                 Spacing="{StaticResource MpvSpaceXs}"
                                 Visibility="Collapsed" />
                         </StackPanel>
@@ -3154,6 +3139,7 @@
                  the note above the two rectangles below says why it stopped. -->
             <Grid
                 x:Name="MusicHost"
+                ContextRequested="MusicHost_ContextRequested"
                 Canvas.ZIndex="2"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
@@ -3210,41 +3196,19 @@
                 <Grid
                     x:Name="MusicStage"
                     Grid.Row="0"
-                    HorizontalAlignment="Center"
+                    HorizontalAlignment="Stretch"
                     VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <Grid
+                    <local:MediaArtwork
                         x:Name="MusicSleeve"
                         Grid.Column="0"
                         Width="360"
                         Height="360"
-                        VerticalAlignment="Center">
-                        <Border
-                            Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
-                            CornerRadius="8">
-                            <FontIcon
-                                x:Name="MusicArtworkFallbackIcon"
-                                FontSize="64"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                Glyph="&#xE93C;" />
-                        </Border>
-                        <Border CornerRadius="8">
-                            <Grid>
-                                <Image
-                                    x:Name="MusicArtwork"
-                                    Stretch="UniformToFill"
-                                    Visibility="Collapsed" />
-                                <Image
-                                    x:Name="MusicArtworkAlt"
-                                    Stretch="UniformToFill"
-                                    Visibility="Collapsed" />
-                            </Grid>
-                        </Border>
-                    </Grid>
+                        VerticalAlignment="Bottom" />
 
                     <Grid
                         x:Name="MusicReading"
@@ -3253,6 +3217,9 @@
                         VerticalAlignment="Center">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <!-- The reading row takes the block's remaining height, so
+                                 the extra lyric line at the bottom becomes COLUMN rather
+                                 than empty space under a fixed-height list. -->
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
@@ -3260,41 +3227,51 @@
 
                              Measured on the QQ reference: the band under the title is
                              22 px of ink at 0.98 background, and there is no third
-                             line at all until the lyric block starts 100 px lower. The
-                             page used to carry a third line (the album name, at 13 and
-                             tertiary), which is what made the header read as a metadata
-                             block rather than as a signature.
+                             line at all until the lyric block starts 100 px lower.
 
-                             The album is still on the page - it is the first line of
-                             the lyric column, and the album slice further down names
-                             the record. It is not repeated under the title. -->
-                        <StackPanel
-                            x:Name="MusicHeader"
-                            Grid.Row="0"
-                            Spacing="4">
-                            <TextBlock
-                                x:Name="MusicTitle"
-                                FontSize="26"
-                                FontWeight="SemiBold"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="NoWrap" />
-                            <TextBlock
-                                x:Name="MusicArtist"
-                                FontSize="15"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="NoWrap" />
-                            <TextBlock
-                                x:Name="MusicAlbum"
-                                FontSize="13"
-                                Visibility="Collapsed"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="NoWrap" />
-                        </StackPanel>
+                             **The artist hugs the title.** Spacing was 4 and the gap
+                             read as two unrelated lines: a 26-pixel title leaves about
+                             8 pixels of slack under its baseline, so a 4-pixel stack
+                             spacing put the artist 12 pixels away and the pair stopped
+                             reading as one signature. Spacing 0 puts the two boxes
+                             against each other and lets the line boxes supply the
+                             leading, which is what the reference does.
+
+                             **Neither line is bold.** A 26-pixel semibold title on a
+                             light field is a piece of interface shouting; the
+                             reference's title is regular weight at the strongest ink
+                             the wall allows, and its artist is the quiet grey. Both
+                             colours still come from ApplyLyricColors, which solves them
+                             against this track's own field - writing Black here would
+                             be invisible on a dark cover, so the colour is solved
+                             rather than declared. -->
+                        <Grid Grid.Row="0" ColumnSpacing="{StaticResource MpvSpaceS}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <local:MediaHeader
+                                x:Name="MusicHeader"
+                                HorizontalAlignment="Stretch" />
+                            <Button
+                                x:Name="MusicSongActionsButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Top"
+                                Padding="{StaticResource MpvCompactButtonPadding}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="MusicSongActions_Click">
+                                <FontIcon
+                                    FontSize="{StaticResource MpvTransportIconSize}"
+                                    Glyph="&#xE712;" />
+                            </Button>
+                        </Grid>
 
                         <Grid
+                            x:Name="MusicLyricsColumn"
                             Grid.Row="1"
-                            MinHeight="160"
-                            Margin="0,20,0,0">
+                            Margin="0,12,0,0"
+                            HorizontalAlignment="Stretch">
                             <!-- The lyric column, with its two ends dissolved.
 
                                  WinUI 3 has no UIElement.OpacityMask, so the fade is
@@ -3314,8 +3291,9 @@
                                  the list ends. -->
                             <ListView
                                 x:Name="MusicLyricsView"
+                                FontFamily="{StaticResource MpvLyricFontFamily}"
                                 HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center"
+                                VerticalAlignment="Stretch"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 IsItemClickEnabled="True"
@@ -3323,7 +3301,39 @@
                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                 ScrollViewer.VerticalScrollBarVisibility="Hidden"
                                 SelectionMode="None"
+                                SizeChanged="MusicLyricsView_SizeChanged"
                                 Visibility="Collapsed">
+                                <ListView.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <!--
+                                             NO VIRTUALISATION FOR THE LYRIC COLUMN.
+
+                                             The default ItemsStackPanel recycles a row's
+                                             container as the list scrolls. Scrolling to a
+                                             newly sung line could then ask
+                                             ContainerFromIndex for a container that had
+                                             already been recycled but not yet arranged at
+                                             its new index: TransformToVisual returned the
+                                             OLD row's Y, the spring was aimed near the
+                                             top of the sheet, and the column visibly
+                                             jumped back several verses before gliding
+                                             forward again. Recorded at 1:40, where the
+                                             visible text snapped from that line back to
+                                             "あの日見わたした渚を" and then travelled
+                                             through the whole sheet in 300 ms.
+
+                                             A lyric sheet is small (typically under 200
+                                             rows) and its rows must keep stable
+                                             coordinates anyway: the scroll target, the
+                                             fade anchor and the reading line are all
+                                             measured from them. A plain StackPanel
+                                             realises every row once and never moves a
+                                             container between indices, so the measured
+                                             Y is the row's real Y.
+                                        -->
+                                        <StackPanel Orientation="Vertical" />
+                                    </ItemsPanelTemplate>
+                                </ListView.ItemsPanel>
                                 <ListView.ItemContainerStyle>
                                     <Style
                                         BasedOn="{StaticResource DefaultListViewItemStyle}"
@@ -3374,24 +3384,67 @@
                                 </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="local:LyricLine">
+                                        <!-- Opacity carries the dissolve at the column's
+                                             ends; Scale is gone with the size cue.
+
+                                             A RangeTransform on the row made a wrapped
+                                             line reflow as the sung line changed - a
+                                             layout pass in the middle of a scroll. The
+                                             user's rule is that only the colour marks the
+                                             sung line, so there is nothing here to scale. -->
                                         <StackPanel
-                                            Spacing="2"
-                                            Opacity="{x:Bind FadeOpacity, Mode=OneWay}"
-                                            RenderTransformOrigin="0,0.5">
-                                            <StackPanel.RenderTransform>
-                                                <ScaleTransform
-                                                    CenterX="0"
-                                                    ScaleX="{x:Bind Scale, Mode=OneWay}"
-                                                    ScaleY="{x:Bind Scale, Mode=OneWay}" />
-                                            </StackPanel.RenderTransform>
+                                            Spacing="{StaticResource MpvSpaceXxs}"
+                                            Opacity="{x:Bind Opacity, Mode=OneWay}">
+                                            <!-- The karaoke sweep, drawn OVER the line.
+
+                                                 Two TextBlocks in one cell, both
+                                                 holding the WHOLE line: the grey one
+                                                 underneath, and the accent one on top
+                                                 clipped to the swept width. Neither is a
+                                                 partial string, so there is no seam for a
+                                                 space to appear in, and no character is
+                                                 ever re-measured as the sweep passes it -
+                                                 the type does not move at all.
+
+                                                 A first attempt split the text into a
+                                                 sung Run and an unsung Run. Measured on
+                                                 screen: the whitespace between two Run
+                                                 elements is text, so the line grew a gap
+                                                 in the middle of a word as the boundary
+                                                 travelled through it.
+
+                                                 The clip is set from code - PaintLyricSweep
+                                                 writes it on the ONE row being sung, using
+                                                 that row's own measured width - because an
+                                                 absolute clip needs a pixel width and that
+                                                 only exists after layout. -->
+                                            <Grid>
+                                                <TextBlock
+                                                    FontSize="{x:Bind FontSize, Mode=OneWay}"
+                                                    FontWeight="{x:Bind Weight, Mode=OneWay}"
+                                                    Foreground="{x:Bind Foreground, Mode=OneWay}"
+                                                    AutomationProperties.ItemStatus="{x:Bind CurrentStatus, Mode=OneWay}"
+                                                    Text="{x:Bind LineText, Mode=OneTime}"
+                                                    TextWrapping="Wrap" />
+                                                <TextBlock
+                                                    x:Name="LyricAccentLayer"
+                                                    FontSize="{x:Bind FontSize, Mode=OneWay}"
+                                                    FontWeight="{x:Bind Weight, Mode=OneWay}"
+                                                    Foreground="{x:Bind AccentForeground, Mode=OneWay}"
+                                                    Text="{x:Bind LineText, Mode=OneTime}"
+                                                    TextWrapping="Wrap"
+                                                    Visibility="{x:Bind AccentVisibility, Mode=OneWay}" />
+                                            </Grid>
+                                            <!-- The translation takes the SAME brush as the line
+                                                 it belongs to, and is distinguished by size
+                                                 alone. It used to carry its own foreground
+                                                 property, which resolved to the same field but
+                                                 read as a different colour because 15px thin
+                                                 strokes antialias to a visibly lighter grey than
+                                                 19px ones at the same value. -->
                                             <TextBlock
-                                                FontSize="{StaticResource MpvLyricFontSize}"
-                                                FontWeight="{x:Bind Weight, Mode=OneWay}"
-                                                Foreground="{x:Bind Foreground, Mode=OneWay}"
-                                                Text="{x:Bind Text, Mode=OneWay}"
-                                                TextWrapping="Wrap" />
-                                            <TextBlock
-                                                FontSize="{StaticResource MpvLyricTranslationFontSize}"
+                                                FontSize="{x:Bind TranslationFontSize, Mode=OneWay}"
+                                                FontWeight="{x:Bind TranslationWeight, Mode=OneWay}"
                                                 Foreground="{x:Bind TranslationForeground, Mode=OneWay}"
                                                 Text="{x:Bind Translation, Mode=OneTime}"
                                                 TextWrapping="Wrap"
@@ -3424,125 +3477,29 @@
                                 VerticalAlignment="Bottom"
                                 IsHitTestVisible="False" />
 
-                            <TextBlock
+                            <StackPanel
                                 x:Name="MusicLyricsEmpty"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap"
-                                Visibility="Collapsed" />
-
-                            <!-- 接下来播放 and the rest of the album: what the reading
-                                 column shows when there is no lyric file to read. The queue
-                                 slice answers "what plays next" from mpv own playlist, so it
-                                 cannot disagree with the transport bar; the album slice
-                                 repeats the album page filter, so it cannot disagree with
-                                 that page either. -->
-                            <StackPanel
-                                x:Name="MusicSuggestPanel"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center"
+                                MaxWidth="{StaticResource MpvLyricEmptyMaxWidth}"
                                 Spacing="{StaticResource MpvSpaceS}"
                                 Visibility="Collapsed">
+                                <FontIcon
+                                    x:Name="MusicLyricsEmptyIcon"
+                                    HorizontalAlignment="Center"
+                                    FontSize="{StaticResource MpvEmptyStateGlyphSize}"
+                                    Glyph="&#xE93C;" />
                                 <TextBlock
-                                    x:Name="MusicUpNextHeading"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <ListView
-                                    x:Name="MusicUpNextView"
-                                    MaxHeight="220"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    IsItemClickEnabled="True"
-                                    ItemClick="MusicUpNextView_ItemClick"
-                                    SelectionMode="None">
-                                    <ListView.ItemContainerStyle>
-                                        <Style
-                                            BasedOn="{StaticResource DefaultListViewItemStyle}"
-                                            TargetType="ListViewItem">
-                                            <Setter Property="Margin" Value="0" />
-                                            <Setter Property="Padding" Value="0" />
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        </Style>
-                                    </ListView.ItemContainerStyle>
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate x:DataType="local:PlaylistItem">
-                                            <Grid Height="40" ColumnSpacing="{StaticResource MpvSpaceM}">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock
-                                                    Grid.Column="0"
-                                                    VerticalAlignment="Center"
-                                                    Text="{x:Bind Filename, Mode=OneTime}"
-                                                    TextTrimming="CharacterEllipsis"
-                                                    ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
-                                                <TextBlock
-                                                    Grid.Column="1"
-                                                    VerticalAlignment="Center"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                    Text="{x:Bind DurationText, Mode=OneTime}" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListView.ItemTemplate>
-                                </ListView>
-                                <TextBlock
-                                    x:Name="MusicUpNextEmpty"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Visibility="Collapsed" />
-                                <TextBlock
-                                    x:Name="MusicAlbumMoreHeading"
-                                    Margin="0,8,0,0"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    x:Name="MusicLyricsEmptyTitle"
                                     Style="{StaticResource BodyStrongTextBlockStyle}"
-                                    Visibility="Collapsed" />
-                                <ListView
-                                    x:Name="MusicAlbumMoreView"
-                                    MaxHeight="220"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    IsItemClickEnabled="True"
-                                    ItemClick="MusicAlbumMoreView_ItemClick"
-                                    SelectionMode="None"
-                                    Visibility="Collapsed">
-                                    <ListView.ItemContainerStyle>
-                                        <Style
-                                            BasedOn="{StaticResource DefaultListViewItemStyle}"
-                                            TargetType="ListViewItem">
-                                            <Setter Property="Margin" Value="0" />
-                                            <Setter Property="Padding" Value="0" />
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        </Style>
-                                    </ListView.ItemContainerStyle>
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate x:DataType="local:LibraryEntry">
-                                            <Grid Height="40" ColumnSpacing="{StaticResource MpvSpaceM}">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock
-                                                    Grid.Column="0"
-                                                    VerticalAlignment="Center"
-                                                    Text="{x:Bind Title, Mode=OneTime}"
-                                                    TextTrimming="CharacterEllipsis"
-                                                    ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
-                                                <TextBlock
-                                                    Grid.Column="1"
-                                                    VerticalAlignment="Center"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                                    Text="{x:Bind DurationText, Mode=OneTime}" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListView.ItemTemplate>
-                                </ListView>
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap" />
+                                <TextBlock
+                                    x:Name="MusicLyricsEmptyHint"
+                                    Style="{StaticResource MpvEmptyStateCaptionStyle}"
+                                    TextAlignment="Center" />
                             </StackPanel>
+
                         </Grid>
                     </Grid>
                 </Grid>
@@ -3601,6 +3558,8 @@
 
             </Grid>
 
+            </Grid>
+
             <!-- The playlist, as an IN-LAYOUT side pane.
 
      This is the second reversal on this surface, so the reasoning is written
@@ -3630,6 +3589,8 @@
             <Border
                 x:Name="PlaylistPanelSurface"
                 Grid.Column="1"
+                HorizontalAlignment="Right"
+                KeyDown="PlaylistPanel_KeyDown"
                 Width="{StaticResource MpvPlaylistPanelWidth}"
                 Background="{ThemeResource MpvShellPaneBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -3659,7 +3620,7 @@
                             BorderThickness="0"
                             Click="PlaylistPanelCloseButton_Click">
                             <FontIcon
-                                FontSize="16"
+                                FontSize="{StaticResource MpvPopupIconSize}"
                                 Glyph="&#xE711;" />
                         </Button>
                     </Grid>
@@ -3674,63 +3635,17 @@
                         IsItemClickEnabled="True"
                         ItemClick="PlaylistPanelView_ItemClick"
                         ItemsSource="{x:Bind PlaylistItems, Mode=OneWay}"
-                        SelectionMode="None">
-                        <ListView.ItemContainerStyle>
-                            <Style
-                                BasedOn="{StaticResource DefaultListViewItemStyle}"
-                                TargetType="ListViewItem">
-                                <Setter Property="Margin" Value="0" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            </Style>
-                        </ListView.ItemContainerStyle>
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="local:PlaylistItem">
-                                <Grid Height="44">
-                                    <Border
-                                        Margin="8,1"
-                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                        CornerRadius="4"
-                                        Visibility="{x:Bind IsCurrent, Mode=OneTime}" />
-                                    <Grid
-                                        Margin="12,0"
-                                        ColumnSpacing="{StaticResource MpvSpaceM}">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <FontIcon
-                                            Grid.Column="0"
-                                            FontSize="16"
-                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                            Glyph="&#xE768;"
-                                            Visibility="{x:Bind IsCurrent, Mode=OneTime}" />
-                                        <FontIcon
-                                            Grid.Column="0"
-                                            FontSize="16"
-                                            Glyph="&#xE8B2;"
-                                            Visibility="{x:Bind bc:BindConvertor.InvertVisibility(IsCurrent), Mode=OneTime}" />
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            VerticalAlignment="Center"
-                                            Text="{x:Bind Filename, Mode=OneTime}"
-                                            TextTrimming="CharacterEllipsis"
-                                            ToolTipService.ToolTip="{x:Bind Path, Mode=OneTime}" />
-                                        <TextBlock
-                                            Grid.Column="2"
-                                            VerticalAlignment="Center"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Text="{x:Bind DurationText, Mode=OneTime}" />
-                                    </Grid>
-                                </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
+                        SelectionMode="None"
+                        ItemContainerStyle="{StaticResource MpvQueueItemStyle}"
+                        ItemTemplate="{StaticResource QueueRowTemplate}" />
+                    <TextBlock
+                        x:Name="PlaylistPanelEmptyText"
+                        Grid.Row="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource MpvEmptyStateCaptionStyle}" />
                 </Grid>
             </Border>
-        </Grid>
         </Grid>
 
         <VisualStateManager.VisualStateGroups>

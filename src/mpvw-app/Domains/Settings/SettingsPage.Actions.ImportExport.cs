@@ -72,18 +72,13 @@ public sealed partial class SettingsPage
                     .Append('=')
                     .AppendLine(text);
             }
-            await File.WriteAllTextAsync(file.Path, builder.ToString());
-            // The handler that called us returned before the picker resolved,
-            // so the control read ActionStatus while it was still empty. Setting
-            // the status notifies the row, which is what makes the line appear
-            // at all; without it the row reported nothing whether the export
-            // succeeded or failed.
-            SetActionStatus("ActionExportConfig", AppContext.AppLang.SettingsConfigExported);
+            await AtomicFile.WriteAllTextAsync(file.Path, builder.ToString());
+            ShowResetStatus(AppContext.AppLang.SettingsConfigExported);
         }
         catch (System.Exception ex)
         {
             AppContext.AppLogger.Error(ex, "Export config failed");
-            SetActionStatus("ActionExportConfig", AppContext.AppLang.SettingsConfigExportFailed);
+            ShowResetStatus(AppContext.AppLang.SettingsConfigExportFailed, isError: true);
         }
     }
 
@@ -104,7 +99,7 @@ public sealed partial class SettingsPage
             var values = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (var line in await File.ReadAllLinesAsync(file.Path))
             {
-                var trimmed = line.Trim();
+                var trimmed = line.TrimStart();
                 if (trimmed.Length == 0 || trimmed[0] == '#')
                 {
                     continue;
@@ -116,32 +111,44 @@ public sealed partial class SettingsPage
                     continue;
                 }
 
-                values[trimmed[..equals].Trim()] = trimmed[(equals + 1)..];
+                var key = trimmed[..equals].TrimEnd();
+                if (AppContext.AppSetting.IsStoredProperty(key) && !IsOverriddenByConfigFile(key))
+                {
+                    values[key] = trimmed[(equals + 1)..];
+                }
             }
 
-            AppContext.AppSetting.ImportAll(values);
+            var lang = AppContext.AppLang;
+            if (values.Count == 0)
+            {
+                ShowResetStatus(lang.SettingsConfigImportFailed, isError: true);
+                return;
+            }
 
-            // Importing writes settings the whole page renders from, so the
-            // page is rebuilt rather than patched. That means:
-            //   * the result line cannot live in this instance's dictionary --
-            //     the next page gets a fresh one -- so it travels as part of
-            //     the navigation parameter;
-            //   * the search box has to travel too, because it is owned by the
-            //     window and the new page would otherwise come up with
-            //     SearchBox == null, which silently kills search (every query
-            //     reads SearchBox?.Text and gives up when it is null).
-            var status = AppContext.AppLang.SettingsConfigImported;
-            Frame?.BackStack.Clear();
-            Frame?.Navigate(typeof(SettingsPage), new SettingsNavigationArgs(
-                SearchBox,
-                "ActionImportConfig",
-                status));
+            var confirm = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = lang.SettingsImportConfig,
+                Content = $"{lang.SettingsImportConfirm}\n{Path.GetFileName(file.Path)}",
+                PrimaryButtonText = lang.SettingsImportConfig,
+                CloseButtonText = lang.Cancel,
+                DefaultButton = ContentDialogButton.Close,
+            };
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+
+            AppContext.AppSetting.ImportSettings(values);
+            ApplyAfterReset(values.Keys.ToHashSet(StringComparer.Ordinal));
+            await AppContext.WriteManagedMpvConfig();
+            RebuildLocalizedContent();
+            ShowResetStatus(lang.SettingsConfigImported);
         }
         catch (System.Exception ex)
         {
             AppContext.AppLogger.Error(ex, "Import config failed");
-            // Nothing was rebuilt, so the line goes on the current instance.
-            SetActionStatus("ActionImportConfig", AppContext.AppLang.SettingsConfigImportFailed);
+            ShowResetStatus(AppContext.AppLang.SettingsConfigImportFailed, isError: true);
         }
     }
 

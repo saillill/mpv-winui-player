@@ -34,10 +34,10 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Append-only or self-declared history: its paths are correct as history.
-EXCLUDE_DOCS = {
-    "history-filtering-log.md",
-}
+# No exclusions: every document under docs/ is current-tree only, so every path it
+# cites must exist in a clean checkout. An exclusion naming a deleted file would
+# keep the set non-empty while protecting nothing.
+EXCLUDE_DOCS: set[str] = set()
 
 CITATION = re.compile(
     r"(?:^|[\s`'\"(])((?:tools|docs|src|tests|data)/[A-Za-z0-9_./\\-]+"
@@ -49,7 +49,7 @@ CITATION = re.compile(
 
 
 def documents() -> list[str]:
-    """docs/*.md, README.md, src/**/README.md, data/docs/*.md.
+    """docs/**/*.md, README.md, src/**/README.md, data/docs/*.md.
 
     The same roots check-doc-freshness.py polices, so a document cannot be
     governed by one checker and ungoverned by this one.
@@ -57,9 +57,11 @@ def documents() -> list[str]:
     out: list[str] = []
     docs = os.path.join(REPO, "docs")
     if os.path.isdir(docs):
-        for name in sorted(os.listdir(docs)):
-            if name.endswith(".md") and name not in EXCLUDE_DOCS:
-                out.append(os.path.join("docs", name))
+        for root, dirs, files in os.walk(docs):
+            dirs[:] = [d for d in dirs if d not in {"bin", "obj", "node_modules"}]
+            for name in sorted(files):
+                if name.endswith(".md") and name not in EXCLUDE_DOCS:
+                    out.append(os.path.relpath(os.path.join(root, name), REPO))
     for name in ("README.md",):
         if os.path.isfile(os.path.join(REPO, name)):
             out.append(name)

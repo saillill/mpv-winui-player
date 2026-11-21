@@ -30,6 +30,8 @@ namespace mpv_winui.Domains.Playback
     public sealed partial class MpvPlayerPage
     {
         private readonly NamedPlaylistStore _playlistStore = new();
+        private string? _namedPlaylistDetail;
+        private Button? _namedPlaylistTrigger;
 
         /// <summary>Glyph for a row's own icon, shared by every row.</summary>
         private static readonly string PlaylistRowGlyph = "\uE8FD";
@@ -55,13 +57,6 @@ namespace mpv_winui.Domains.Playback
             UpdatePlaylistsVisibility();
         }
 
-        /// <summary>
-        /// One row: icon, name, entry count, play, and an overflow menu.
-        ///
-        /// The row itself is not clickable. A list has two things you can do to
-        /// it and neither is "open", so a click target would have to guess; the
-        /// reference puts the verbs on the row.
-        /// </summary>
         private UIElement BuildPlaylistRow(NamedPlaylist list)
         {
             var lang = AppContext.AppLang;
@@ -89,16 +84,25 @@ namespace mpv_winui.Domains.Playback
             Grid.SetColumn(icon, 0);
             row.Children.Add(icon);
 
-            var label = new TextBlock
+            var open = new Button
             {
-                Text = list.Name,
-                Style = (Style)Application.Current.Resources["BodyTextBlockStyle"],
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
+                Content = new TextBlock
+                {
+                    Text = list.Name,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Style = (Style)Application.Current.Resources["MpvPageActionButtonStyle"],
             };
-
-            Grid.SetColumn(label, 1);
-            row.Children.Add(label);
+            AutomationProperties.SetName(open, list.Name);
+            AutomationProperties.SetAutomationId(open, $"PlaylistOpen_{list.Name}");
+            ToolTipService.SetToolTip(open, lang.Open);
+            open.Click += (_, _) => OpenNamedPlaylistDetails(list.Name, open);
+            Grid.SetColumn(open, 1);
+            row.Children.Add(open);
 
             // "12 items" - the count is the one fact a list has before you open
             // it, and it is what tells an empty list from a typo.
@@ -173,6 +177,53 @@ namespace mpv_winui.Domains.Playback
             row.Children.Add(verbs);
 
             return row;
+        }
+
+        private void OpenNamedPlaylistDetails(string name, Button trigger)
+        {
+            var lang = AppContext.AppLang;
+            var paths = _playlistStore.Read(name);
+            _namedPlaylistDetail = name;
+            _namedPlaylistTrigger = trigger;
+            SavedPlaylistTitle.Text = name;
+            SavedPlaylistView.ItemsSource = paths.Select(path => new PlaylistItem(null, path)).ToArray();
+            AutomationProperties.SetName(SavedPlaylistView, name);
+            var backLabel = lang.LibraryPlaylists;
+            AutomationProperties.SetName(SavedPlaylistBackButton, backLabel);
+            ToolTipService.SetToolTip(SavedPlaylistBackButton, backLabel);
+            SavedPlaylistPlayButton.Content = lang.PlaylistPlay;
+            SavedPlaylistPlayButton.IsEnabled = paths.Count > 0;
+            SavedPlaylistEmpty.Text = string.Format(lang.PlaylistItemCount, paths.Count);
+            SavedPlaylistEmpty.Visibility = paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdatePlaylistsVisibility();
+            SavedPlaylistBackButton.Focus(FocusState.Programmatic);
+        }
+
+        private void SavedPlaylistBack_Click(object sender, RoutedEventArgs e)
+        {
+            var trigger = _namedPlaylistTrigger;
+            ClearNamedPlaylistDetails();
+            UpdatePlaylistsVisibility();
+            trigger?.Focus(FocusState.Programmatic);
+        }
+
+        private void SavedPlaylistPlay_Click(object sender, RoutedEventArgs e)
+        {
+            if (_namedPlaylistDetail is { } name)
+            {
+                PlayNamedPlaylist(name);
+            }
+        }
+
+        private void ClearNamedPlaylistDetails()
+        {
+            if (_namedPlaylistDetail is null)
+            {
+                return;
+            }
+            _namedPlaylistDetail = null;
+            _namedPlaylistTrigger = null;
+            SavedPlaylistView.ItemsSource = null;
         }
 
         /// <summary>

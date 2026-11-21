@@ -9,12 +9,13 @@
 
     <Grid VerticalAlignment="Center" ColumnSpacing="{StaticResource MpvSpaceS}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="InputColumn" Width="260" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <TextBox
             x:Name="CustomInput"
             Grid.Column="0"
+            Width="{StaticResource MpvSettingsCustomChoiceWidth}"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
             Visibility="Collapsed"

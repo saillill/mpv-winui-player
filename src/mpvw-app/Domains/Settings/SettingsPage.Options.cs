@@ -108,13 +108,6 @@ private List<Option> BuildSettings()
 
         options.AddRange(BuildShortcutOptions(shortcuts));
 
-        // The schema-generated rows. 548 mpv options that no hand-written
-        // row covers, one Option each, built by GeneratedOptions.cs. They
-        // arrive with Category, Section and AdvancedSection already set --
-        // the generator knows the group, not us -- so they only need to be
-        // in the list before the sectionMap pass below resolves SectionId.
-        options.AddRange(BuildGeneratedOptions());
-
         // The overview carries the sections people tune regularly;
         // fine-grained, seldom-batch-adjusted sections (decoding details,
         // GPU internals, HDR/color math, OSD look, screenshot quality, ...)

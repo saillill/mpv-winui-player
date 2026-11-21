@@ -97,6 +97,7 @@ internal static class ControlBarAdaptiveLayout
             // --- Minimal only: the right group gives up its least-used icons
             // so that More plus two icons is the whole right region. ---
             ["aspect"] = ControlBarTier.Minimal,
+            ["music-lyrics"] = ControlBarTier.Minimal,
         };
 
     /// <summary>
@@ -129,6 +130,7 @@ internal static class ControlBarAdaptiveLayout
         ("previous", false),
         ("next", false),
         ("fullwindow", true),
+        ("music-lyrics", false),
     ];
 
     /// <summary>Every control id the adaptive layout can hide (used by the overflow menu).</summary>
@@ -207,10 +209,18 @@ internal static class ControlBarAdaptiveLayout
     /// keeps on the bar, and a control the user hid on purpose is never offered
     /// back by the menu. Either way the button appeared with nothing behind it.
     /// </summary>
-    public static bool HasOverflowContent(ControlBarTier tier, IReadOnlySet<string> userHidden)
+    public static bool HasOverflowContent(
+        ControlBarTier tier,
+        IReadOnlySet<string> userHidden,
+        Func<string, bool>? isAvailable = null)
     {
         foreach (var (id, respectsUserHide) in OverflowEntries)
         {
+            if (isAvailable is not null && !isAvailable(id))
+            {
+                continue;
+            }
+
             // Already on the bar: the menu does not repeat it.
             if (IsVisible(id, tier, userHidden))
             {

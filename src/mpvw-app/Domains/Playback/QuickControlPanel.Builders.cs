@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Infrastructure.Common.View;
 using System;
+using System.Linq;
 
 namespace mpv_winui.Domains.Playback;
 
@@ -16,6 +17,11 @@ public sealed partial class QuickControlPanel
 {
     /// <summary>Bundled Fluent icon font (verified codepoints, see QuickControlPanel.xaml).</summary>
     internal static readonly FontFamily PanelIconFont = new(IconFonts.FluentSystemIconsUri);
+
+    private static string UnknownLabel => AppContext.AppLang.UnknownValue;
+
+    private FieldReadResult<string> ReadFilterChain(string property) =>
+        ReadProperty(MediaPlayer, property, raw => FieldReadResult<string>.Known(raw));
 
     /// <summary>
     /// The ten frequencies the equalizer really has.
@@ -75,7 +81,7 @@ public sealed partial class QuickControlPanel
     /// diverges when it is written twice. The label falls back to the device
     /// name because mpv reports an empty description for some endpoints.
     /// </summary>
-    private ComboBox PanelAudioDeviceSelector()
+    private ComboBox PanelAudioDeviceSelector(ControlDescriptor<string> field)
     {
         var box = new ComboBox
         {
@@ -83,7 +89,12 @@ public sealed partial class QuickControlPanel
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = AppContext.AppLang.SettingsAudioDevice,
         };
-        AutomationProperties.SetName(box, AppContext.AppLang.SettingsAudioDevice);
+        box.Items.Add(new ComboBoxItem
+        {
+            Content = AppContext.AppLang.OptionValueAuto,
+            Tag = "auto",
+        });
+
         var devices = AppContext.GetAudioDevices?.Invoke();
         if (devices is not null)
         {
@@ -93,14 +104,8 @@ public sealed partial class QuickControlPanel
                 box.Items.Add(new ComboBoxItem { Content = label, Tag = device.Name });
             }
         }
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedItem is ComboBoxItem { Tag: string name })
-            {
-                MediaPlayer?.Command("set", "audio-device", name);
-            }
-        };
-        return box;
+
+        return BindChoice(box, AppContext.AppLang.SettingsAudioDevice, field);
     }
 
     /// <summary>
@@ -139,56 +144,59 @@ public sealed partial class QuickControlPanel
         {
             MinWidth = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            PlaceholderText = AppContext.AppLang.PanelPresetFont,
         };
-        AutomationProperties.SetName(box, AppContext.AppLang.PanelPresetFont);
+        _panelEqPreset = box;
+        var label = AppContext.AppLang.PanelPresetFont;
+        DescribeField(box, label, mpv_winui.Domains.MpvConf.MpvConfOverrides.IsUserOwned("af"));
         foreach (var preset in EqPresets)
         {
             box.Items.Add(new ComboBoxItem { Content = EqPresetLabel(preset.Id), Tag = preset.Gains });
         }
+
+        var custom = new ComboBoxItem { Content = AppContext.AppLang.OptionValueCustom };
+        box.Items.Add(custom);
+        RefreshPanelEqualizer();
         box.SelectionChanged += (_, _) =>
         {
-            if (box.SelectedItem is ComboBoxItem { Tag: double[] gains })
+            if (!PanelUpdating && box.SelectedItem is ComboBoxItem { Tag: double[] gains })
             {
-                ApplyPanelPreset(gains);
+                ChangePanelEqualizer(live => new EqualizerState(live.Preamp, gains));
             }
         };
         return box;
     }
 
-    /// <summary>
-    /// The ten vertical band sliders, one per superequalizer band.
-    ///
-    /// Also shared, for the same reason as the preset list: the two pages
-    /// must move the same gains. Each slider writes straight into EqGains and
-    /// asks the bar to rebuild the filter, so there is one copy of the state
-    /// no matter which page is open.
-    /// </summary>
     private Grid PanelEqBandGrid()
     {
+        var read = ReadEqualizer(MediaPlayer, "af");
         var bands = EqualizerBands;
         bands.Clear();
+        var grid = new Grid();
         for (var i = 0; i < EqBandLabels.Length; i++)
         {
             var index = i;
-            var band = new EqualizerBand(EqBandLabels[i], EqGains[i]);
+            var band = new EqualizerBand(EqBandLabels[i], read.IsKnown ? read.Value.Gains[i] : 0, read.IsKnown);
             band.ValueChanged += value =>
             {
-                EqGains[index] = value;
-                ApplyEqualizer?.Invoke();
+                if (!PanelUpdating)
+                {
+                    ChangePanelEqualizer(live =>
+                    {
+                        var gains = live.Gains.ToArray();
+                        gains[index] = value;
+                        return new EqualizerState(live.Preamp, gains);
+                    });
+                }
             };
             bands.Add(band);
-        }
-        var grid = new Grid();
-        for (var i = 0; i < bands.Count; i++)
-        {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var cell = new ContentControl
             {
-                Content = bands[i],
+                Content = band,
                 ContentTemplate = (DataTemplate)Resources["EqualizerBandTemplate"],
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
+                IsEnabled = read.IsKnown,
             };
             Grid.SetColumn(cell, i);
             grid.Children.Add(cell);
@@ -196,17 +204,74 @@ public sealed partial class QuickControlPanel
         return grid;
     }
 
-    private Border PanelOptionCard(UIElement content) => new()
+    private ComboBox? _panelEqPreset;
+
+    private void ChangePanelEqualizer(Func<EqualizerState, EqualizerState> edit)
+    {
+        WriteEqualizer(MediaPlayer, edit);
+        RefreshPanelEqualizer();
+    }
+
+    private void RefreshPanelEqualizer()
+    {
+        var read = ReadEqualizer(MediaPlayer, "af");
+        var wasUpdating = PanelUpdating;
+        PanelUpdating = true;
+        try
+        {
+            if (_panelEqPreset is { } box)
+            {
+                box.IsEnabled = read.IsKnown;
+                box.PlaceholderText = UnknownLabel;
+                var index = read.IsKnown
+                    ? Array.FindIndex(EqPresets, preset => read.Value.GainsEqual(preset.Gains))
+                    : -1;
+                box.SelectedIndex = !read.IsKnown ? -1 : index < 0 ? EqPresets.Length : index;
+            }
+            for (var i = 0; i < EqualizerBands.Count; i++)
+            {
+                EqualizerBands[i].UpdateFromPlayer(read.IsKnown ? read.Value.Gains[i] : 0, read.IsKnown);
+            }
+        }
+        finally
+        {
+            PanelUpdating = wasUpdating;
+        }
+    }
+
+    internal static FieldReadResult<EqualizerState> ReadEqualizer(mpv_winrt.MpvPlayer? player, string property) =>
+        ReadProperty(player, property, raw => FieldReadResult<EqualizerState>.Known(EqualizerState.Parse(raw)));
+
+    internal static void WriteEqualizer(mpv_winrt.MpvPlayer? player, Func<EqualizerState, EqualizerState?> edit)
+    {
+        if (player is not null && player.TryGetPropertyString("af", out var live))
+        {
+            player.TrySetFileOption("af", EqualizerState.UpdateChain(live, edit(EqualizerState.Parse(live))));
+        }
+    }
+
+    private static Border PanelGroup(params UIElement[] controls)
+    {
+        var rows = new StackPanel { Spacing = PopupMetric("MpvSpaceCompact") };
+        foreach (var control in controls)
+        {
+            rows.Children.Add(control);
+        }
+        return PanelOptionCard(rows);
+    }
+
+    private static Border PanelOptionCard(UIElement content) => new()
     {
         // Narrow horizontal cards: tighter vertical padding keeps single-row
         // controls (slider + value + reset) snug without clipping the slider.
-        MinHeight = 40,
+        MinHeight = PopupMetric("MpvPopupRowMinHeight"),
         Padding = (Thickness)Application.Current.Resources["MpvPopupContentPadding"],
         Style = (Style)Application.Current.Resources["MpvCardStyle"],
         Child = content,
     };
 
-    private static Button PanelIconButton(string label, string glyph, Action click)
+    private static Button PanelIconButton(
+        string label, string glyph, Action click, bool configOwned = false, bool isKnown = true)
     {
         var button = new Button
         {
@@ -217,22 +282,42 @@ public sealed partial class QuickControlPanel
                 Children =
                 {
                     new FontIcon { Glyph = glyph, FontSize = PopupMetric("MpvPopupIconSize"), FontFamily = PanelIconFont },
-                    new TextBlock { Text = label, FontSize = PopupMetric("MpvPopupLabelFontSize"), VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock
+                    {
+                        Text = FieldLabel(isKnown ? label : $"{label} · {UnknownLabel}", configOwned),
+                        FontSize = PopupMetric("MpvPopupLabelFontSize"),
+                        TextWrapping = TextWrapping.Wrap,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
                 },
             },
             MinHeight = 40,
             MinWidth = 88,
             Padding = new Thickness(10, 4, 10, 4),
             CornerRadius = new CornerRadius(6),
+            IsEnabled = isKnown,
         };
-        AutomationProperties.SetName(button, label);
+        DescribeField(button, label, configOwned);
         button.Click += (_, _) => click();
         return button;
     }
 
-    /// <summary>Large toggle button that fills with the accent color when checked.</summary>
-    private static ToggleButton PanelToggleButton(string label, string glyph, Action<bool> onChange)
+    /// <summary>
+    /// Apply the initial state before attaching the write handlers.
+    /// A readback updates the same toggle for pointer, keyboard and UI Automation.
+    /// </summary>
+    private ToggleButton PanelToggleButton(
+        string label,
+        string glyph,
+        ControlDescriptor<bool> field,
+        Action? refreshGroup = null)
     {
+        var caption = new TextBlock
+        {
+            FontSize = PopupMetric("MpvPopupLabelFontSize"),
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         var button = new ToggleButton
         {
             Content = new StackPanel
@@ -242,7 +327,7 @@ public sealed partial class QuickControlPanel
                 Children =
                 {
                     new FontIcon { Glyph = glyph, FontSize = PopupMetric("MpvPopupIconSize"), FontFamily = PanelIconFont },
-                    new TextBlock { Text = label, FontSize = PopupMetric("MpvPopupLabelFontSize"), VerticalAlignment = VerticalAlignment.Center },
+                    caption,
                 },
             },
             MinHeight = 40,
@@ -250,22 +335,41 @@ public sealed partial class QuickControlPanel
             Padding = new Thickness(10, 4, 10, 4),
             CornerRadius = new CornerRadius(6),
         };
-        AutomationProperties.SetName(button, label);
-        var accent = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
-        var white = new SolidColorBrush(Microsoft.UI.Colors.White);
-        button.Checked += (_, _) =>
+        var configOwned = field.IsMpvConfManaged();
+        DescribeField(button, label, configOwned);
+        RefreshToggle(button, field.CurrentValue);
+        void OnToggle(object sender, RoutedEventArgs args)
         {
-            button.Background = accent;
-            button.Foreground = white;
-            onChange(true);
-        };
-        button.Unchecked += (_, _) =>
-        {
-            button.ClearValue(Control.BackgroundProperty);
-            button.ClearValue(Control.ForegroundProperty);
-            onChange(false);
-        };
+            if (PanelUpdating)
+            {
+                return;
+            }
+            PanelUpdating = true;
+            try
+            {
+                field.SetCommand(button.IsChecked == true);
+                RefreshToggle(button, field.CurrentValue);
+                refreshGroup?.Invoke();
+            }
+            finally
+            {
+                PanelUpdating = false;
+            }
+        }
+        button.Checked += OnToggle;
+        button.Unchecked += OnToggle;
         return button;
+    }
+
+    private static void RefreshToggle(ToggleButton button, FieldReadResult<bool> current)
+    {
+        button.IsEnabled = current.IsKnown;
+        button.IsChecked = current.IsKnown ? current.Value : null;
+        var caption = (TextBlock)((StackPanel)button.Content).Children[1];
+        var label = FieldLabel(AutomationProperties.GetName(button), !string.IsNullOrEmpty(AutomationProperties.GetHelpText(button)));
+        caption.Text = current.IsKnown
+            ? current.Value ? $"✓ {label}" : label
+            : $"{label} · {UnknownLabel}";
     }
 
     /// <summary>Lays buttons out in equal-width columns that fill the card.</summary>
@@ -337,44 +441,30 @@ public sealed partial class QuickControlPanel
         return grid;
     }
 
-    private Slider PanelPropertySlider(string property, double min, double max, double step, string? automationName = null, Action<double>? onChanged = null, double? initial = null)
-    {
-        // Natural height: forcing 20px clipped the slider template's lower
-        // half inside the card (user-reported cut).
-        //
-        // The value is set BEFORE the handler is attached, and that ordering is
-        // the whole point: a Slider starts at 0, so a range that does not
-        // contain 0 clamps the moment Minimum is assigned, which raised
-        // ValueChanged and wrote the clamped value to mpv. Opening the music
-        // panel set speed to 0.5 and played the track at half speed.
-        var slider = new Slider { Minimum = min, Maximum = max, StepFrequency = step };
-        slider.Value = Math.Clamp(initial ?? min, min, max);
-        // WinUI reads the track thickness from SliderTrackThemeHeight.
-        slider.Resources["SliderTrackThemeHeight"] = 8.0;
-        if (!string.IsNullOrEmpty(automationName))
-        {
-            AutomationProperties.SetName(slider, automationName);
-        }
-        slider.ValueChanged += (_, _) =>
-        {
-            if (PanelUpdating)
-            {
-                return;
-            }
-            var value = slider.Value;
-            MediaPlayer?.Command("set", property, value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture));
-            onChanged?.Invoke(value);
-        };
-        return slider;
-    }
-
     /// <summary>
-    /// Horizontal slider row: label | slider | live value | reset. The fixed
-    /// label column keeps every slider at the same start x and width.
+    /// Horizontal slider row backed by one mpv property: label | slider | live
+    /// value | reset. The neutral value is explicit because zero is not the
+    /// neutral value for speed or subtitle position.
     /// </summary>
-    private Grid PanelSliderRow(string label, string property, double min, double max, double step, Action<double>? onChanged = null, double? initial = null)
+    private static Grid PanelSliderRow(
+        string label,
+        ControlDescriptor<double> field,
+        double min,
+        double max,
+        double step)
     {
-        var slider = PanelPropertySlider(property, min, max, step, label, onChanged, initial);
+        var slider = new Slider
+        {
+            Minimum = min,
+            Maximum = max,
+            StepFrequency = step,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        slider.Resources["SliderTrackThemeHeight"] = PopupMetric("MpvSpaceS");
+        var configOwned = field.IsMpvConfManaged();
+        DescribeField(slider, label, configOwned);
+
         var value = new TextBlock
         {
             FontSize = PopupMetric("MpvPopupCaptionFontSize"),
@@ -382,41 +472,65 @@ public sealed partial class QuickControlPanel
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        value.Text = FormatSliderValue(slider.Value);
-        slider.ValueChanged += (_, _) =>
-            value.Text = FormatSliderValue(slider.Value);
 
         var reset = new Button
         {
             Content = new FontIcon
             {
                 Glyph = "\uE777",
-                FontSize = 12,
+                FontSize = PopupMetric("MpvPopupLabelFontSize"),
                 FontFamily = PanelIconFont,
             },
-            Width = 26,
-            Height = 26,
+            Width = PopupMetric("MpvPopupResetButtonSize"),
+            Height = PopupMetric("MpvPopupResetButtonSize"),
             MinWidth = 0,
             MinHeight = 0,
-            Padding = new Thickness(2),
+            Padding = new Thickness(PopupMetric("MpvSpaceXxs")),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        AutomationProperties.SetName(reset, AppContext.AppLang.Reset);
-        ToolTipService.SetToolTip(reset, AppContext.AppLang.Reset);
-        reset.Click += (_, _) =>
+        var resetLabel = ResetFieldLabel(label);
+        AutomationProperties.SetName(reset, resetLabel);
+        ToolTipService.SetToolTip(reset, resetLabel);
+
+        void Refresh()
         {
-            PanelUpdating = true;
+            var current = field.CurrentValue;
+            value.Text = current.IsKnown ? ControlValueCodec.FormatNumber(current.Value) : UnknownLabel;
+            slider.Visibility = current.IsKnown ? Visibility.Visible : Visibility.Collapsed;
+            reset.IsEnabled = current.IsKnown && field.NeutralValue.IsKnown;
+            if (current.IsKnown)
+            {
+                slider.Minimum = Math.Min(min, current.Value);
+                slider.Maximum = Math.Max(max, current.Value);
+                slider.Value = current.Value;
+            }
+        }
+
+        var updating = false;
+        void WriteAndRefresh(Action write)
+        {
+            updating = true;
             try
             {
-                slider.Value = 0;
+                write();
+                Refresh();
             }
             finally
             {
-                PanelUpdating = false;
+                updating = false;
             }
-            MediaPlayer?.Command("set", property, "0");
-            onChanged?.Invoke(0);
+
+        }
+
+        Refresh();
+        slider.ValueChanged += (_, args) =>
+        {
+            if (!updating)
+            {
+                WriteAndRefresh(() => field.SetCommand(args.NewValue));
+            }
         };
+        reset.Click += (_, _) => WriteAndRefresh(field.ResetCommand);
 
         var sliderArea = new Grid
         {
@@ -427,20 +541,42 @@ public sealed partial class QuickControlPanel
         sliderArea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         sliderArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         sliderArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        slider.HorizontalAlignment = HorizontalAlignment.Stretch;
-        slider.VerticalAlignment = VerticalAlignment.Center;
         sliderArea.Children.Add(slider);
         Grid.SetColumn(value, 1);
         sliderArea.Children.Add(value);
         Grid.SetColumn(reset, 2);
         sliderArea.Children.Add(reset);
-        return PanelSection(label, sliderArea);
+        return PanelSection(FieldLabel(label, configOwned), sliderArea);
     }
 
-    /// <summary>Formats a slider value, normalizing negative zero to "0".</summary>
-    private static string FormatSliderValue(double value) =>
-        value == 0d
-            ? "0"
-            : value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    private static string ResetFieldLabel(string label) =>
+        string.Format(AppContext.AppLang.ResetFieldFormat, label);
+
+    /// <summary>Selects an item by tag, optionally adding a live value the list did not know.</summary>
+    private static void SelectTag(ComboBox box, string? value)
+    {
+        ComboBoxItem? match = null;
+        foreach (var item in box.Items)
+        {
+            if (item is ComboBoxItem { Tag: string tag } candidate
+                && string.Equals(tag, value, StringComparison.OrdinalIgnoreCase))
+            {
+                match = candidate;
+                break;
+            }
+        }
+
+        if (match is null && value is not null)
+        {
+            match = new ComboBoxItem { Content = value, Tag = value };
+            box.Items.Add(match);
+        }
+
+        box.SelectedItem = match;
+        if (match is null)
+        {
+            box.SelectedIndex = -1;
+        }
+    }
 
 }

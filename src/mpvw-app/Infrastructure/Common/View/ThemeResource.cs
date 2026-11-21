@@ -31,7 +31,7 @@ public static class ThemeResource
     /// resolved here would come from a normal dictionary. A contrast user would get
     /// the shell's own grey surfaces instead of the Window colour they chose.
     /// </summary>
-    private static bool HighContrast
+    internal static bool HighContrast
     {
         get
         {

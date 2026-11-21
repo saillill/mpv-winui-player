@@ -34,7 +34,7 @@ _Avoid_: 模式、界面、view
 
 **控制栏（transport bar）**:
 横贯窗口底部的播放控制条，代码里是 `PlayerControl`，页面里的实例叫 `ShellPlayerBar`。高度是固定 token `MpvShellBarRowLength`，**不随窗口宽度缩放**。
-_Avoid_: 状态栏（代码注释里的历史叫法，已废弃）、播放条、底部栏、`ControlPanelGrid`（只是栏内一层 Grid）。代码标识符保持 `transport`。
+_Avoid_: 状态栏、播放条、底部栏、`ControlPanelGrid`（只是栏内一层 Grid）。代码标识符保持 `transport`。
 
 **控制面板（quick-control panel）**:
 从控制栏弹出的小窗，560×460，带 声音 / 画面 / 字幕 分页。它是弹层，不是控制栏的一部分。

@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Windows.AppLifecycle;
 using mpv_winui.Platform.Activation;
@@ -2285,13 +2284,26 @@ namespace mpv_winui
 
             var playing = page.CurrentPlayingEntry;
 
+            var isMusic = page.CurrentMediaIsAudio;
+
+            var artwork = playing is null ? null : page.ResolveArtwork(playing);
+
+            // A directly opened song has no library entry to resolve a thumbnail
+            // from, but the music page already decoded its embedded cover. Prefer
+            // that live picture so Home is not left showing a fallback glyph beside
+            // a track whose sleeve is visibly loaded behind it.
+            if (isMusic)
+            {
+                artwork = page.CurrentArtwork ?? artwork;
+            }
+
             // The page resolves the picture, not the bar: the cover cache lives there.
             PlayerBar.UpdatePlayingPeek(
                 playing,
                 browsing,
-                page.IsMusicSection,
+                isMusic,
                 page.CurrentMediaTitle,
-                playing is null ? null : page.ResolveArtwork(playing));
+                artwork);
         }
 
 
@@ -2613,7 +2625,7 @@ namespace mpv_winui
         }
 
         private SettingsWindow? _settingsWindow;
-        public void OpenSettingWindow()
+        public void OpenSettingWindow(bool showPlaybackDefaults = false)
         {
             if (null == _settingsWindow)
             {
@@ -2629,6 +2641,10 @@ namespace mpv_winui
                 (int)(size.Width * 0.8),
                 (int)(size.Height * 0.8));
             _settingsWindow?.MoveAndResize(rect);
+            if (showPlaybackDefaults)
+            {
+                _settingsWindow?.ShowPlaybackDefaults();
+            }
             _settingsWindow?.ShowWindow();
         }
 

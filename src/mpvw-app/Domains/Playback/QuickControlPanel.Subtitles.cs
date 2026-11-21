@@ -1,7 +1,7 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using System.Collections.Generic;
 
 namespace mpv_winui.Domains.Playback;
 
@@ -13,51 +13,95 @@ public sealed partial class QuickControlPanel
     private void BuildPanelSubtitles(StackPanel root)
     {
         var lang = AppContext.AppLang;
+        var fontField = ChoiceOption("sub-font", "sans-serif");
+        var currentFont = fontField.CurrentValue;
+        var fonts = new List<string>
+        {
+            "sans-serif", "Segoe UI", "Microsoft YaHei", "SimSun", "DengXian",
+            "SimHei", "Consolas", "Source Han Sans SC", "LXGW WenKai Mono Lite",
+        };
+        if (currentFont.IsKnown && !fonts.Contains(currentFont.Value))
+        {
+            fonts.Add(currentFont.Value);
+        }
 
         _panelFontBox = new ComboBox
         {
             IsEditable = true,
             MinWidth = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Text = "Segoe UI",
-            ItemsSource = new[]
-            {
-                "sans-serif", "Segoe UI", "Microsoft YaHei", "SimSun", "DengXian",
-                "SimHei", "Consolas", "Source Han Sans SC", "LXGW WenKai Mono Lite",
-            },
+            IsEnabled = currentFont.IsKnown,
+            ItemsSource = fonts,
+            SelectedItem = currentFont.IsKnown ? currentFont.Value : null,
+            PlaceholderText = currentFont.IsKnown ? string.Empty : UnknownLabel,
         };
-        AutomationProperties.SetName(_panelFontBox, lang.SettingsSubFont);
-        _panelFontBox.SelectionChanged += (_, _) =>
+        DescribeField(_panelFontBox, lang.SettingsSubFont, fontField.IsMpvConfManaged());
+        void SetFont(string? font)
         {
-            if (PanelUpdating)
+            if (!PanelUpdating && !string.IsNullOrWhiteSpace(font))
             {
-                return;
+                fontField.SetCommand(font);
+                var live = fontField.CurrentValue;
+                PanelUpdating = true;
+                try
+                {
+                    if (live.IsKnown && !fonts.Contains(live.Value))
+                    {
+                        fonts.Add(live.Value);
+                        _panelFontBox.ItemsSource = null;
+                        _panelFontBox.ItemsSource = fonts;
+                    }
+                    _panelFontBox.SelectedItem = live.IsKnown ? live.Value : null;
+                    _panelFontBox.Text = live.IsKnown ? live.Value : string.Empty;
+                    _panelFontBox.PlaceholderText = live.IsKnown ? string.Empty : UnknownLabel;
+                    _panelFontBox.IsEnabled = live.IsKnown;
+                }
+                finally
+                {
+                    PanelUpdating = false;
+                }
             }
-            var font = (_panelFontBox.SelectedItem as string) ?? _panelFontBox.Text;
-            if (!string.IsNullOrWhiteSpace(font))
-            {
-                MediaPlayer?.Command("set", "sub-font", font);
-            }
+        }
+        _panelFontBox.SelectionChanged += (_, _) =>
+            SetFont(_panelFontBox.SelectedItem as string);
+        _panelFontBox.TextSubmitted += (_, args) =>
+        {
+            args.Handled = true;
+            SetFont(args.Text);
         };
 
+        var sizeField = NumberOption("sub-font-size", 42);
+        var currentSize = sizeField.CurrentValue;
         var sizeBox = new NumberBox
         {
             Minimum = 1,
-            Maximum = 200,
-            Value = AppContext.AppSetting.SubFontSize,
+            Maximum = currentSize.IsKnown ? Math.Max(200, currentSize.Value) : 200,
+            Value = currentSize.IsKnown ? currentSize.Value : double.NaN,
+            IsEnabled = currentSize.IsKnown,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
             Width = 110,
+            PlaceholderText = currentSize.IsKnown ? string.Empty : UnknownLabel,
         };
-        AutomationProperties.SetName(sizeBox, lang.SettingsSubFontSize);
+        DescribeField(sizeBox, lang.SettingsSubFontSize, sizeField.IsMpvConfManaged());
         sizeBox.ValueChanged += (_, _) =>
         {
             if (PanelUpdating || double.IsNaN(sizeBox.Value))
             {
                 return;
             }
-            var value = (int)Math.Round(sizeBox.Value);
-            AppContext.AppSetting.SubFontSize = value;
-            MediaPlayer?.Command("set", "sub-font-size", value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            sizeField.SetCommand(sizeBox.Value);
+            var live = sizeField.CurrentValue;
+            PanelUpdating = true;
+            try
+            {
+                sizeBox.Value = live.IsKnown ? live.Value : double.NaN;
+                sizeBox.IsEnabled = live.IsKnown;
+                sizeBox.PlaceholderText = live.IsKnown ? string.Empty : UnknownLabel;
+            }
+            finally
+            {
+                PanelUpdating = false;
+            }
         };
 
         var fontRow = new Grid { ColumnSpacing = PopupMetric("MpvSpaceS") };
@@ -67,58 +111,55 @@ public sealed partial class QuickControlPanel
         Grid.SetColumn(sizeBox, 1);
         fontRow.Children.Add(sizeBox);
 
-        // Bold / italic / position reset stay on their own row, placed right
-        // under the font card so the subtitle style controls are still
-        // grouped with the font itself.
-        var bold = PanelToggleButton(lang.SettingsSubBold, "\uE8D4",
-            on => MediaPlayer?.Command("set", "sub-bold", on ? "yes" : "no"));
-        var italic = PanelToggleButton(lang.SettingsSubItalic, "\uE8DB",
-            on => MediaPlayer?.Command("set", "sub-italic", on ? "yes" : "no"));
-        var resetPos = PanelIconButton(lang.Reset, "\uE777", () =>
+        var bold = PanelToggleButton(
+            lang.SettingsSubBold,
+            "\uE8D4",
+            BooleanOption("sub-bold"));
+        var italic = PanelToggleButton(
+            lang.SettingsSubItalic,
+            "\uE8DB",
+            BooleanOption("sub-italic"));
+        var position = NumberOption("sub-pos", QuickControlDefaults.SubtitlePosition);
+        var margin = NumberOption("sub-margin-x", QuickControlDefaults.SubtitleMarginX);
+        var positionOwned = position.IsMpvConfManaged();
+        var marginOwned = margin.IsMpvConfManaged();
+        var positionKnown = position.CurrentValue.IsKnown;
+        var marginKnown = margin.CurrentValue.IsKnown;
+        var resetPos = PanelIconButton(ResetFieldLabel(lang.SettingsSubPos), "\uE777", () =>
         {
-            MediaPlayer?.Command("set", "sub-pos", "0");
-            MediaPlayer?.Command("set", "sub-margin-x", "0");
-        });
-        root.Children.Add(PanelOptionCard(PanelSection(lang.SettingsSubFont, fontRow)));
+            position.ResetCommand();
+            margin.ResetCommand();
+        }, positionOwned || marginOwned, positionKnown && marginKnown);
+        root.Children.Add(PanelGroup(PanelSection(
+            FieldLabel(lang.SettingsSubFont, fontField.IsMpvConfManaged() || sizeField.IsMpvConfManaged()), fontRow),
+            PanelButtonRow(bold, italic)));
 
-        var styleRow = new StackPanel
+        root.Children.Add(PanelOptionCard(PanelSliderRow(
+            lang.SettingsSubDelay, NumberOption("sub-delay", QuickControlDefaults.SubDelay), -10, 10, 0.1)));
+
+        Button PadButton(string glyph, string name, Action click, bool configOwned, bool isKnown)
         {
-            Spacing = PopupMetric("MpvSpaceS"),
-            Margin = new Thickness(0, 8, 0, 8),
-            VerticalAlignment = VerticalAlignment.Top,
-        };
-        styleRow.Children.Add(PanelButtonRow(bold, italic, resetPos));
-        root.Children.Add(PanelOptionCard(styleRow));
-
-        var slower = new Button { Content = lang.PanelSlower, MinWidth = 72 };
-        slower.Click += (_, _) => MediaPlayer?.Command("add", "sub-delay", "0.25");
-        var normal = new Button { Content = lang.PanelNormal, MinWidth = 72 };
-        normal.Click += (_, _) => MediaPlayer?.Command("set", "sub-delay", "0");
-        var faster = new Button { Content = lang.PanelFaster, MinWidth = 72 };
-        faster.Click += (_, _) => MediaPlayer?.Command("add", "sub-delay", "-0.25");
-        root.Children.Add(PanelOptionCard(PanelSection(lang.PanelSync, PanelButtonRow(slower, normal, faster))));
-
-        Button PadButton(string glyph, string name, Action click)
-        {
+            var size = PopupMetric("MpvPopupPositionButtonSize");
             var b = new Button
             {
                 Content = new FontIcon { Glyph = glyph, FontSize = PopupMetric("MpvPopupIconSize"), FontFamily = PanelIconFont },
-                Width = 40,
-                Height = 40,
+                Width = size,
+                Height = size,
                 MinWidth = 0,
                 MinHeight = 0,
-                Padding = new Thickness(4),
+                Padding = new Thickness(PopupMetric("MpvSpaceXs")),
+                IsEnabled = isKnown,
             };
-            AutomationProperties.SetName(b, name);
-            ToolTipService.SetToolTip(b, name);
+            DescribeField(b, name, configOwned);
             b.Click += (_, _) => click();
             return b;
         }
 
+        var padSize = 3 * PopupMetric("MpvPopupPositionButtonSize");
         var pad = new Grid
         {
-            Width = 120,
-            Height = 120,
+            Width = padSize,
+            Height = padSize,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -130,10 +171,10 @@ public sealed partial class QuickControlPanel
         {
             pad.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         }
-        var up = PadButton("\uF19C", lang.PanelMoveUp, () => MediaPlayer?.Command("add", "sub-pos", "-1"));
-        var down = PadButton("\uF149", lang.PanelMoveDown, () => MediaPlayer?.Command("add", "sub-pos", "1"));
-        var left = PadButton("\uF15C", lang.PanelMoveLeft, () => MediaPlayer?.Command("add", "sub-margin-x", "-5"));
-        var right = PadButton("\uF182", lang.PanelMoveRight, () => MediaPlayer?.Command("add", "sub-margin-x", "5"));
+        var up = PadButton("\uF19C", lang.PanelMoveUp, () => AdjustFileNumber(position, -1), positionOwned, positionKnown);
+        var down = PadButton("\uF149", lang.PanelMoveDown, () => AdjustFileNumber(position, 1), positionOwned, positionKnown);
+        var left = PadButton("\uF15C", lang.PanelMoveLeft, () => AdjustFileNumber(margin, -5), marginOwned, marginKnown);
+        var right = PadButton("\uF182", lang.PanelMoveRight, () => AdjustFileNumber(margin, 5), marginOwned, marginKnown);
         Grid.SetRow(up, 0);
         Grid.SetColumn(up, 1);
         Grid.SetRow(left, 1);
@@ -146,7 +187,8 @@ public sealed partial class QuickControlPanel
         pad.Children.Add(left);
         pad.Children.Add(right);
         pad.Children.Add(down);
-        root.Children.Add(PanelOptionCard(PanelSection(lang.PanelMove, pad)));
+        root.Children.Add(PanelGroup(PanelSection(FieldLabel(lang.PanelMove, positionOwned || marginOwned), pad),
+            PanelButtonRow(resetPos)));
 
     }
 }

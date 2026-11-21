@@ -111,6 +111,7 @@
           five individual packages rather than to float one of them.
         -->
         <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.5.1" />
+    <PackageReference Include="Microsoft.Graphics.Win2D" Version="1.4.0" />
         <!--
           SettingsCard, for the settings page's rows.
 

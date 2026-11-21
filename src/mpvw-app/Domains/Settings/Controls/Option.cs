@@ -75,6 +75,7 @@ public sealed class Option : INotifyPropertyChanged
 {
     public const string GroupOtherKey = "other";
     public string Key { get; set; } = string.Empty;
+    internal SettingDescriptor? Descriptor { get; set; }
 
     /// <summary>
     /// Row title. Notifies, because the settings rows now bind it directly.
@@ -140,6 +141,13 @@ public sealed class Option : INotifyPropertyChanged
         set => Set(ref _description, value);
     }
     private string? _description;
+
+    public string? CardDescription => (Warning, Description) switch
+    {
+        (null, var description) => description,
+        (var warning, null or "") => warning,
+        (var warning, var description) => $"{warning}\n{description}",
+    };
 
     /// <summary>Localized display choices. When set, takes precedence over <see cref="Options"/>.</summary>
     public IList<OptionChoice>? Choices
@@ -216,7 +224,7 @@ public sealed class Option : INotifyPropertyChanged
         get; set;
     }
 
-    /// <summary>Localized warning shown in yellow when the option may be ineffective in the current state.</summary>
+    /// <summary>Localized explanation when another setting or mpv.conf affects this option.</summary>
     public string? Warning
     {
         get => _warning;
@@ -494,6 +502,10 @@ public sealed class Option : INotifyPropertyChanged
         {
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            if (name is nameof(Warning) or nameof(Description))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardDescription)));
+            }
         }
     }
 

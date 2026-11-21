@@ -2,9 +2,8 @@
 
 默认配置**样例**，供手动复制到应用的 AppData 目录。**构建不引用这里**，删掉或改动都不影响编译。
 
-上游把这个目录叫 `data/`，README 里写作 `mpvw-app-data-sample`。本分支改名为
-`AppData/`，因为这个位置说明它是"要手动拷进 AppData 的样例"，
-而且它和 `data/`（真正被部署的配置层）内容相似、极易混淆。
+它叫 `AppData/` 而不是 `data/`：这个位置说明它是"要手动拷进 AppData 的样例"，
+而 `data/` 是真正被部署的配置层。两者内容相似，名字必须能区分开。
 
 ## 该拷到哪里
 
@@ -17,7 +16,7 @@
 | 这里的子目录 | 对应 AppData 位置 | 用途 | 本分支是否还需要手动拷 |
 | :--- | :--- | :--- | :--- |
 | `mpv-conf-editor/` | `%LOCALAPPDATA%\mpv-winui\mpv-winui\mpv-conf-editor\` | mpv.conf 编辑器的选项定义（名称、类型、说明、取值范围） | **需要** —— 见下 |
-| `mpv/` | `%LOCALAPPDATA%\mpv-winui\mpv-winui\mpv\` | 一份精简的 mpv 配置样例 | **不需要**，已被 `data/` 取代 |
+| `mpv/` | `%LOCALAPPDATA%\mpv-winui\mpv-winui\mpv\` | 一份精简的 mpv 配置样例 | **不需要**，`data/` 才是部署源 |
 | `menu.json`、`mpvw-menu.conf` | `%LOCALAPPDATA%\mpv-winui\` | 菜单样例 | 视需要 |
 
 ## 关于 `mpv-conf-editor/`（唯一仍然有用的部分）
@@ -41,7 +40,7 @@ return MpvConfSchemaService.LoadFromDirectory(definitionDirectory);
 | | `data/` | `appdata-sample/` |
 | :--- | :--- | :--- |
 | 谁在用 | 构建会打包，`ConfigDeployer` 启动时自动同步到 AppData | 无人引用，纯手动样例 |
-| 内容 | 完整的 mpv 配置 + 脚本 + 工具 | 上游早期的精简样例 |
+| 内容 | 完整的 mpv 配置 + 脚本 + 工具 | 精简样例 |
 | 改了会怎样 | 影响所有安装（自动部署并清理旧文件） | 什么都不影响 |
 
 `mpv/` 子目录是手工样例，不属于自动部署路径。`ConfigDeployer` 从 `data/` 部署并维护

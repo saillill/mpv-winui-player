@@ -294,15 +294,13 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
         if (changed)
         {
             OptionsControl.Refresh();
+            AdvancedOptionsControl.Refresh();
         }
     }
 
     private static string? ComputeWarning(Option option, AppSettings s)
     {
         var lang = AppContext.AppLang;
-        // A state-specific warning explains more than the generic config-file
-        // one, and a row has a single warning slot, so it wins. The override is
-        // still true, but restating it here would hide the actionable reason.
         var stateWarning = option.Key switch
         {
             nameof(AppSettings.Interpolation) when s.VideoSync != "display-resample" => lang.WarningInterpolationVideoSync,
@@ -321,7 +319,8 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
         };
         if (stateWarning is not null)
         {
-            return stateWarning;
+            return IsOverriddenByConfigFile(option.Key)
+                ? $"{lang.WarningOverriddenByMpvConf}\n{stateWarning}" : stateWarning;
         }
 
         // The window now persists its own values into mpv.conf, so "the file

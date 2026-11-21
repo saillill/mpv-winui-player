@@ -220,5 +220,10 @@ namespace mpv_winrt
 		event SeekEventHandler Seeked;
 		event VoConfiguredEventHandler VoConfigured;
 		event MpvLogEventHandler LogMessage;
+
+		Boolean TryGetPropertyString(String name, out String value);
+		Boolean TrySetFileOption(String name, String value);
+		Single ReadAudioOutputPeak();
+		void ResetAudioOutputMeter();
 	};
 }

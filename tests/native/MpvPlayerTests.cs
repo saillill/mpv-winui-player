@@ -25,6 +25,19 @@ namespace mpv_winrt_test
         }
 
         [Test]
+        public void PropertyReadDistinguishesAnEmptyFilterChainFromAnUnavailableProperty()
+        {
+            MpvPlayer player = new();
+            player.Initialize("", 1, 1, 30, DisplayColorKind.SDR, 60);
+            player.Command(new List<string> { "set", "af", "" });
+
+            Assert.That(player.TryGetPropertyString("af", out var chain), Is.True);
+            Assert.That(chain, Is.Empty);
+            Assert.That(player.TryGetPropertyString("mpvw-nonexistent-test-property", out _), Is.False);
+            Assert.That(player.TrySetFileOption("speed", "1.5"), Is.False);
+        }
+
+        [Test]
         public async Task ApplyCommandStringsRunsInOrderAndToleratesErrors()
         {
             MpvPlayer mpvPlayer = new();

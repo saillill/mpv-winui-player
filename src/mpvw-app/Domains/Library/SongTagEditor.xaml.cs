@@ -68,10 +68,7 @@ internal sealed partial class SongTagEditor : UserControl
             return;
         }
 
-        TitleBox.Text = tags.Title ?? string.Empty;
-        ArtistBox.Text = tags.Artist ?? string.Empty;
-        AlbumBox.Text = tags.Album ?? string.Empty;
-        AlbumArtistBox.Text = tags.AlbumArtist ?? string.Empty;
+        IdentityFields.SetValues(tags.Title, tags.Artist, tags.Album, tags.AlbumArtist);
         GenreBox.Text = tags.Genre ?? string.Empty;
         TrackBox.Text = tags.Track is { } track ? track.ToString(CultureInfo.CurrentCulture) : string.Empty;
         YearBox.Text = tags.Year is { } year ? year.ToString(CultureInfo.CurrentCulture) : string.Empty;
@@ -110,10 +107,10 @@ internal sealed partial class SongTagEditor : UserControl
 
         var lang = AppContext.AppLang;
 
-        var title = TitleBox.Text.Trim();
-        var artist = ArtistBox.Text.Trim();
-        var album = AlbumBox.Text.Trim();
-        var albumArtist = AlbumArtistBox.Text.Trim();
+        var title = IdentityFields.SongTitle;
+        var artist = IdentityFields.Artist;
+        var album = IdentityFields.Album;
+        var albumArtist = IdentityFields.AlbumArtist;
         var genre = GenreBox.Text.Trim();
 
         if (title.Length == 0)
@@ -198,10 +195,7 @@ internal sealed partial class SongTagEditor : UserControl
 
     private void SetEditable(bool editable)
     {
-        TitleBox.IsEnabled = editable;
-        ArtistBox.IsEnabled = editable;
-        AlbumBox.IsEnabled = editable;
-        AlbumArtistBox.IsEnabled = editable;
+        IdentityFields.IsEnabled = editable;
         GenreBox.IsEnabled = editable;
         TrackBox.IsEnabled = editable;
         YearBox.IsEnabled = editable;
@@ -218,10 +212,7 @@ internal sealed partial class SongTagEditor : UserControl
     {
         var lang = AppContext.AppLang;
 
-        TitleLabel.Text = lang.TagEditTitle;
-        ArtistLabel.Text = lang.TagEditArtist;
-        AlbumLabel.Text = lang.TagEditAlbum;
-        AlbumArtistLabel.Text = lang.TagEditAlbumArtist;
+        IdentityFields.Configure(required: true, showAlbumArtist: true);
         TrackLabel.Text = lang.TagEditTrack;
         GenreLabel.Text = lang.TagEditGenre;
         YearLabel.Text = lang.TagEditYear;
@@ -231,10 +222,6 @@ internal sealed partial class SongTagEditor : UserControl
 
         // The boxes carry their label's words too: a TextBox with no name is announced
         // as "edit", which tells a screen-reader user nothing about the field.
-        AutomationProperties.SetName(TitleBox, lang.TagEditTitle);
-        AutomationProperties.SetName(ArtistBox, lang.TagEditArtist);
-        AutomationProperties.SetName(AlbumBox, lang.TagEditAlbum);
-        AutomationProperties.SetName(AlbumArtistBox, lang.TagEditAlbumArtist);
         AutomationProperties.SetName(TrackBox, lang.TagEditTrack);
         AutomationProperties.SetName(GenreBox, lang.TagEditGenre);
         AutomationProperties.SetName(YearBox, lang.TagEditYear);

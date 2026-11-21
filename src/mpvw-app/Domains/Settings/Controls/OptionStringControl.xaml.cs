@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Windows.Storage.Pickers;
@@ -49,6 +50,9 @@ public sealed partial class OptionStringControl : OptionControlBase
             OpenButton.Content = mpv_winui.AppContext.AppLang.Open;
             OpenButton.Visibility = newValue.OpenFolder ? Visibility.Visible : Visibility.Collapsed;
             ResetButton.Content = mpv_winui.AppContext.AppLang.Reset;
+            var resetName = string.Format(AppContext.AppLang.ResetFieldFormat, newValue.Label);
+            AutomationProperties.SetName(ResetButton, resetName);
+            ToolTipService.SetToolTip(ResetButton, resetName);
             ResetButton.Visibility = newValue.KeyCaptureEditable ? Visibility.Visible : Visibility.Collapsed;
             InputColumn.Width = new GridLength(260);
             InputBox.IsEnabled = newValue.IsEnabled;

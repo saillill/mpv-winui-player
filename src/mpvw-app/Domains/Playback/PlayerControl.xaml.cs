@@ -365,6 +365,11 @@ namespace mpv_winui.Domains.Playback
 
             ToolTipService.SetToolTip(PiPButton, AppContext.AppLang.SettingsPiP);
 
+            ToolTipService.SetToolTip(AudioMiniButton, AppContext.AppLang.AudioMiniPlayer);
+            ToolTipService.SetToolTip(MusicQueueButton, AppContext.AppLang.Playlist);
+            ToolTipService.SetToolTip(MusicLyricsButton, AppContext.AppLang.PanelLyrics);
+            MusicQueueIcon.Data = FluentIcons.Geometry(FluentIcons.List);
+
             ToolTipService.SetToolTip(PlayPauseButton, AppContext.AppLang.Play);
 
             ToolTipService.SetToolTip(PreviousTrackButton, AppContext.AppLang.MorePreviousTrack);
@@ -472,6 +477,10 @@ namespace mpv_winui.Domains.Playback
             AutomationProperties.SetName(ZoomButton, AppContext.AppLang.MoreZoom);
 
             AutomationProperties.SetName(PiPButton, AppContext.AppLang.SettingsPiP);
+
+            AutomationProperties.SetName(AudioMiniButton, AppContext.AppLang.AudioMiniPlayer);
+            AutomationProperties.SetName(MusicQueueButton, AppContext.AppLang.Playlist);
+            AutomationProperties.SetName(MusicLyricsButton, AppContext.AppLang.PanelLyrics);
 
             AutomationProperties.SetName(FullWindowButton, AppContext.AppLang.MoreFullWindow);
 
@@ -926,6 +935,8 @@ namespace mpv_winui.Domains.Playback
 
             PiPButton.Click += OnPiPClick;
 
+            AudioMiniButton.Click += OnAudioMiniClick;
+
             AppContext.SettingChanged += OnAppSettingChanged;
 
             AppContext.LanguageChanged += OnLanguageChanged;
@@ -1048,6 +1059,8 @@ namespace mpv_winui.Domains.Playback
         {
 
             PiPButton.Click -= OnPiPClick;
+
+            AudioMiniButton.Click -= OnAudioMiniClick;
 
             RootGrid.PointerMoved -= RootGrid_PointerMoved;
 

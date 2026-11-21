@@ -23,29 +23,6 @@ using Microsoft.Windows.Storage.Pickers;
 
 namespace mpv_winui.Domains.Settings;
 
-/// <summary>
-/// What a <see cref="SettingsPage"/> is told as it is navigated to.
-///
-/// The page is built by the frame from its type, so anything it needs from the
-/// window that owns it has to travel as the navigation parameter -- <see cref="Microsoft.UI.Xaml.Controls.Frame.Navigate(Type, object)"/>
-/// takes exactly one. The top bar's search box was the first such passenger;
-/// the import action became the second, because importing rebuilds the page and
-/// needs its "settings imported" line to survive into the new instance. A plain
-/// <c>AutoSuggestBox</c> used to be passed bare, which left no room to carry
-/// anything else and made the rebuild drop the box on the floor.
-/// </summary>
-/// <param name="SearchBox">The window's search box, or null when there is none.</param>
-/// <param name="ActionStatusRowKey">Row key whose result line should be
-/// restored on arrival, or null.</param>
-/// <param name="ActionStatusText">The already-localized text for that row.
-/// Carried as text rather than as a key into the old page's dictionary because
-/// the dictionary dies with the instance it belonged to -- that is exactly the
-/// bug this parameter exists to fix.</param>
-internal sealed record SettingsNavigationArgs(
-    AutoSuggestBox? SearchBox,
-    string? ActionStatusRowKey = null,
-    string? ActionStatusText = null);
-
 public sealed partial class SettingsPage : Page
 {
 
@@ -120,7 +97,7 @@ public sealed partial class SettingsPage : Page
     [
         "program", "playback", "video", "audio", "subtitles",
         "window", "network", "shortcuts", "osd", "screenshot",
-        "input",
+        "input", "tools",
     ];
 
     /// <summary>Fluent glyphs in the same order as <see cref="CategoryKeys"/>.</summary>
@@ -135,7 +112,7 @@ public sealed partial class SettingsPage : Page
         // Keyboard and mouse. `input` is a new pane: it used to share the
         // "Interface" caption with window and OSD, so it never had a rail entry
         // of its own to need a glyph.
-        "\uE90F",
+        "\uE90F", "\uE943",
     ];
 
     /// <summary>
@@ -152,6 +129,7 @@ public sealed partial class SettingsPage : Page
     {
         _isUnpackaged = !PackageHelper.IsPackaged;
         InitializeComponent();
+        _scopeReady = true;
         InitCustomizeMode();
         OptionsControl.SectionCardClicked += OnSectionCardClicked;
         _searchDebounceTimer.Tick += SearchDebounceTimer_Tick;
@@ -243,7 +221,12 @@ public sealed partial class SettingsPage : Page
             CategoryOrder.Clear();
             var options = BuildSettings();
             Settings.Clear();
-            Settings.AddRange(options);
+            foreach (var option in options)
+            {
+                option.Descriptor = SettingDescriptor.Describe(option.Key, MpvSettings.ToMpvOptionName(option.Key));
+                option.Changed += OnSettingCommitted;
+            }
+            Settings.AddRange(options.Where(option => option.Descriptor?.IsGraphical == true));
             Categories.Clear();
             ActiveCategoryKeys.Clear();
             _displayedCategoryKeys.Clear();
@@ -297,6 +280,7 @@ public sealed partial class SettingsPage : Page
                 pairs.Add((category.Id, category.DisplayFor(ActiveLanguageKey)));
             }
 
+            pairs.Add(("tools", CategoryCaptionForKey("tools") ?? AppContext.AppLang.SettingsToolsCategory));
             ApplyCategoryLayout(pairs);
 
             foreach (var pair in pairs)
@@ -307,7 +291,7 @@ public sealed partial class SettingsPage : Page
             }
             RebuildSearchIndex();
             RebuildNavigationItems(selectedKey);
-            ResetButton.Content = AppContext.AppLang.ResetCurrentCategory;
+            ApplyScopeLabels();
             ResetAllButton.Content = AppContext.AppLang.ResetAllSettings;
             UpdateCustomizeToggleText();
             if (_customizeMode)
@@ -356,14 +340,14 @@ public sealed partial class SettingsPage : Page
         _categoryAliasCache.Clear();
         _optionSearchIndex.Clear();
 
-        foreach (var category in Categories)
+        foreach (var category in BrowseCategoryCaptions())
         {
             _categoryAliasCache[category] = CategorySearchAliases(category)
                 .Where(alias => !string.IsNullOrEmpty(alias))
                 .ToArray();
         }
 
-        foreach (var option in Settings)
+        foreach (var option in ScopedSettings())
         {
             _optionSearchIndex[option.Key] = BuildSearchEntry(option);
         }
@@ -397,10 +381,12 @@ public sealed partial class SettingsPage : Page
     /// </summary>
     private OptionSearchEntry BuildSearchEntry(Option option)
     {
+        var category = ScopeCategoryCaption(ScopeCategoryKey(option));
         var context = string.Join(
             "\n",
-            option.Category,
-            string.Join("\n", GetCategoryAliases(option.Category)),
+            category,
+            string.Join("\n", GetCategoryAliases(category)),
+            BrowseSectionCaption(option) ?? string.Empty,
             option.Section ?? string.Empty);
 
         var lines = new List<string>(64);
@@ -417,7 +403,7 @@ public sealed partial class SettingsPage : Page
         }
 
         var values = string.Join("\n", lines);
-        var mpvName = MpvSettings.ToMpvOptionName(option.Key) ?? string.Empty;
+        var mpvName = option.Descriptor?.MpvName ?? string.Empty;
         var label = option.Label;
         var description = option.Description ?? string.Empty;
 
@@ -586,6 +572,11 @@ public sealed partial class SettingsPage : Page
     {
         get
         {
+            if (!_customizeMode)
+            {
+                return (CategoryNav.SelectedItem as NavigationViewItem)?.Content as string;
+            }
+
             var key = CurrentCategoryKey;
             if (key is null)
             {
@@ -671,18 +662,21 @@ public sealed partial class SettingsPage : Page
     public void OnExternalConfigChanged()
     {
         RefreshWarningsAndEnabled();
+        if (ModifiedOnlySwitch.IsOn)
+        {
+            UpdateOptions();
+        }
     }
 
     private void RebuildNavigationItems(string? selectedKey)
     {
         CategoryNav.MenuItems.Clear();
         NavigationViewItem? selectedItem = null;
-        for (var i = 0; i < Categories.Count && i < ActiveCategoryKeys.Count; i++)
+        foreach (var (key, caption) in BrowseCategories())
         {
-            var key = ActiveCategoryKeys[i];
             var item = new NavigationViewItem
             {
-                Content = Categories[i],
+                Content = caption,
                 Tag = key,
                 Icon = new FontIcon
                 {
@@ -690,6 +684,7 @@ public sealed partial class SettingsPage : Page
                     FontFamily = CreateCategoryIconFont(),
                 },
             };
+            AutomationProperties.SetAutomationId(item, $"SettingsNav_{key}");
             if (string.Equals(key, selectedKey, StringComparison.Ordinal))
             {
                 selectedItem = item;
@@ -698,8 +693,12 @@ public sealed partial class SettingsPage : Page
             // In customize mode the pane entries carry their own edit menu
             // (move up/down, hide), and can be dragged onto each other to
             // reorder, so the sidebar is customizable too.
-            ApplyCategoryEditMenu(item, key, i);
-            AttachCategoryDrag(item, i);
+            if (_customizeMode)
+            {
+                var index = ActiveCategoryKeys.IndexOf(key);
+                ApplyCategoryEditMenu(item, key, index);
+                AttachCategoryDrag(item, index);
+            }
 
             CategoryNav.MenuItems.Add(item);
         }
@@ -730,48 +729,9 @@ public sealed partial class SettingsPage : Page
 
     private void SelectCategory(string category)
     {
-        var index = Categories.IndexOf(category);
-        if (index >= 0 && index < CategoryNav.MenuItems.Count)
+        if (CategoryNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Content, category)) is { } match)
         {
-            CategoryNav.SelectedItem = CategoryNav.MenuItems[index];
-        }
-    }
-
-    private async void OnResetClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                Title = AppContext.AppLang.Reset,
-                Content = AppContext.AppLang.SettingsResetConfirm,
-                XamlRoot = XamlRoot,
-                PrimaryButtonText = AppContext.AppLang.Reset,
-                CloseButtonText = AppContext.AppLang.Cancel,
-                DefaultButton = ContentDialogButton.Primary,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            {
-                return;
-            }
-
-            var category = CurrentCategory;
-            var keys = Settings
-                .Where(o => o.Category == category)
-                .Select(o => o.Key)
-                .Where(k => !k.StartsWith("Shortcut:", StringComparison.Ordinal)
-                    && k is not ("ShortcutCapture" or "ShortcutReset"
-                        or "FileAssociationCheckList" or "ActionUnassociateFiles"
-                        or "ActionExportConfig" or "ActionImportConfig"))
-                .ToList();
-            AppContext.AppSetting.ResetKeys(keys);
-            ApplyAfterReset();
-            ShowResetStatus(AppContext.AppLang.SettingsResetDone);
-            RebuildLocalizedContent();
-        }
-        catch (Exception ex)
-        {
-            AppContext.AppLogger.Error(ex, "reset category failed");
+            CategoryNav.SelectedItem = match;
         }
     }
 
@@ -797,8 +757,9 @@ public sealed partial class SettingsPage : Page
             ResetShortcuts();
             UnassociateFiles();
             ApplyAfterReset();
-            ShowResetStatus(AppContext.AppLang.SettingsResetAllDone);
+            await AppContext.WriteManagedMpvConfig();
             RebuildLocalizedContent();
+            ShowResetStatus(AppContext.AppLang.SettingsResetAllDone);
         }
         catch (Exception ex)
         {
@@ -806,9 +767,12 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void ApplyAfterReset()
+    private void ApplyAfterReset(IReadOnlySet<string>? keys = null)
     {
-        MpvSettings.ApplyAll(cmd => AppContext.SendMpvCommand(cmd));
+        foreach (var command in MpvSettings.BuildApplyAllCommands(keys))
+        {
+            AppContext.SendMpvCommand(command);
+        }
         if (App.Window is MainWindow mainWindow)
         {
             mainWindow.UpdateTheme();
@@ -817,7 +781,7 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void ShowResetStatus(string text)
+    private void ShowResetStatus(string text, bool isError = false)
     {
         // Fade in only when the line was blank. Replacing a message that is
         // already on screen should read as a change, not as the line being
@@ -825,7 +789,8 @@ public sealed partial class SettingsPage : Page
         var wasEmpty = string.IsNullOrEmpty(SaveStatusText.Text);
 
         SaveStatusText.Text = text;
-        SaveStatusText.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
+        SaveStatusText.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            isError ? "SystemFillColorCriticalBrush" : "SystemFillColorSuccessBrush"];
 
         if (wasEmpty)
         {
@@ -848,26 +813,31 @@ public sealed partial class SettingsPage : Page
         });
     }
 
-    /// <summary>True while <see cref="RebuildLocalizedContent"/> re-selects the
-    /// category programmatically; the selection-changed handler must not treat
-    /// that as a user click and clear the active search.</summary>
+    /// <summary>The rebuild updates the options after navigation and search are ready.</summary>
     private bool _rebuildingContent;
 
     private void CategoryNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        // A user click on a category ends an active search: the list switches
-        // to that category, so what is shown matches the footer's reset target.
-        if (!_rebuildingContent && !string.IsNullOrEmpty(SearchBox?.Text))
+        if (_rebuildingContent)
+        {
+            return;
+        }
+
+        _selectedSection = null;
+        UpdateOptions();
+    }
+
+    private void CategoryNav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is NavigationViewItem { Tag: string }
+            && SearchBox is { Text.Length: > 0 } search)
         {
             _searchDebounceTimer.Stop();
             _pendingSearchQuery = string.Empty;
-            SearchBox.Text = string.Empty;
+            search.Text = string.Empty;
             RestoreSearchHistorySuggestions();
+            UpdateOptions();
         }
-        // Category switches always land on the section overview (section
-        // labels are localized, so a drilled-in section cannot survive).
-        _selectedSection = null;
-        UpdateOptions();
     }
 
     private void BreadcrumbCategory_Tapped(object sender, TappedRoutedEventArgs e)
@@ -1128,35 +1098,15 @@ public sealed partial class SettingsPage : Page
     {
         base.OnNavigatedTo(e);
 
-        // Two shapes arrive here. SettingsNavigationArgs is the current one.
-        // A bare AutoSuggestBox is what SettingsWindow used to pass before the
-        // import path needed to carry a status line as well; accepting it keeps
-        // an older call site from silently losing the search box.
-        var args = e.Parameter switch
-        {
-            SettingsNavigationArgs typed => typed,
-            AutoSuggestBox legacy => new SettingsNavigationArgs(legacy),
-            _ => null,
-        };
-
         // The constructor rebuilds content before the box exists (the frame
         // instantiates the page by type); the top-bar box arrives here, and
         // the bits the constructor skipped get applied now.
-        if (args?.SearchBox is { } box && SearchBox is null)
+        if (e.Parameter is AutoSuggestBox box && SearchBox is null)
         {
             SearchBox = box;
             SearchBox.PlaceholderText = AppContext.AppLang.SearchPlaceholder;
             AutomationProperties.SetName(SearchBox, AppContext.AppLang.Search);
             RestoreSearchHistorySuggestions();
-        }
-
-        // A rebuilt page starts with an empty status dictionary, so a result
-        // produced by the instance that navigated away has to be re-seeded.
-        // Seeding notifies the row directly; nothing else needs rebuilding.
-        if (args?.ActionStatusRowKey is { Length: > 0 } rowKey
-            && !string.IsNullOrEmpty(args.ActionStatusText))
-        {
-            SetActionStatus(rowKey, args.ActionStatusText);
         }
 
         // The pane-mode button's accessible name and tooltip, applied once per page.
@@ -1220,7 +1170,7 @@ public sealed partial class SettingsPage : Page
         // Global results: every matching option across categories is shown in
         // one flat list for now; grouping/highlighting arrives with the
         // search-results view in the next stage.
-        var categoryMatches = Categories
+        var categoryMatches = BrowseCategoryCaptions()
             .Where(c => FuzzyMatch(query, c))
             .ToList();
         // Ranked, then stable by page order: search now indexes choice values
@@ -1228,14 +1178,10 @@ public sealed partial class SettingsPage : Page
         // Ordering by tier keeps "auto" from burying the rows actually named
         // "Auto" under every switch that merely accepts auto.
         var optionMatches = RankedSearchMatches(query);
-        OptionsControl.ShowAdvancedRows = false;
-        OptionsControl.OptionList = optionMatches;
-        SectionsHost.Visibility = Visibility.Collapsed;
-        BreadcrumbBar.Visibility = Visibility.Collapsed;
-        OptionsControl.Visibility = Visibility.Visible;
+        UpdateOptions();
         SearchBox.ItemsSource = categoryMatches.Count > 0
             ? categoryMatches
-            : optionMatches.Select(o => o.Category).Distinct().ToList();
+            : optionMatches.Select(o => ScopeCategoryCaption(ScopeCategoryKey(o))).Distinct().ToList();
     }
 
     internal void SearchBox_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
@@ -1247,7 +1193,7 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
-        if (args.SelectedItem is string category && Categories.Contains(category))
+        if (args.SelectedItem is string category && BrowseCategoryCaptions().Contains(category))
         {
             SearchBox.Text = string.Empty;
             SelectCategory(category);
@@ -1263,7 +1209,7 @@ public sealed partial class SettingsPage : Page
 
         _searchDebounceTimer.Stop();
 
-        if (args.ChosenSuggestion is string suggested && Categories.Contains(suggested))
+        if (args.ChosenSuggestion is string suggested && BrowseCategoryCaptions().Contains(suggested))
         {
             SearchBox.Text = string.Empty;
             SelectCategory(suggested);
@@ -1272,7 +1218,7 @@ public sealed partial class SettingsPage : Page
         }
 
         var query = sender.Text?.Trim() ?? string.Empty;
-        var match = Categories.FirstOrDefault(c => FuzzyMatch(query, c));
+        var match = BrowseCategoryCaptions().FirstOrDefault(c => FuzzyMatch(query, c));
         if (match is not null)
         {
             SearchBox.Text = string.Empty;
@@ -1281,15 +1227,17 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
-        // Option-level query: keep the global results list and scroll to the
-        // best hit -- the same ranking the list uses, so Enter always lands on
-        // the row the user sees first rather than the earliest in page order.
-        var option = TopSearchMatch(query);
-        if (option is not null)
+        if (TopSearchMatch(query) is { } option)
         {
-            ApplySearchQuery(query);
             RememberSearchQuery(query);
-            DispatcherQueue.TryEnqueue(() => OptionsControl.ScrollToOption(option.Key));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (SearchBox?.Text.Trim() == query)
+                {
+                    ApplySearchQuery(query);
+                    OptionsControl.ScrollToOption(option.Key);
+                }
+            });
         }
     }
 
@@ -1314,7 +1262,7 @@ public sealed partial class SettingsPage : Page
     /// order. Both entry points (live typing and state restore) funnel through
     /// this so they cannot drift into ranking results differently.</summary>
     private List<Option> RankedSearchMatches(string query) =>
-        Settings
+        ApplyModifiedFilter(ScopedSettings()).Where(option => option.IsVisible)
             .Select(o => (Option: o, Rank: RankOption(query, o)))
             .Where(x => x.Rank != RankNone)
             .OrderBy(x => x.Rank)
@@ -1531,9 +1479,28 @@ public sealed partial class SettingsPage : Page
         MotionBehaviors.SectionSwitch(target);
     }
 
+    private string? _advancedCategory;
+
     private void UpdateOptions()
     {
         AnimateViewChange();
+        SettingsScopeHeader.Visibility = _customizeMode ? Visibility.Collapsed : Visibility.Visible;
+        OptionsControl.SectionCaptionSelector = BrowseSectionCaption;
+        OptionsControl.ShowSectionDescriptions = false;
+        AdvancedOptionsControl.SectionCaptionSelector = BrowseSectionCaption;
+        AdvancedSettingsExpander.Visibility = Visibility.Collapsed;
+        var categoryChanged = !string.Equals(_advancedCategory, CurrentCategoryKey, StringComparison.Ordinal);
+        if (categoryChanged)
+        {
+            AdvancedSettingsExpander.IsExpanded = false;
+            _advancedCategory = CurrentCategoryKey;
+        }
+
+        var showTools = !_customizeMode && CurrentCategoryKey == "tools";
+        CustomizeToggle.Visibility = showTools ? Visibility.Visible : Visibility.Collapsed;
+        var toolsVisibility = showTools ? Visibility.Visible : Visibility.Collapsed;
+        ResetAllButton.Visibility = toolsVisibility;
+        ToolsActionDivider.Visibility = toolsVisibility;
 
         // Customize mode owns the layout: the bookmark-manager surface (folder
         // tree + the selected node's cards) replaces the browsing view. The
@@ -1580,54 +1547,17 @@ public sealed partial class SettingsPage : Page
             // Search results are individual rows. No cards are registered for
             // this list, so nothing can fold a result away.
             OptionsControl.SetSectionCards([]);
-            OptionsControl.ShowAdvancedRows = false;
-            OptionsControl.OptionList = RankedSearchMatches(query);
+            OptionsControl.ShowAdvancedRows = true;
+            ShowScopedOptions(RankedSearchMatches(query));
             return;
         }
 
-        ResetButton.IsEnabled = true;
+        ResetButton.IsEnabled = CurrentCategoryRows().Any(CanResetOption);
         var selected = CurrentCategory;
-        var categoryOptions = selected is null
-            ? Settings
-            : Settings.Where(o => o.Category == selected).ToList();
-        var sections = SectionSummaries(categoryOptions);
-
-        // Windows-Settings flow: common options live directly on the
-        // category overview; advanced/complex sections stay behind entry
-        // cards. Categories with a single section go straight to their
-        // options.
-        var showOverview = _selectedSection is null && sections.Count > 1;
+        var categoryOptions = ApplyModifiedFilter(CurrentCategoryRows()).ToList();
         SectionsHost.Visibility = Visibility.Collapsed;
         OptionsControl.Visibility = Visibility.Visible;
-
-        // Tells the list which caption is "the page itself", so it can drop a
-        // section header that would otherwise repeat it (Playback inside
-        // Playback). Set on every branch that assigns an option list.
         OptionsControl.CategoryCaption = selected;
-
-        if (showOverview)
-        {
-            // The overview also carries the trail — category name only.
-            BreadcrumbBar.Visibility = Visibility.Visible;
-            BreadcrumbCategoryText.Visibility = Visibility.Collapsed;
-            BreadcrumbSeparator.Visibility = Visibility.Collapsed;
-            BreadcrumbSection.Text = selected ?? string.Empty;
-
-            // Folded sections do NOT all sit at the bottom. They are emitted as
-            // cards at the position their section occupies, so the page reads in
-            // section order end to end: a card for section 3 appears above the
-            // rows of section 8 instead of trailing the whole category. That
-            // ordering is the one reason for the exercise -- everything landing
-            // at the end is what made a category look like "common stuff, then
-            // a dumping ground".
-            var advancedCards = BuildSectionCardItems(sections.Where(s => s.Advanced).ToList());
-
-            OptionsControl.SetSectionCards(advancedCards);
-            OptionsControl.ShowAdvancedRows = false;
-            OptionsControl.OptionList = categoryOptions;
-            return;
-        }
-
 
         if (_selectedSection is not null)
         {
@@ -1654,90 +1584,32 @@ public sealed partial class SettingsPage : Page
             // the rows stay flagged "behind the card" while the cards have just
             // been cleared, so the page came up empty.
             OptionsControl.ShowAdvancedRows = true;
-            OptionsControl.OptionList = categoryOptions
+            ShowScopedOptions(categoryOptions
                 .Where(o => o.Section == _selectedSection)
-                .ToList();
+                .ToList());
             return;
         }
 
-        // Single-section category or the section overview: show the trail
-        // with just the category name — nothing above it to link back to.
         BreadcrumbBar.Visibility = Visibility.Visible;
         BreadcrumbCategoryText.Visibility = Visibility.Collapsed;
         BreadcrumbSeparator.Visibility = Visibility.Collapsed;
         BreadcrumbSection.Text = selected ?? string.Empty;
-        // A single-section category has nothing to fold, and no cards are
-        // registered for it, so its only section cannot render as a card.
         OptionsControl.SetSectionCards([]);
-        OptionsControl.ShowAdvancedRows = false;
-        OptionsControl.OptionList = categoryOptions;
-    }
+        OptionsControl.ShowAdvancedRows = true;
 
-    /// <summary>Ordered summaries of a category's sections; options arrive
-    /// pre-clustered so first-seen order is the page order.
-    ///
-    /// The fold flag comes from the page's resolved section set, never from a
-    /// row. Reading it off g.First() was order-dependent by construction: a
-    /// pinned row is by design not behind its section's card, so a folded
-    /// section holds both flag values, and the section's answer became whatever
-    /// the first row happened to say. Any reorder -- a drag in customize mode,
-    /// a rebuilt list -- could flip a section between its card and a wall of
-    /// rows with nothing else changed.</summary>
-    private List<(string Label, bool Advanced)> SectionSummaries(
-        IEnumerable<Option> categoryOptions) =>
-        categoryOptions
-            .Where(o => !string.IsNullOrEmpty(o.Section))
-            .GroupBy(o => o.Section!, StringComparer.Ordinal)
-            .Select(g => (g.Key, FoldedSections.Contains(g.Key)))
-            .ToList();
-
-
-    /// <summary>One drill-in model per folded section.
-    ///
-    /// These replace the entry cards that used to be built as controls and
-    /// stacked below every option row. A model is emitted into the list at the
-    /// position its section occupies, so the card inherits its place from the
-    /// section order instead of being appended after everything else.
-    ///
-    /// Each carries the resolution live reconcile currently needs: the glyph
-    /// and the secondary line are resolved here, once, from the section
-    /// catalog. The secondary line is the section's own description; it used to
-    /// be an option count, which the card no longer shows.</summary>
-    private List<SectionCardItem> BuildSectionCardItems(
-        IReadOnlyList<(string Label, bool Advanced)> foldedSections)
-    {
-        var cards = new List<SectionCardItem>(foldedSections.Count);
-        foreach (var section in foldedSections)
+        if (ModifiedOnlySwitch.IsOn)
         {
-            var id = SettingsSections.IdFor(section.Label);
-            if (id is null)
-            {
-                continue;
-            }
-
-            var (icon, description) = SettingsSections.MetaFor(section.Label);
-            cards.Add(new SectionCardItem
-            {
-                Caption = section.Label,
-                SectionId = id,
-                Icon = icon,
-                Description = description,
-                // Every card built here is for a section whose rows are behind
-                // it: that is what `foldedSections` means. The flag used to be
-                // implicit -- the caller handed the same id set to
-                // OptionListControl.CollapsedSectionIds -- which is why the
-                // three other branches had to remember to clear that property
-                // or inherit a fold set that no longer applied.
-                IsFolded = true,
-                // Two shapes for a folded section: a subdivision opens in place,
-                // a parallel feature block navigates. See SectionShapes for the
-                // per-section answer -- it is a judgement, not arithmetic, which
-                // is why SectionGenStreamDemuxer (27 rows) navigates and
-                // SectionGenVideoScale (5) expands.
-                ExpandsInline = SectionShapes.ExpandsInline(id),
-            });
+            ShowScopedOptions(categoryOptions);
+            return;
         }
 
-        return cards;
+        var advanced = categoryOptions.Where(option =>
+            option.Descriptor?.Destination == SettingDestination.AdvancedCard).ToList();
+        AdvancedOptionsControl.OptionList = advanced;
+        if (advanced.Any(option => option.IsVisible))
+        {
+            AdvancedSettingsExpander.Visibility = Visibility.Visible;
+        }
+        ShowScopedOptions(categoryOptions.Where(option => option.Descriptor?.IsBasic == true).ToList());
     }
 }

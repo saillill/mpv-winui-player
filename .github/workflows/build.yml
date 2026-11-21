@@ -58,6 +58,13 @@ jobs:
     - name: Check documentation still describes this tree
       run: python tools/check-doc-freshness.py
 
+    - name: Check documentation links resolve and every document is reachable
+      # The other doc checkers ask about file:line citations and about paths a
+      # reader is told to run. None of them reads a link target, so the index
+      # could advertise a deleted document and every checker still said OK --
+      # which it did, for a full release.
+      run: python tools/check-doc-links.py
+
     - name: Check accessible names and tooltips
       # Icon-only commands carry neither, and UIA does not fold a child
       # TextBlock's text into the parent control. This checker had no failure

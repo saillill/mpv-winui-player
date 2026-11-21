@@ -1,0 +1,14 @@
+# Mounts the documentation write guard into the Host composition of a dsh profile.
+#
+# The plugin registers one `ctx.tools.guard` and does nothing else. A guard is a
+# monotonic pre-dispatch denial: it can only remove permission, never grant it,
+# and listener ordering cannot turn its denial back into an allowance.
+#
+# The guard is inert until a policy file exists. `policyPath` is resolved against
+# the calling session's workspace root, so installing this bundle into a profile
+# constrains only the repositories that opt in by committing that file.
+- insert:
+    - id: mpvw-doc-guard
+      name: '@mpvw/dsh-doc-guard'
+      config:
+        policyPath: .dsh/doc-guard.json

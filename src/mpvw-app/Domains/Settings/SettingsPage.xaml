@@ -5,6 +5,7 @@
     xmlns:ctl="using:mpv_winui.Domains.Settings.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:mpv_winui.Domains.Settings"
+    xmlns:sc="using:CommunityToolkit.WinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -53,6 +54,7 @@
         IsSettingsVisible="False"
         OpenPaneLength="240"
         PaneDisplayMode="Left"
+        ItemInvoked="CategoryNav_ItemInvoked"
         SizeChanged="SettingsPage_SizeChanged"
         SelectionChanged="CategoryNav_SelectionChanged">
         <NavigationView.Resources>
@@ -80,13 +82,14 @@
                 Click="PaneModeButton_Click">
                 <FontIcon
                     x:Name="PaneModeGlyph"
-                    FontSize="16"
+                    FontSize="{StaticResource MpvSectionHeaderIconSize}"
                     Glyph="&#xE76C;" />
             </Button>
         </NavigationView.PaneFooter>
         <NavigationView.Content>
             <Grid x:Name="SettingsContentRoot">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
@@ -190,10 +193,7 @@
                                 VerticalAlignment="Center"
                                 Opacity="0.7"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                FontSize="24"
-                                FontWeight="SemiBold"
-                                LineHeight="{StaticResource MpvBreadcrumbLineHeight}"
-                                LineStackingStrategy="BlockLineHeight"
+                                Style="{StaticResource MpvSettingsHeadingStyle}"
                                 Tapped="BreadcrumbCategory_Tapped"
                                 PointerEntered="BreadcrumbCategory_PointerEntered"
                                 PointerExited="BreadcrumbCategory_PointerExited"
@@ -212,20 +212,30 @@
                             <TextBlock
                                 x:Name="BreadcrumbSection"
                                 VerticalAlignment="Center"
-                                FontSize="24"
-                                FontWeight="SemiBold"
-                                LineHeight="{StaticResource MpvBreadcrumbLineHeight}"
-                                LineStackingStrategy="BlockLineHeight"
+                                Style="{StaticResource MpvSettingsHeadingStyle}"
                                 Margin="{StaticResource MpvBreadcrumbSectionNudge}"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                 </Grid>
 
+                <StackPanel
+                    x:Name="SettingsScopeHeader"
+                    Grid.Row="1"
+                    MaxWidth="{StaticResource MpvContentMaxWidth}"
+                    Margin="{StaticResource MpvBreadcrumbBarMargin}"
+                    Spacing="{StaticResource MpvSpaceS}">
+                    <ToggleSwitch x:Name="ModifiedOnlySwitch" Toggled="ModifiedOnly_Toggled" />
+                    <TextBlock
+                        x:Name="ScopeHint"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        TextWrapping="WrapWholeWords" />
+                </StackPanel>
+
                 <!-- Sub-category overview: section cards shown instead of the
                      option list when a category holds more than one section. -->
                 <!-- One scrolling surface per category page: common options
                      directly on the overview, then the advanced entry cards. -->
-                <Grid Grid.Row="1">
+                <Grid Grid.Row="2">
                     <!-- Browsing layout: one column of cards under the trail.
 
                          The column has exactly one gutter, defined here: a
@@ -322,9 +332,23 @@
                                  no longer needs the room. -->
                             <StackPanel
                                 MaxWidth="{StaticResource MpvContentMaxWidth}"
-                                Padding="0,0,12,0"
                                 HorizontalAlignment="Stretch">
                                 <ctl:OptionListControl x:Name="OptionsControl" ShowHeaders="False" />
+                                <sc:SettingsExpander
+                                    x:Name="AdvancedSettingsExpander"
+                                    HorizontalAlignment="Stretch"
+                                    Visibility="Collapsed">
+                                    <sc:SettingsExpander.Items>
+                                        <ctl:OptionListControl
+                                            x:Name="AdvancedOptionsControl"
+                                            ShowAdvancedRows="True"
+                                            Visibility="{x:Bind AdvancedRowsVisibility(AdvancedSettingsExpander.IsExpanded), Mode=OneWay}" />
+                                    </sc:SettingsExpander.Items>
+                                </sc:SettingsExpander>
+                                <TextBlock
+                                    x:Name="SettingsEmpty"
+                                    Style="{StaticResource MpvEmptyStateCaptionStyle}"
+                                    Visibility="Collapsed" />
                                 <!-- Scrolling off, like OptionListView inside
                                      the control above. This list is measured at
                                      infinite height by the StackPanel, so
@@ -451,7 +475,7 @@
                                             Padding="{StaticResource MpvCompactButtonPadding}"
                                             Click="AddCategoryButton_Click">
                                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceCompact}">
-                                                <FontIcon FontSize="14" Glyph="&#xE710;" />
+                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE710;" />
                                                 <TextBlock x:Name="AddCategoryButtonText" />
                                             </StackPanel>
                                         </Button>
@@ -461,7 +485,7 @@
                                             MinWidth="0"
                                             Padding="{StaticResource MpvCompactButtonPadding}"
                                             Click="CollapseSidebar_Click">
-                                            <FontIcon FontSize="14" Glyph="&#xE76B;" />
+                                            <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE76B;" />
                                         </Button>
                                     </Grid>
 
@@ -518,14 +542,14 @@
                                                         <FontIcon
                                                             Grid.Column="0"
                                                             VerticalAlignment="Center"
-                                                            FontSize="12"
+                                                            FontSize="{StaticResource MpvSectionCardChevronSize}"
                                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                                             Glyph="&#xE76F;"
                                                             ToolTipService.ToolTip="{x:Bind local:TreeHelpers.DragTip(Content), Mode=OneWay}" />
                                                         <FontIcon
                                                             Grid.Column="1"
                                                             VerticalAlignment="Center"
-                                                            FontSize="14"
+                                                            FontSize="{StaticResource MpvInlineIconSize}"
                                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                             Glyph="{x:Bind local:TreeHelpers.GlyphFor(Content), Mode=OneWay}" />
                                                         <TextBlock
@@ -560,7 +584,7 @@
                                                             Tag="{x:Bind}"
                                                             ToolTipService.ToolTip="{x:Bind local:TreeHelpers.EditTip(Content), Mode=OneWay}"
                                                             Visibility="{x:Bind local:TreeHelpers.EditVisibility(Content), Mode=OneWay}">
-                                                            <FontIcon FontSize="12" Glyph="&#xE70F;" />
+                                                            <FontIcon FontSize="{StaticResource MpvSectionCardChevronSize}" Glyph="&#xE70F;" />
                                                         </Button>
                                                     </Grid>
                                                 </DataTemplate>
@@ -584,7 +608,7 @@
                                 VerticalAlignment="Top"
                                 Click="ExpandSidebar_Click"
                                 Visibility="Collapsed">
-                                <FontIcon FontSize="14" Glyph="&#xE76C;" />
+                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE76C;" />
                             </Button>
 
                             <!-- Right: the cards of whatever is selected on the
@@ -661,7 +685,7 @@
                      kind of separator the player's own toolbars use. -->
                 <Border
                     x:Name="FooterBorder"
-                    Grid.Row="2"
+                    Grid.Row="3"
                     HorizontalAlignment="Stretch"
                     Margin="{StaticResource MpvFooterMargin}"
                     Padding="{StaticResource MpvFooterPadding}"
@@ -696,12 +720,13 @@
                                 MinWidth="96"
                                 Click="OnCustomizeToggleClick">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                                    <FontIcon FontSize="14" Glyph="&#xE70F;" />
+                                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE70F;" />
                                     <TextBlock x:Name="CustomizeToggleText" />
                                 </StackPanel>
                             </ToggleButton>
 
                             <Border
+                                x:Name="ToolsActionDivider"
                                 Width="1"
                                 Height="20"
                                 VerticalAlignment="Center"
@@ -712,8 +737,11 @@
                                  page's destructive actions in. -->
                             <Button
                                 x:Name="ResetButton"
-                                MinWidth="96"
-                                Click="OnResetClick" />
+                                MinWidth="96">
+                                <Button.Flyout>
+                                    <MenuFlyout Opening="ResetSections_Opening" />
+                                </Button.Flyout>
+                            </Button>
                             <Button
                                 x:Name="ResetAllButton"
                                 MinWidth="96"
@@ -738,21 +766,21 @@
                                 MinWidth="0"
                                 Padding="{StaticResource MpvCompactButtonPadding}"
                                 Click="CustomizeUndo_Click">
-                                <FontIcon FontSize="14" Glyph="&#xE7A7;" />
+                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE7A7;" />
                             </Button>
                             <Button
                                 x:Name="CustomizeRedoButton"
                                 MinWidth="0"
                                 Padding="{StaticResource MpvCompactButtonPadding}"
                                 Click="CustomizeRedo_Click">
-                                <FontIcon FontSize="14" Glyph="&#xE7A6;" />
+                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE7A6;" />
                             </Button>
                             <Button
                                 x:Name="CustomizeApplyButton"
                                 MinWidth="116"
                                 Click="CustomizeApply_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                                    <FontIcon FontSize="14" Glyph="&#xE73E;" />
+                                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE73E;" />
                                     <TextBlock x:Name="CustomizeApplyButtonText" />
                                 </StackPanel>
                             </Button>

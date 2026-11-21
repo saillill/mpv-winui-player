@@ -391,13 +391,18 @@ public static partial class MpvSettings
     /// mapped for apply-time: volume is passed at mpv Initialize and speed
     /// defaults to 1.0, so a settings reset never clobbers the live session.
     /// </summary>
-    public static List<string> BuildApplyAllCommands()
+    public static List<string> BuildApplyAllCommands(IReadOnlySet<string>? keys = null)
     {
         var settings = AppContext.AppSetting;
         var props = typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance);
         var commands = new List<string>();
         foreach (var prop in props)
         {
+            if (keys is not null && !keys.Contains(prop.Name))
+            {
+                continue;
+            }
+
             if (!prop.CanRead || !prop.CanWrite)
             {
                 continue;

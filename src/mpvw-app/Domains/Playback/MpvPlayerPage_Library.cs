@@ -308,6 +308,7 @@ namespace mpv_winui.Domains.Playback
             // more thing to keep in step for no gain.
             QueueEmptyIcon.Data = FluentIcons.Geometry(FluentIcons.List);
             QueueEmptyTitle.Text = lang.LibraryEmptyTitle;
+            PlaylistPanelEmptyText.Text = lang.LibraryEmptyTitle;
             QueueEmptyDescription.Text = lang.LibraryEmptyDescription;
         }
 
@@ -425,49 +426,22 @@ namespace mpv_winui.Domains.Playback
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-            // Add folder follows the same rule as the rest of the toolbar, and
-            // that is the official behaviour: while a library is empty the ONLY
-            // way in is the accent button under the empty state's description, and
-            // the top-right one appears once the library has folders. The previous
-            // arrangement had both at once, which is the duplicate that was
-            // reported against on the Home section.
-            //
-            // **Home now uses this same slot, and that is the point.** Reported:
-            // "首页 打开文件 按钮位置太靠上，应与音乐库 添加文件夹 按钮处于相同位置".
-            // Measured before the change, by UI Automation rectangles:
-            //
-            //     home    heading top=479   ShellOpenFileButton top=404  <- 75 px ABOVE
-            //     music   heading top=407   VideoAddFolderButton top=445  <- on the row
-            //
-            // Home's only open command was the shell's DropDownButton, which lives on its
-            // own band above the whole library (Grid.Row=0 of the content area). So on
-            // Home the affordance sat in a different row from every other section's, and
-            // the two never lined up. Driving it from this slot instead means one row, one
-            // position, one owner -- and the shell button is hidden on Home as a
-            // consequence (see UpdateShellOpenFileButton).
-            var showHeadingAction = (isVideos && hasVideoFolders)
-                || (isMusic && hasMusicFolders)
-                || (isHome && string.IsNullOrWhiteSpace(_libraryFilter));
-            VideoAddFolderButton.Visibility = showHeadingAction
+            VideoAddFolderButton.Visibility = (isVideos && hasVideoFolders) || (isMusic && hasMusicFolders)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+            VideoAddFolderText.Text = lang.LibraryAddFolder;
+            AutomationProperties.SetName(VideoAddFolderButton, lang.LibraryAddFolder);
+            ToolTipService.SetToolTip(VideoAddFolderButton, lang.LibraryAddFolder);
+            VideoAddFolderIcon.Data = FluentIcons.Geometry(FluentIcons.FolderAdd);
 
-            // One slot, two commands. The heading action is "Add folder" on the two media
-            // libraries and "Open file" on Home, so its words and glyph follow the section
-            // rather than the XAML. Set here, next to the visibility that decides whether
-            // anyone can see it, so the two can never disagree.
-            if (isHome)
-            {
-                VideoAddFolderText.Text = lang.LibraryOpenFile;
-                AutomationProperties.SetName(VideoAddFolderButton, lang.LibraryOpenFile);
-                VideoAddFolderIcon.Data = FluentIcons.Geometry(FluentIcons.Folder);
-            }
-            else
-            {
-                VideoAddFolderText.Text = lang.LibraryAddFolder;
-                AutomationProperties.SetName(VideoAddFolderButton, lang.LibraryAddFolder);
-                VideoAddFolderIcon.Data = FluentIcons.Geometry(FluentIcons.FolderAdd);
-            }
+            HomeOpenFileButton.Visibility = isHome && string.IsNullOrWhiteSpace(_libraryFilter)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            HomeOpenFileText.Text = lang.LibraryOpenFile;
+            AutomationProperties.SetName(HomeOpenFileButton, lang.LibraryOpenFile);
+            ToolTipService.SetToolTip(HomeOpenFileButton, lang.LibraryOpenFile);
+            HomeOpenFolderItem.Text = lang.FileOpenFolder;
+            HomeOpenUrlItem.Text = lang.FileOpenUrl;
         }
 
         /// <summary>
@@ -608,6 +582,7 @@ namespace mpv_winui.Domains.Playback
             // must not throw the user out of the folder they are reading.
             if (changed)
             {
+                ClearNamedPlaylistDetails();
                 ResetSectionBrowsingState();
             }
 
@@ -650,14 +625,14 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private void RefreshQueueChrome()
         {
-            if (_librarySection != LibrarySectionQueue)
-            {
-                return;
-            }
-
             var hasItems = PlaylistItems.Count > 0;
-            QueueView.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
-            QueueEmptyState.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+            var emptyVisibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+            PlaylistPanelEmptyText.Visibility = emptyVisibility;
+            if (_librarySection == LibrarySectionQueue)
+            {
+                QueueView.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+                QueueEmptyState.Visibility = emptyVisibility;
+            }
         }
         /// <summary>
         /// The music library's three presentations.
@@ -670,9 +645,9 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private enum MusicGrouping
         {
-            Songs,
-            Albums,
-            Artists,
+            Songs = 0,
+            Albums = 1,
+            Artists = 2,
         }
 
         /// <summary>Where each letter's first group header lives. Rebuilt with the groups.</summary>
@@ -733,21 +708,6 @@ namespace mpv_winui.Domains.Playback
         private bool _selectionMode;
 
         /// <summary>
-        /// How the music library shows its contents: as cards, or as rows.
-        ///
-        /// <para><b>Per tab, not global.</b> The three tabs hold different things - songs,
-        /// albums, people - so one tab in list mode says nothing about what the next should
-        /// open as. Held as a set rather than one field for the same reason: switching Songs
-        /// to rows and back must leave Albums exactly as it was.</para>
-        ///
-        /// <para><b>Not persisted.</b> A view is a look at the library right now, like the
-        /// genre filter beside it; restoring it on the next launch would leave the user
-        /// staring at a shape they did not choose and cannot explain.</para>
-        /// </summary>
-        private readonly HashSet<MusicGrouping> _listModeTabs = [];
-
-        /// <summary>
-        /// <summary>
         /// True while the chrome is writing the mode INTO the two tabs.
         ///
         /// <para>The tabs are RadioButtons whose Checked handler drives the model, and the
@@ -763,17 +723,10 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private bool _syncingViewTabs;
 
-        /// True while the current music tab is showing rows.
-        ///
-        /// <para><b>The Albums tab is always cards.</b> A list of album covers is not a
-        /// compact form of the grid, it is a different feature - so the tab is excluded
-        /// here, at the one place the mode is asked for, rather than at each reader. A
-        /// choice remembered from before the switch was removed therefore cannot leak back
-        /// in: the set may still contain the album grouping, and this property ignores it.
-        /// </para>
-        /// </summary>
+        private int CurrentMusicViewFlag => 1 << (int)_musicGrouping;
+
         private bool MusicListMode =>
-            _musicGrouping != MusicGrouping.Albums && _listModeTabs.Contains(_musicGrouping);
+            (AppContext.AppSetting.MusicLibraryListViews & CurrentMusicViewFlag) != 0;
 
         /// <summary>
         /// The list tab was checked. RadioButtons rather than Buttons, so the pair
@@ -787,7 +740,7 @@ namespace mpv_winui.Domains.Playback
         {
             // Guards against the chrome's own writes (see _syncingViewTabs): only a real
             // press moves the model.
-            if (_syncingViewTabs)
+            if (_syncingViewTabs || !IsLoaded || _librarySection != LibrarySectionMusic)
             {
                 return;
             }
@@ -797,7 +750,7 @@ namespace mpv_winui.Domains.Playback
 
         private void LibraryViewGrid_Click(object sender, RoutedEventArgs e)
         {
-            if (_syncingViewTabs)
+            if (_syncingViewTabs || !IsLoaded || _librarySection != LibrarySectionMusic)
             {
                 return;
             }
@@ -808,7 +761,7 @@ namespace mpv_winui.Domains.Playback
         /// <summary>The artist page's own pair. Same state, so the two hosts cannot disagree.</summary>
         private void ArtistViewList_Click(object sender, RoutedEventArgs e)
         {
-            if (_syncingViewTabs)
+            if (_syncingViewTabs || !IsLoaded || _openArtist is null)
             {
                 return;
             }
@@ -818,7 +771,7 @@ namespace mpv_winui.Domains.Playback
 
         private void ArtistViewGrid_Click(object sender, RoutedEventArgs e)
         {
-            if (_syncingViewTabs)
+            if (_syncingViewTabs || !IsLoaded || _openArtist is null)
             {
                 return;
             }
@@ -835,13 +788,15 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private void SetMusicView(bool list)
         {
-            var changed = list ? _listModeTabs.Add(_musicGrouping) : _listModeTabs.Remove(_musicGrouping);
-
-            if (!changed)
+            if (MusicListMode == list)
             {
                 return;
             }
 
+            var previous = AppContext.AppSetting.MusicLibraryListViews;
+            AppContext.AppSetting.MusicLibraryListViews = list
+                ? previous | CurrentMusicViewFlag
+                : previous & ~CurrentMusicViewFlag;
             ApplyLibraryViewChrome();
 
             // The artist page is built by a DIFFERENT method, and it is also a page this
@@ -878,21 +833,9 @@ namespace mpv_winui.Domains.Playback
         {
             var lang = AppContext.AppLang;
 
-            // **Music only, and only on the Songs tab.** Two conditions, both needed:
-            //
-            //   * the SECTION, because this switch drives the music library's own list.
-            //     Without it the control also appeared on Home and on the video library,
-            //     where _musicGrouping is still at its default so the grouping test alone
-            //     passed and the switch was drawn over lists it cannot change;
-            //   * the GROUPING, because the Albums tab is always a cover grid and the
-            //     artist page carries its own pair over its albums.
-            //
-            // It also stays up while the selection bar is up: a view is not an action on
-            // the selection.
-            LibraryViewSwitch.Visibility =
-                _librarySection == LibrarySectionMusic && _musicGrouping == MusicGrouping.Songs
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
+            LibraryViewSwitch.Visibility = _librarySection == LibrarySectionMusic
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             var list = MusicListMode;
 
@@ -1183,124 +1126,110 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private async void SelectionEditInfo_Click(object sender, RoutedEventArgs e)
         {
-            var entry = _visibleEntries.FirstOrDefault(item => item.IsSelected);
-
-            if (entry is null)
+            if (_visibleEntries.FirstOrDefault(item => item.IsSelected) is { } entry)
             {
-                return;
+                await RunSongActionAsync(() => EditSongInfoAsync(entry.Path));
             }
+        }
 
+        private async Task EditSongInfoAsync(string path)
+        {
             var lang = AppContext.AppLang;
-
-            // Read off the UI thread: TagLib parses the container, which is disk work.
-            var current = await Task.Run(() => SongTagWriter.Read(entry.Path));
-
+            var current = await Task.Run(() => SongTagWriter.Read(path));
             var editor = new SongTagEditor();
+            editor.Initialize(path, current);
 
-            editor.Initialize(entry.Path, current);
-
-            var dialog = new ContentDialog
-            {
-                Title = lang.TagEditDialogTitle,
-                Content = editor,
-                PrimaryButtonText = lang.TagEditSave,
-                CloseButtonText = lang.TagEditCancel,
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = XamlRoot,
-            };
-
-            // Keep the dialog open when the write fails: the user needs to see why, and
-            // closing on failure would lose the fields they just typed.
-            dialog.PrimaryButtonClick += (_, args) =>
+            var dialog = CreateSongDialog(lang.TagEditDialogTitle, editor);
+            dialog.IsPrimaryButtonEnabled = current is not null;
+            dialog.PrimaryButtonClick += async (_, args) =>
             {
                 if (!editor.TryCollect(out var edit, out var error))
                 {
                     args.Cancel = true;
-
                     editor.ShowError(error ?? lang.TagEditNumberInvalid);
-
                     return;
                 }
 
                 if (edit.IsEmpty)
                 {
-                    // Nothing changed: closing with no write is the honest answer, and
-                    // it says so once so the user is not left wondering.
-                    ShowPlaybackInfoBar(InfoBarSeverity.Success, lang.TagEditSaved, string.Empty);
-
                     return;
                 }
 
-                // The write itself is synchronous and file-sized; the dialog must not
-                // stay up while it runs, so the click is deferred and the result is
-                // applied to the library afterwards.
-                args.Cancel = true;
-
-                dialog.Hide();
-
-                ApplyTagEditAsync(entry, edit).FireAndForget(OnException);
+                var deferral = args.GetDeferral();
+                try
+                {
+                    var failure = await ApplyTagEditAsync(edit);
+                    if (failure is not null)
+                    {
+                        args.Cancel = true;
+                        editor.ShowError(failure);
+                    }
+                }
+                finally
+                {
+                    deferral.Complete();
+                }
             };
 
-            await dialog.ShowAsync();
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                ShowPlaybackInfoBar(InfoBarSeverity.Success, lang.TagEditSaved, string.Empty);
+            }
         }
 
-        /// <summary>
-        /// Writes one edit and brings the library back in step with the file.
-        ///
-        /// <para><b>Re-reads only this file.</b> A whole-library rescan after one tag change
-        /// would re-walk every folder and re-read every thumbnail for a single row. The
-        /// entry is rebuilt from the file that was just written, so the grid and the list
-        /// show the new words on the next pass.</para>
-        /// </summary>
-        private async Task ApplyTagEditAsync(LibraryEntry entry, SongTagEdit edit)
+        private async Task<string?> ApplyTagEditAsync(SongTagEdit edit)
         {
             var lang = AppContext.AppLang;
-
+            var previousIdentity = SongLyricTrack.Open(edit.Path);
             var result = await Task.Run(() => SongTagWriter.Write(edit));
-
             if (!result.Ok)
             {
-                var message = result.Failure switch
+                return result.Failure switch
                 {
                     SongTagFailure.MissingFile => lang.TagEditMissingFile,
                     SongTagFailure.AccessDenied => lang.TagEditAccessDenied,
                     _ => lang.TagEditWriteFailed,
                 };
-
-                ShowPlaybackInfoBar(InfoBarSeverity.Error, message, string.Empty);
-
-                return;
             }
 
-            // The file is written; the library still describes the old tags.
-            var fresh = await Task.Run(() => SongTagWriter.Read(entry.Path));
-
-            if (fresh is not null)
+            if (previousIdentity is not null && SongLyricTrack.Open(edit.Path) is { } identity)
             {
-                // A REPLACE, not a mutation: every tag on LibraryEntry is init-only, and
-                // the list has to hold the new description or the grid keeps rendering the
-                // old one. Swapped by identity, because that is what the collections hold.
-                var replacement = entry.WithTags(fresh);
-
-                for (var i = 0; i < _libraryAll.Count; i++)
+                try
                 {
-                    if (ReferenceEquals(_libraryAll[i], entry))
-                    {
-                        _libraryAll[i] = replacement;
-
-                        break;
-                    }
+                    await SongLyrics.Value.TransferAfterTagEditAsync(previousIdentity, identity);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.Warn(ex, "Lyric state could not follow the edited song");
+                    ShowPlaybackInfoBar(InfoBarSeverity.Warning, lang.MusicLyricSaveFailed, string.Empty);
                 }
             }
 
-            // The grouping is a function of the tags, so an album or artist rename has to
-            // re-run the filter - that is what moves the row to its new heading.
+            var fresh = await Task.Run(() => SongTagWriter.Read(edit.Path));
+            if (fresh is not null)
+            {
+                for (var i = 0; i < _libraryAll.Count; i++)
+                {
+                    if (string.Equals(_libraryAll[i].Path, edit.Path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _libraryAll[i] = _libraryAll[i].WithTags(fresh);
+                    }
+                }
+
+                if (IsCurrentSong(edit.Path))
+                {
+                    _musicEditedTags = fresh;
+                    ApplyMusicMetadata();
+                    await LoadSongLyricsAsync(edit.Path, resetScroll: false);
+                }
+            }
+
             if (_libraryLoaded)
             {
                 ApplyLibraryFilter();
             }
 
-            ShowPlaybackInfoBar(InfoBarSeverity.Success, lang.TagEditSaved, string.Empty);
+            return null;
         }
 
         /// <summary>
@@ -2254,12 +2183,14 @@ namespace mpv_winui.Domains.Playback
                 && PlaylistsHost.Children.Count > 0;
 
             QueueHost.Visibility = isQueue ? Visibility.Visible : Visibility.Collapsed;
+            var hasPlaylistDetail = _librarySection == LibrarySectionPlaylists && _namedPlaylistDetail is not null;
+            SavedPlaylistDetail.Visibility = hasPlaylistDetail ? Visibility.Visible : Visibility.Collapsed;
 
-            LibraryScroll.Visibility = !isQueue && (hasCards || hasPlaylists)
+            LibraryScroll.Visibility = !isQueue && !hasPlaylistDetail && (hasCards || hasPlaylists)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-            LibraryEmptyState.Visibility = !isQueue && !hasPlaylists && !hasCards
+            LibraryEmptyState.Visibility = !isQueue && !hasPlaylistDetail && !hasPlaylists && !hasCards
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
@@ -2395,6 +2326,7 @@ namespace mpv_winui.Domains.Playback
             DispatcherQueue.RunAsync(() =>
             {
                 _libraryIdleTimer.Stop();
+                PlayerControl.DismissQuickControls();
                 var wasPlaying = _playbackActive;
                 _playbackActive = true;
                 RefreshStageSurfaces();
@@ -2902,9 +2834,12 @@ namespace mpv_winui.Domains.Playback
             // _openArtist/_openAlbum/_albumTracks, which means "abandon where you were".
             // Coming back has to rebuild that place (below), so the music page is put away
             // on its own and the browse state is left intact.
-            MusicHost.Visibility = Visibility.Collapsed;
+            if (visible)
+            {
+                MusicHost.Visibility = Visibility.Collapsed;
 
-            _musicPageVisible = false;
+                _musicPageVisible = false;
+            }
 
             // The album/artist host is different: while a file plays it is rebuilt from the
             // state the leave kept, so it is NOT discarded here. With nothing playing there
@@ -3005,6 +2940,11 @@ namespace mpv_winui.Domains.Playback
                 ShowMusicPageFor(_mediaPlayer?.GetCurrentPath());
                 return;
             }
+
+            // Coming back from the library to a song has to restore the page
+            // surface without reloading the sheet. ShowMusicPageFor only runs
+            // when a file loads, and the track is still the same one.
+            RestoreMusicSurfaceForAudio();
 
             MotionBehaviors.FadeOut(LibraryHost, () =>
             {

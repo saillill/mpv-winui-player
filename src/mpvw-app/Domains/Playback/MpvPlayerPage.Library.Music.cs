@@ -604,7 +604,7 @@ namespace mpv_winui.Domains.Playback
 
                 foreach (var track in ordered)
                 {
-                    ArtistTrackList.Children.Add(WrapListRow(BuildListRow(track, showAlbum: false)));
+                    ArtistTrackList.Children.Add(BuildListRow(track, showAlbum: false));
                 }
             }
 
@@ -1473,7 +1473,7 @@ namespace mpv_winui.Domains.Playback
 
             foreach (var track in _albumTracks)
             {
-                AlbumTrackList.Children.Add(WrapListRow(BuildListRow(track, showAlbum: false)));
+                AlbumTrackList.Children.Add(BuildListRow(track, showAlbum: false));
             }
 
             var empty = _albumTracks.Count == 0;
@@ -2394,10 +2394,11 @@ namespace mpv_winui.Domains.Playback
             LibraryListGroups.Children.Clear();
 
             _listRows.Clear();
+            _listRowOrdinal = 0;
 
             if (_musicGrouping == MusicGrouping.Artists)
             {
-                BuildArtistListBlocks(entries);
+                BuildArtistListRows(entries);
 
                 return;
             }
@@ -2426,96 +2427,57 @@ namespace mpv_winui.Domains.Playback
 
                 foreach (var index in group.Items)
                 {
-                    LibraryListGroups.Children.Add(WrapListRow(BuildListRow(sources[index], showAlbum: true)));
+                    var entry = sources[index];
+                    FrameworkElement row = albumMode
+                        ? BuildMusicCollectionRow(entry.AlbumTitle, entry.AlbumArtistText, () => OpenAlbum(entry.Album))
+                        : BuildListRow(entry, showAlbum: true);
+                    LibraryListGroups.Children.Add(row);
                 }
             }
         }
 
-        /// <summary>
-        /// The Artists tab in list mode: one block per album, card left, tracks right.
-        ///
-        /// <para>Albums are grouped across the whole set rather than per person: this tab in
-        /// list mode reads as "everything I have, album by album" - the same set the grid
-        /// shows, unpacked.</para>
-        /// </summary>
-        private void BuildArtistListBlocks(List<LibraryEntry> entries)
+        private void BuildArtistListRows(List<LibraryEntry> entries)
         {
-            // One carrier per album, in album order. Same grouping rule ApplyArtistChrome
-            // uses, so an album means the same thing on both surfaces.
-            var albums = entries
-                .GroupBy(
-                    e => string.IsNullOrWhiteSpace(e.Album) ? "\uFFFF" : e.Album,
-                    StringComparer.CurrentCultureIgnoreCase)
-                .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-
-            foreach (var album in albums)
+            var lang = AppContext.AppLang;
+            foreach (var artist in entries.GroupBy(entry => entry.Artist, StringComparer.CurrentCultureIgnoreCase))
             {
-                var tracks = album
-                    .OrderBy(e => e.Title, StringComparer.CurrentCultureIgnoreCase)
-                    .ToList();
-
-                var carrier = tracks[0];
-
-                // A Grid rather than a horizontal StackPanel: the rows column has to take
-                // the rest of the width, which a StackPanel cannot express.
-                var block = new Grid
-                {
-                    Margin = new Thickness(0, 0, 0, 24),
-                    ColumnSpacing = 24,
-                };
-
-                block.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                block.ColumnDefinitions.Add(new ColumnDefinition
-                {
-                    Width = new GridLength(1, GridUnitType.Star),
-                });
-
-                var card = new LibraryCard
-                {
-                    Width = 160,
-                    Height = 160,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-
-                card.SetEntry(carrier, ResolveCover(carrier));
-
-                card.IsAlbum = true;
-
-                card.SetAlbumCaption(carrier.AlbumTitle, carrier.AlbumArtistText);
-
-                card.CardTapped -= ArtistListCard_Tapped;
-                card.CardTapped += ArtistListCard_Tapped;
-
-                var rows = new StackPanel
-                {
-                    VerticalAlignment = VerticalAlignment.Top,
-                };
-
-                foreach (var track in tracks)
-                {
-                    rows.Children.Add(WrapListRow(BuildListRow(track, showAlbum: true)));
-                }
-
-                Grid.SetColumn(card, 0);
-                Grid.SetColumn(rows, 1);
-
-                block.Children.Add(card);
-                block.Children.Add(rows);
-
-                LibraryListGroups.Children.Add(block);
+                var name = artist.Key;
+                var title = string.IsNullOrWhiteSpace(name) ? lang.LibraryUnknownArtist : name;
+                var count = string.Format(lang.PlaylistItemCount, artist.Count());
+                LibraryListGroups.Children.Add(BuildMusicCollectionRow(title, count, () => OpenArtist(name)));
             }
+        }
+
+        private static Button BuildMusicCollectionRow(string title, string detail, Action open)
+        {
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                content.Children.Add(new TextBlock
+                {
+                    Text = detail,
+                    Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                });
+            }
+
+            var button = new Button
+            {
+                Content = content,
+                Style = (Style)Application.Current.Resources["MpvPageActionButtonStyle"],
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+            };
+            AutomationProperties.SetName(button, title);
+            ToolTipService.SetToolTip(button, title);
+            button.Click += (_, _) => open();
+            return button;
         }
 
         /// <summary>A group heading in list mode: the same words, sized for a list.</summary>
         private TextBlock BuildListHeading(string label)
         {
-            // Each group starts flush: the first row under a heading belongs to it, so the
-            // alternation restarts rather than carrying on from the previous group.
-            _listRowOrdinal = 0;
-
             return new()
             {
                 Text = label,
@@ -2537,7 +2499,7 @@ namespace mpv_winui.Domains.Playback
         /// <para>Clicking the row follows the card's rule exactly: in selection mode it
         /// ticks, otherwise it plays or opens (see HandleRowActivation).</para>
         /// </summary>
-        private Grid BuildListRow(LibraryEntry entry, bool showAlbum = false)
+        private Border BuildListRow(LibraryEntry entry, bool showAlbum = false)
         {
             var row = new Grid
             {
@@ -2545,14 +2507,14 @@ namespace mpv_winui.Domains.Playback
                 // DPI = 45.7 DIP. It was 44. The band's own height IS the row's, because
                 // the reference puts no gap between its rows that this app should copy -
                 // its pitch comes from its own list spacing.
-                Height = 46,
+                MinHeight = 46,
                 ColumnSpacing = 12,
             };
 
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 160 });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 96 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
 
             // The album column exists only where the rows are a mixed set. On an album
             // or artist page every row would repeat the same word, which is the one thing
@@ -2560,10 +2522,10 @@ namespace mpv_winui.Domains.Playback
             // list has five.
             if (showAlbum)
             {
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             }
 
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 120 });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 56 });
 
             // Column indices, DERIVED from the shape rather than counted by hand.
@@ -2643,7 +2605,7 @@ namespace mpv_winui.Domains.Playback
 
             ToolTipService.SetToolTip(tick, AppContext.AppLang.LibraryCardSelect);
 
-            Grid.SetColumn(tick, 0);
+            Grid.SetColumn(tick, tickColumn);
             row.Children.Add(tick);
 
             var play = new Button
@@ -2658,7 +2620,7 @@ namespace mpv_winui.Domains.Playback
                 VerticalContentAlignment = VerticalAlignment.Center,
             };
 
-            play.Content = new FontIcon
+            var playGlyph = new FontIcon
             {
                 FontFamily = (FontFamily)Application.Current.Resources["MpvIconFontFamily"],
                 FontSize = 14,
@@ -2669,16 +2631,17 @@ namespace mpv_winui.Domains.Playback
                 Glyph = "\uF605",
             };
 
+            play.Content = playGlyph;
             play.Click += (_, _) => HandleRowActivation(entry, playOnly: true);
 
             AutomationProperties.SetName(play, AppContext.AppLang.LibraryCardPlay);
 
             ToolTipService.SetToolTip(play, AppContext.AppLang.LibraryCardPlay);
 
-            Grid.SetColumn(play, 1);
+            Grid.SetColumn(play, playColumn);
             row.Children.Add(play);
 
-            row.Children.Add(ListCell(entry.Title, 2, primary: true, end: false));
+            row.Children.Add(ListCell(entry.Title, titleColumn, primary: true, end: false));
             // Fallbacks, not raw tags: a file whose index entry carries no artist would
             // leave the column blank, which reads as a rendering bug rather than as a fact
             // about the file. The same two words the cards and the album page use.
@@ -2686,7 +2649,7 @@ namespace mpv_winui.Domains.Playback
 
             row.Children.Add(ListCell(
                 string.IsNullOrWhiteSpace(entry.Artist) ? lang.LibraryUnknownArtist : entry.Artist,
-                3,
+                artistColumn,
                 primary: false,
                 end: false));
 
@@ -2719,105 +2682,79 @@ namespace mpv_winui.Domains.Playback
 
             Grid.SetColumnSpan(hit, columnCount);
 
+            AutomationProperties.SetName(hit, entry.Title);
             hit.Click += (_, _) => HandleRowActivation(entry, playOnly: false);
 
             Canvas.SetZIndex(hit, -1);
 
             row.Children.Add(hit);
 
-            // The pointer is the other half of the rule: the box appears while the row is
-            // under the cursor and goes away again when it is not - unless the row is
-            // ticked, in which case the tick is a statement and stays visible.
-            void ShowTick(bool show)
-            {
-                tick.Opacity = show || entry.IsSelected ? 1 : 0;
-            }
-
-            row.PointerEntered += (_, _) => ShowTick(true);
-
-            row.PointerExited += (_, _) => ShowTick(false);
-
-            row.PointerCanceled += (_, _) => ShowTick(false);
-
-            _listRows[entry] = (tick, tickGlyph);
-
-            ApplyListRowState(entry, tick, tickGlyph);
-
-            return row;
-        }
-
-        /// <summary>How many rows this page has emitted, for the alternating surface.</summary>
-        private int _listRowOrdinal;
-
-        /// <summary>
-        /// The banded row's corner radius.
-        ///
-        /// <para>8, fitted from the reference's own corner: its band's outline turns over
-        /// about seven physical pixels of arc at 175% DPI. It was 6.</para>
-        /// </summary>
-        private const double ListRowCornerRadius = 8;
-
-        /// <summary>
-        /// Wraps a row in the alternating surface and returns the element to add.
-        ///
-        /// <para><b>The FIRST row under a heading carries the fill</b>, then every other
-        /// row after it. The counter is reset by <see cref="BuildListHeading"/> so each
-        /// group starts flush - which is what makes the first row under a heading read as
-        /// part of that heading.</para>
-        ///
-        /// <para><b>That parity was inverted until now.</b> The test was
-        /// <c>(ordinal++ % 2) == 1</c>, which bands the SECOND row of every group; measured
-        /// against the reference, the fill sits on the first. One-character fix, but it
-        /// was wrong on all four pages at once because they share this wrapper.</para>
-        ///
-        /// <para><b>The band wears an outline at rest, not only under the pointer.</b> The
-        /// reference draws one, and it is light - a tenth of black. MpvRowFrameBrush holds
-        /// that value; the pointer swaps it for MpvCardFrameBrush, which is the card hover
-        /// frame the request named.</para>
-        ///
-        /// <para>The wrapper is a Border rather than a Grid background because the fill has
-        /// to be clipped to the radius, and a corner radius on the row's own Grid would also
-        /// clip the tick box's focus ring.</para>
-        /// </summary>
-        private FrameworkElement WrapListRow(Grid row)
-        {
             var banded = (_listRowOrdinal++ % 2) == 0;
-
-            if (!banded)
-            {
-                return row;
-            }
-
             var border = new Border
             {
-                Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["MpvRowFrameBrush"],
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(ListRowCornerRadius),
+                CornerRadius = new CornerRadius(8),
                 Child = row,
             };
+            var hovered = false;
+            var cells = row.Children.OfType<TextBlock>().ToArray();
 
-            // The edge the row wears for as long as it exists, and the one it wears while
-            // the pointer is on it. The row's own PointerEntered/PointerExited handlers
-            // (in BuildListRow) already run for the tick box, so the swap hangs off them
-            // rather than adding a second pair of handlers that could disagree.
-            var resting = border.BorderBrush;
-
-            var hovering = (Brush)Application.Current.Resources["MpvCardFrameBrush"];
-
-            row.PointerEntered += (_, _) => border.BorderBrush = hovering;
-
-            void Restore()
+            void RefreshAppearance()
             {
-                border.BorderBrush = resting;
+                var emphasized = entry.IsNowPlaying || entry.IsSelected;
+                var tinted = emphasized || banded || hovered;
+                border.Background = tinted ? ThemeResource.Brush(border, "MpvCardHoverScrimBrush") : null;
+                border.BorderBrush = hovered ? ThemeResource.Brush(border, "MpvCardFrameBrush")
+                    : tinted ? ThemeResource.Brush(border, "MpvRowFrameBrush") : null;
+                tick.Opacity = hovered || entry.IsSelected || tick.FocusState != FocusState.Unfocused ? 1 : 0;
+                play.Opacity = hovered || entry.IsNowPlaying || play.FocusState != FocusState.Unfocused ? 1 : 0;
+                playGlyph.Foreground = ThemeResource.Brush(border,
+                    emphasized ? "AccentTextFillColorPrimaryBrush" : "TextFillColorPrimaryBrush");
+
+                foreach (var cell in cells)
+                {
+                    var column = Grid.GetColumn(cell);
+                    cell.Foreground = ThemeResource.Brush(border, emphasized ? "AccentTextFillColorPrimaryBrush"
+                        : column == titleColumn ? "TextFillColorPrimaryBrush"
+                        : column == lengthColumn ? "TextFillColorTertiaryBrush" : "TextFillColorSecondaryBrush");
+                }
             }
 
-            row.PointerExited += (_, _) => Restore();
+            void EntryChanged(object? sender, PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName is nameof(LibraryEntry.IsNowPlaying) or nameof(LibraryEntry.IsSelected))
+                {
+                    RefreshAppearance();
+                }
+            }
 
-            row.PointerCanceled += (_, _) => Restore();
+            void SetHovered(bool value)
+            {
+                hovered = value;
+                RefreshAppearance();
+            }
 
+            border.Loaded += (_, _) =>
+            {
+                entry.PropertyChanged += EntryChanged;
+                RefreshAppearance();
+            };
+            border.Unloaded += (_, _) => entry.PropertyChanged -= EntryChanged;
+            border.ActualThemeChanged += (_, _) => RefreshAppearance();
+            border.PointerEntered += (_, _) => SetHovered(true);
+            border.PointerExited += (_, _) => SetHovered(false);
+            border.PointerCanceled += (_, _) => SetHovered(false);
+            tick.GotFocus += (_, _) => RefreshAppearance();
+            tick.LostFocus += (_, _) => RefreshAppearance();
+            play.GotFocus += (_, _) => RefreshAppearance();
+            play.LostFocus += (_, _) => RefreshAppearance();
+
+            _listRows[entry] = (tick, tickGlyph);
+            ApplyListRowState(entry, tick, tickGlyph);
             return border;
         }
+
+        private int _listRowOrdinal;
 
         /// <summary>One text cell of a row.</summary>
         private static TextBlock ListCell(string text, int column, bool primary, bool end)
@@ -2908,21 +2845,6 @@ namespace mpv_winui.Domains.Playback
 
             glyph.Foreground = (Brush)Application.Current.Resources[
                 ticked ? "TextOnAccentFillColorPrimaryBrush" : "MpvCardTickGlyphBrush"];
-        }
-
-        /// <summary>An album card on the artist list block opens that album.</summary>
-        private void ArtistListCard_Tapped(object? sender, EventArgs e)
-        {
-            if (sender is not LibraryCard { Entry: { } album })
-            {
-                return;
-            }
-
-            OpenAlbum(
-                string.IsNullOrWhiteSpace(album.Album)
-                    ? AppContext.AppLang.LibraryUnknownAlbum
-                    : album.Album,
-                string.IsNullOrWhiteSpace(album.Artist) ? null : album.Artist);
         }
 
         /// <summary>
