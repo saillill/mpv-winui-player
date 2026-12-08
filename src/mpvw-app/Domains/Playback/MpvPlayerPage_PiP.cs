@@ -98,10 +98,8 @@ public sealed partial class MpvPlayerPage
         // swap-chain's fallback size in the top-left corner.
         _ = DispatcherQueue.TryEnqueue(() =>
         {
-            UpdateMainViewSize();
-            _mediaPlayer.UpdateSwapChainScale(
-                (float)PlayerView.CompositionScaleX,
-                (float)PlayerView.CompositionScaleY);
+            UpdatePeekVideoTarget(_peekVideoRequested, force: true);
+
             PlayerControl.RefreshAdaptiveState();
             PlayerControl.SetOverlayMode(_isFullWindow || _isFullScreen);
             PlayerControl.ShowControlPanel();

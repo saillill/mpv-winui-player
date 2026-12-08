@@ -1,6 +1,7 @@
 using mpv_winui.Infrastructure.Common.Media;
 
 using mpv_winui.Domains.Library;
+using mpv_winui.Domains.Library.Remote;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -241,6 +242,20 @@ namespace mpv_winui.Domains.Playback
                     return;
                 }
 
+                // A card whose file lives on a share gets no thumbnail, and that is a
+                // decision rather than an omission: the shell provider would have to
+                // open the file over SMB, one round trip per card, with no
+                // cancellation and no cap - exactly the uncapped I/O this feature is
+                // required to avoid. The fallback glyph is the designed state for a
+                // card with no picture (see TryLoadThumbnailAsync), so the SMB grid
+                // is a wall of media-kind glyphs and stays responsive while the share
+                // is slow. The music tag and video length passes skip the same paths
+                // for the same reason.
+                if (entry.IsNetworkPath)
+                {
+                    continue;
+                }
+
                 if (entry.Thumbnail is not null)
                 {
                     continue;
@@ -441,6 +456,74 @@ namespace mpv_winui.Domains.Playback
             // folder, and the default would hand a directory to the player.
             if (entry.IsFolderEntry)
             {
+                // The "more" card first of all: it names no path and no target, so it has to
+                // be claimed before any branch that would look for one. A second press while
+                // a page is in flight is harmless - the level request is idempotent and the
+                // generation check drops the stale answer.
+                if (entry.RemoteMore)
+                {
+                    if (SourceById(entry.RemoteSourceId) is { IsJellyfin: true } moreSource)
+                        LoadMoreJellyfinAsync(moreSource).FireAndForget(OnException);
+                    else if (SourceById(entry.RemoteSourceId) is { IsEmby: true } moreEmby)
+                        LoadMoreEmbyAsync(moreEmby).FireAndForget(OnException);
+                    else if (SourceById(entry.RemoteSourceId) is { IsPlex: true } morePlex)
+                        LoadMorePlexAsync(morePlex).FireAndForget(OnException);
+
+                    return;
+                }
+
+                // The "up" card next: it has no path, so reaching for the source that
+                // owns a path would find nothing and the click would do nothing at all.
+                // Routed by the id it carries, not by its display name - two sources may
+                // share a name, and the manager refuses duplicate ROOTS, not names.
+                if (entry.RemoteUp)
+                {
+                    if (SourceById(entry.RemoteSourceId) is { IsWebDav: true } upSource)
+                        GoUpWebDavCollectionAsync(upSource).FireAndForget(OnException);
+                    else if (SourceById(entry.RemoteSourceId) is { IsJellyfin: true } upJellyfin)
+                        GoUpJellyfinAsync(upJellyfin).FireAndForget(OnException);
+                    else if (SourceById(entry.RemoteSourceId) is { IsEmby: true } upEmby)
+                        GoUpEmbyAsync(upEmby).FireAndForget(OnException);
+                    else if (SourceById(entry.RemoteSourceId) is { IsPlex: true } upPlex)
+                        GoUpPlexAsync(upPlex).FireAndForget(OnException);
+
+                    return;
+                }
+
+                // A media-server item that is a folder: one more listing, requested here
+                // because the person asked, and its children replace this level's.
+                if (SourceForEntry(entry) is { IsJellyfin: true } jellyfinSource)
+                {
+                    OpenJellyfinItemAsync(jellyfinSource, entry).FireAndForget(OnException);
+
+                    return;
+                }
+
+                if (SourceForEntry(entry) is { IsEmby: true } embySource)
+                {
+                    OpenEmbyItemAsync(embySource, entry).FireAndForget(OnException);
+
+                    return;
+                }
+
+                if (SourceForEntry(entry) is { IsPlex: true } plexSource)
+                {
+                    OpenPlexItemAsync(plexSource, entry).FireAndForget(OnException);
+
+                    return;
+                }
+
+                // A WebDAV collection is a folder that lives somewhere else: opening it
+                // is one more PROPFIND, requested here because the person asked, and
+                // its children replace this level's. A local or share folder is a view
+                // over paths already in the library.
+                if (SourceForEntry(entry) is { IsWebDav: true } davSource)
+                {
+                    OpenWebDavCollectionAsync(davSource, entry).FireAndForget(OnException);
+
+                    return;
+                }
+
                 EnterFolder(entry.Path);
 
                 return;
@@ -499,7 +582,94 @@ namespace mpv_winui.Domains.Playback
             // which is why the defect only ever appeared after pressing back.
             ShowVideoForNextOpen();
 
+            // A WebDAV file goes through the same entry as everything else: the
+            // difference is only which URL mpv is given (see
+            // PlayRemoteUrlAsync). A share's path is handed over unchanged.
+            var source = RemoteSourceFor(entry.Path);
+
+            if (source is not null && source.IsWebDav)
+            {
+                PlayRemoteUrlAsync(entry.Path, source).FireAndForget(OnException);
+
+                return;
+            }
+
+            // A Jellyfin item is played from the same entry point as every other card; what
+            // differs is that the URL has to be resolved by the server first, and that the
+            // session token may not go to mpv (see PlayJellyfinItemAsync).
+            if (source is not null && source.IsJellyfin)
+            {
+                PlayJellyfinItemAsync(entry, source).FireAndForget(OnException);
+
+                return;
+            }
+
+            // And an Emby item the same way, on its own client: the token is minted by a
+            // different server, presented in a different header, and revoked somewhere else.
+            if (source is not null && source.IsEmby)
+            {
+                PlayEmbyItemAsync(entry, source).FireAndForget(OnException);
+
+                return;
+            }
+
+            // A Plex item the same way again: its token is presented as X-Plex-Token, and the
+            // stream URL is the library part the server named rather than a path on its disk.
+            if (source is not null && source.IsPlex)
+            {
+                PlayPlexItemAsync(entry, source).FireAndForget(OnException);
+
+                return;
+            }
+
             _mediaPlayer.OpenAsync(new FileItem(entry.Path)).FireAndForget(OnException);
+        }
+
+        /// <summary>
+        /// The configured source that claims one path, or null for a local file.
+        ///
+        /// <para>Asked of the cache, which already answers "which source owns this
+        /// path" for the filter and for the aggregate - and answers it with the most
+        /// specific root, which is the same rule the cards were built by.</para>
+        /// </summary>
+        private RemoteMediaSource? RemoteSourceFor(string? path)
+        {
+            if (string.IsNullOrEmpty(path) || _remoteSources.Count == 0)
+            {
+                return null;
+            }
+
+            var id = _remoteCache.SourceOf(path);
+
+            return id is null ? null : SourceById(id.Value);
+        }
+
+        /// <summary>
+        /// The source an entry names, or - for an entry built before the id was carried -
+        /// the one whose root claims its path. Never the one whose NAME matches: two
+        /// sources may share a name, and a click that guessed would sometimes open the
+        /// other one with the other one's credential.
+        /// </summary>
+        private RemoteMediaSource? SourceForEntry(LibraryEntry entry) =>
+            SourceById(entry.RemoteSourceId) ?? RemoteSourceFor(entry.Path);
+
+        /// <summary>One configured source by id, or null.</summary>
+        private RemoteMediaSource? SourceById(Guid id)
+        {
+            if (id == Guid.Empty)
+            {
+                return null;
+            }
+
+            foreach (var source in _remoteSources)
+            {
+                if (source.Id == id)
+                {
+                    return source;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -521,6 +691,21 @@ namespace mpv_winui.Domains.Playback
                 if (!ReferenceEquals(candidate, playing) && candidate.IsNowPlaying)
                 {
                     candidate.SetNowPlaying(false);
+                }
+            }
+
+            // The network half sweeps too, and for the same reason exactly one card
+            // may carry the stripe. Wired here rather than at the call sites because
+            // "which list is the file in" is the caller's question and "only one
+            // stripe" is this method's.
+            foreach (var entries in _remoteEntries.Values)
+            {
+                foreach (var candidate in entries)
+                {
+                    if (!ReferenceEquals(candidate, playing) && candidate.IsNowPlaying)
+                    {
+                        candidate.SetNowPlaying(false);
+                    }
                 }
             }
 
@@ -734,7 +919,7 @@ namespace mpv_winui.Domains.Playback
 
                 card.IsAlbum = isArtistTile || (!entry.IsVideo && MediaKinds.IsAudio(entry.Path));
 
-                card.SetEntry(entry, ResolveCover(entry));
+                card.SetEntry(entry, ResolveCover(entry), insetActionHover: _librarySection == LibrarySectionHome);
 
                 // The Albums tab's card stands for an album, not for the track that
                 // happens to carry it. SetEntry has just painted the file name and the

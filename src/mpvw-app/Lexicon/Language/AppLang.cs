@@ -25,6 +25,11 @@ namespace mpv_winui.Lexicon.Language
         public string Refresh { get; set; } = "Refresh";
         public string Confirm { get; set; } = "Confirm";
         public string AppSetting { get; set; } = "Settings";
+    public string SettingsAccentColorMode { get; set; } = "Accent color";
+    public string SettingsAccentColor { get; set; } = "Color palette";
+    public string SettingsAccentSystem { get; set; } = "Follow Windows";
+    public string SettingsAccentManual { get; set; } = "Manual";
+    public string SettingsHelpAccentColor { get; set; } = "Choose a preset or a custom color.";
         public string AppSettingTheme { get; set; } = "Theme";
         public string SettingsAlwaysOnTop { get; set; } = "Always on top";
         public string SettingsCursorAutohide { get; set; } = "Hide the pointer";
@@ -156,14 +161,25 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsHelpExportConfig { get; set; } = "Save all settings to a settings file.";
         public string SettingsImportConfig { get; set; } = "Import settings";
         public string SettingsBasic { get; set; } = "Basic settings";
-        public string SettingsAdvancedMpv { get; set; } = "Advanced mpv settings";
         public string SettingsToolsCategory { get; set; } = "Configuration & tools";
+        public string SettingsDesktopCategory { get; set; } = "Desktop";
+        public string SettingsPersonalizationGroup { get; set; } = "Personalization";
+        public string SettingsWindowControlsGroup { get; set; } = "Window and controls";
+        public string SettingsCommonGroup { get; set; } = "Common settings";
+        public string SettingsMoreGroup { get; set; } = "More settings";
+        public string SettingsRelatedGroup { get; set; } = "Related settings";
+        public string SettingsSupportGroup { get; set; } = "Related support";
+        public string SettingsFeedback { get; set; } = "Give feedback";
+        public string SettingsRemoveFolder { get; set; } = "Remove folder from library";
         public string SettingsApplicationSection { get; set; } = "App";
+        public string SettingsFiltersShadersSection { get; set; } = "Filters & shaders";
+        public string SettingsFiltersShadersSectionDesc { get; set; } = "GLSL shaders and RTX Video enhancements";
         public string SettingsResumeSection { get; set; } = "Resume playback";
         public string SettingsPlaybackOrderSection { get; set; } = "Playback order";
         public string SettingsSeekBarSection { get; set; } = "Seek bar";
         public string SettingsAudioSyncSection { get; set; } = "Sync & loudness";
         public string SettingsSubtitleSyncSection { get; set; } = "Synchronization";
+        public string SettingsAppearanceGroup { get; set; } = "Theme and interface";
         public string SettingsPlaybackControlsSection { get; set; } = "Playback controls";
         public string SettingsDiagnosticsSection { get; set; } = "Diagnostics";
         public string SettingsWindowCategory { get; set; } = "Interface & window";
@@ -172,7 +188,6 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsBasicVideo { get; set; } = "Video";
         public string SettingsBasicSubtitles { get; set; } = "Subtitles and OSD";
         public string SettingsAdvancedNetwork { get; set; } = "Network, cache and demuxing";
-        public string SettingsModifiedOnly { get; set; } = "Show modified only";
         public string SettingsConfigActions { get; set; } = "Import / export";
         public string SettingsDefaultsScopeHint { get; set; } = "Options here are saved as application defaults.";
         public string SettingsAdvancedScopeHint { get; set; } = "Search mpv option names and edit the raw configuration here.";
@@ -354,6 +369,11 @@ namespace mpv_winui.Lexicon.Language
         public string FileLoadSubtitle { get; set; } = "Add Subtitle";
         public string FileOpen { get; set; } = "Open File";
         public string FileOpenBd { get; set; } = "Open Blu-ray";
+        public string BluRayNotADisc { get; set; } = "This folder is not a Blu-ray disc. Pick the disc folder, its BDMV folder, or a disc image.";
+        public string BluRayTitles { get; set; } = "Titles";
+        public string BluRayTitleFallback { get; set; } = "Title {0}";
+        public string BluRayChapters { get; set; } = "Chapters";
+        public string BluRayChapterFallback { get; set; } = "Chapter {0}";
         public string FileOpenClipboard { get; set; } = "Open from Clipboard";
         public string FileOpenDvd { get; set; } = "Open DVD";
         public string FileOpenFolder { get; set; } = "Open Folder";
@@ -562,10 +582,17 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsCategoryVideo { get; set; } = "Video";
         public string SettingsCategoryAudio { get; set; } = "Audio";
         public string SettingsCategorySubtitles { get; set; } = "Subtitles";
-        /// <summary>Window and OSD. The domain is called Interface.</summary>
+        /// <summary>Player interface and window behavior.</summary>
         public string SettingsCategoryWindow { get; set; } = "Interface";
-        /// <summary>Streaming and cache, which are playback behaviour.</summary>
-        public string SettingsCategoryNetwork { get; set; } = "Playback";
+        /// <summary>Network transport and streaming cache.
+        ///
+        /// Its own pane, so its own caption. It used to resolve to "Playback",
+        /// which made two categories share one key everywhere the page groups
+        /// by caption -- and the pane's order table keyed by that caption threw
+        /// on the second insert. A category needs its own caption to be a
+        /// category.
+        /// </summary>
+        public string SettingsCategoryNetwork { get; set; } = "Network";
         /// <summary>Shortcuts: the rebind list plus which binding sets load.
         ///
         /// Its own pane. It shared the value "Interface" with the window and OSD
@@ -577,8 +604,14 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsCategoryShortcuts { get; set; } = "Shortcuts";
         /// <summary>Pointer and keyboard behaviour, as opposed to bindings.</summary>
         public string SettingsCategoryInput { get; set; } = "Input";
-        /// <summary>OSD is part of the interface.</summary>
-        public string SettingsCategoryOsd { get; set; } = "Interface";
+        /// <summary>Text and status overlaid on the video.
+        ///
+        /// Its own pane, so its own caption; it also shared "Interface" with
+        /// the window caption and split the pane. Translating this key is not
+        /// optional the way a synonym would be: see the duplicate-caption note
+        /// on SettingsCategoryNetwork.
+        /// </summary>
+        public string SettingsCategoryOsd { get; set; } = "On-screen display";
         // There is no SettingsCategoryAdvanced: the category was removed and its
         // options filed by subject. The language files still carry the string, and
         // that is deliberate - a stale caption costs nothing, while deleting it
@@ -636,7 +669,7 @@ namespace mpv_winui.Lexicon.Language
         public string SectionLibraryFolders { get; set; } = "Library folders";
 
         public string SectionDescLibraryFolders { get; set; } =
-            "The folders each library scans. Untick one to remove it from the library.";
+            "Manage the music and video library locations.";
 
         public string SectionVideoDecode { get; set; } = "Decoding";
         public string SectionDescVideoDecode { get; set; } = "Hardware decoding, codec selection";
@@ -840,6 +873,33 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsVsrAuto { get; set; } = "Auto NVIDIA VSR";
         public string SettingsHdrAutoMode { get; set; } = "RTX Video HDR mode";
         public string SettingsSeekHold { get; set; } = "Keep window size while seeking";
+
+        // ===== NVIDIA enhancement card =====
+        // The card's status line. Every state is a separate string rather than
+        // a fragment glued together, because "mounted" and "display is not HDR"
+        // read as different kinds of answer and a translator needs to see each
+        // one whole.
+        public string SettingsNvidiaStatus { get; set; } = "Current state";
+        public string SettingsHelpNvidiaStatus { get; set; } = "What mpv reports for the video playing now. It says whether the filter is in the chain, not whether the driver processed a frame.";
+        public string SettingsNvidiaStatusFormat { get; set; } = "{0}: {1}\n{2}: {3}";
+        public string SettingsNvidiaStatusUnavailable { get; set; } = "The player is not running; start playback to see its state.";
+        public string SettingsNvidiaStatusNoVideo { get; set; } = "no video";
+        public string SettingsNvidiaStatusOff { get; set; } = "off";
+        public string SettingsNvidiaStatusMounted { get; set; } = "filter mounted";
+        public string SettingsNvidiaStatusMountedScaled { get; set; } = "filter mounted ({0}x)";
+        public string SettingsNvidiaStatusMountedDisabled { get; set; } = "filter present but switched off";
+        public string SettingsNvidiaStatusYielded { get; set; } = "stood aside: another video filter is active";
+        public string SettingsNvidiaStatusAbove4K { get; set; } = "not applied: the source is already 4K";
+        public string SettingsNvidiaStatusSourceIsHdr { get; set; } = "not applied: the source is already HDR";
+        public string SettingsNvidiaStatusDisplayNotHdr { get; set; } = "waiting: the display output is not HDR";
+        public string SettingsNvidiaStatusPending { get; set; } = "state not confirmed yet";
+        public string SettingsNvidiaStatusConfigOwned { get; set; } = "a hand-written vf line in the config owns the filter chain";
+        // What mpv can be observed to be outputting right now, appended to the
+        // status line while something is playing. "Unknown" is a real answer:
+        // no property reports the driver, and this line never guesses.
+        public string SettingsNvidiaStatusOutput { get; set; } = "Current output";
+        public string SettingsNvidiaStatusOutputFormat { get; set; } = "{0}: {1}";
+        public string SettingsNvidiaStatusOutputUnknown { get; set; } = "unknown";
 
         // ===== Generic UI strings for settings controls =====
         public string Yes { get; set; } = "Yes";
@@ -2160,6 +2220,7 @@ namespace mpv_winui.Lexicon.Language
         // each one is restated in the shortest form that still says the thing.
         // {0} is the number, already formatted - the caller owns the unit, so a
         // percentage cannot arrive as "74% %".
+        public string SettingsStylePreviewText { get; set; } = "This is a subtitle preview.";
         public string OsdVolumeFormat { get; set; } = "Volume {0}";
         public string OsdSpeedFormat { get; set; } = "Speed {0}x";
         public string OsdMuted { get; set; } = "Muted";

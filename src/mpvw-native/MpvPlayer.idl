@@ -189,6 +189,8 @@ namespace mpv_winrt
 		// chose, what it decided the display was - had no way out. Reading through
 		// the property interface keeps that from needing one method per property.
 		String GetPropertyString(String name);
+		Windows.Foundation.Collections.IVector<String> GetShaderPaths();
+		Boolean SetShaderPaths(Windows.Foundation.Collections.IVector<String> paths);
 
 		event FileStartedEventHandler FileStarted;
 		event FileLoadedEventHandler FileLoaded;

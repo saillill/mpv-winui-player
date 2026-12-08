@@ -13,4 +13,5 @@ public enum OptionType
     Layout,
     MultiList,
     ShaderList,
+    Components,
 }

@@ -22,6 +22,7 @@ public sealed partial class OptionShaderListControl : OptionControlBase
     public OptionShaderListControl()
     {
         InitializeComponent();
+        ShaderItems.ItemsSource = _entries;
     }
 
     protected override void OnSettingChanged(Option? oldValue, Option? newValue)
@@ -70,10 +71,18 @@ public sealed partial class OptionShaderListControl : OptionControlBase
 
         var value = string.Join(';', _entries.Select(e => (e.Enabled ? string.Empty : "!") + e.Path));
         Setting.Setter?.Invoke(value);
-        Setting.NotifyChanged();
     }
 
-    private void Entry_Changed(object sender, RoutedEventArgs e) => Commit();
+    private void Entry_Changed(object sender, RoutedEventArgs e)
+    {
+        // Checked/Unchecked can precede the x:Bind source update. Commit the
+        // displayed state, rather than the previous Enabled value.
+        if (sender is CheckBox checkBox && checkBox.DataContext is ShaderEntry entry)
+        {
+            entry.Enabled = checkBox.IsChecked is true;
+        }
+        Commit();
+    }
 
     // Per-row icon buttons pick up their localized tooltip/label when each
     // item realizes (DataTemplates cannot reach AppLang from XAML without

@@ -1,4 +1,4 @@
-﻿using mpv_winui.Domains.SettingsModel;
+using mpv_winui.Domains.SettingsModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -13,6 +13,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Windows.Storage;
 using Microsoft.Windows.Storage.Pickers;
 
@@ -20,22 +22,68 @@ namespace mpv_winui.Domains.Settings;
 
 public sealed partial class SettingsPage
 {
-    /// <summary>Section captions that fold into a card on the category
-    /// overview, as finally resolved by <see cref="ApplyFoldFloor"/> and
-    /// <see cref="ApplyCategoryFloor"/>.
-    ///
-    /// Held on the page because "does this section fold" is a question about the
-    /// section and the rows cannot answer it. A pinned row is deliberately not
-    /// behind the card, so the rows of a folded section carry two different
-    /// AdvancedSection values by design; asking a row -- which is what
-    /// SectionSummaries did, through g.First() -- makes the answer depend on
-    /// which row sorts first, and merely reordering the list flipped the section
-    /// between its card and a wall of rows. The set is the one place the answer
-    /// lives.</summary>
-    private IReadOnlySet<string> FoldedSections { get; set; } =
-        new HashSet<string>(StringComparer.Ordinal);
+    private IEnumerable<Option> BuildRestoredGeneratedOptions()
+    {
+        foreach (var option in BuildGeneratedOptions()
+            .Where(option => SettingDescriptor.Describe(option.Key, mpvName: null).IsGraphical))
+        {
+            if (option.Key == nameof(AppSettings.Mpv_sub_border_style))
+            {
+                option.AllowCustom = false;
+            }
+            else if (option.Key == nameof(AppSettings.Mpv_video_crop))
+            {
+                option.Placeholder = "1280x720+0+0";
+                option.TextValidation = ValidateVideoCrop;
+            }
 
-private List<Option> BuildSettings()
+            yield return option;
+        }
+    }
+
+    private static readonly Regex VideoCropPattern = new(
+        @"\A(?:(?<width>[0-9]+%?)?(?:x(?<height>[+-]?[0-9]+%?))?(?:\+(?<x>[+-]?[0-9]+%?)\+(?<y>[+-]?[0-9]+%?))?|(?<x>[+-]?[0-9]+%?):(?<y>[+-]?[0-9]+%?))\z",
+        RegexOptions.CultureInvariant);
+
+    private static string? ValidateVideoCrop(string value)
+    {
+        if (value.Length == 0)
+        {
+            return null;
+        }
+
+        var error = $"{AppContext.AppLang.CustomizeInvalidValueTitle} (1280x720+0+0)";
+        var match = VideoCropPattern.Match(value);
+        if (!match.Success)
+        {
+            return error;
+        }
+
+        var hasSize = false;
+        foreach (var name in new[] { "width", "height", "x", "y" })
+        {
+            if (!match.Groups[name].Success)
+            {
+                continue;
+            }
+
+            var part = match.Groups[name].Value;
+            var percent = part.EndsWith('%');
+            var size = name is "width" or "height";
+            if (!int.TryParse(percent ? part[..^1] : part, NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out var number)
+                || (percent && number is < 0 or > 100)
+                || (size && number < 0))
+            {
+                return error;
+            }
+            hasSize |= size && number > 0;
+        }
+
+        return hasSize || match.Groups["x"].Success ? null : error;
+    }
+
+    private List<Option> BuildSettings()
     {
         var program = AppContext.AppLang.SettingsCategoryProgram;
         var playback = AppContext.AppLang.SettingsCategoryPlayback;
@@ -52,6 +100,7 @@ private List<Option> BuildSettings()
         var sProgramTesting = AppContext.AppLang.SectionProgramTesting;
         var sProgramAssociations = AppContext.AppLang.SectionProgramAssociations;
         var sProgramConfig = AppContext.AppLang.SectionProgramConfig;
+        var sComponents = AppContext.AppLang.SectionComponents;
         var sWindowPiP = AppContext.AppLang.SectionWindowPiP;
         var sNetworkHttp = AppContext.AppLang.SectionNetworkHttp;
         var sNetworkCurl = AppContext.AppLang.SectionNetworkCurl;
@@ -68,6 +117,7 @@ private List<Option> BuildSettings()
         var sAudioVolume = AppContext.AppLang.SectionAudioVolume;
         var sAudioExternal = AppContext.AppLang.SectionAudioExternal;
         var sAudioCoverArt = AppContext.AppLang.SectionAudioCoverArt;
+        var sMusicOnline = AppContext.AppLang.SectionMusicOnline;
         var sSubtitleAss = AppContext.AppLang.SectionSubtitleAss;
         var sSubtitleStyle = AppContext.AppLang.SectionSubtitleStyle;
         var sSubtitlePosition = AppContext.AppLang.SectionSubtitlePosition;
@@ -100,169 +150,44 @@ private List<Option> BuildSettings()
         options.AddRange(BuildPlaybackControlOptions());
         options.AddRange(BuildVideoOptions());
         options.AddRange(BuildAudioOptions());
+        options.AddRange(BuildMusicOnlineOptions());
+        options.AddRange(BuildMusicRecognitionOptions());
         options.AddRange(BuildSubtitlesOptions());
         options.AddRange(BuildScreenshotOptions());
 
         options.AddRange(BuildAdvancedOptions());
+        options.AddRange(BuildNvidiaOptions());
         options.AddRange(BuildPathFoldersOptions());
+        options.AddRange(BuildRestoredGeneratedOptions());
 
         options.AddRange(BuildShortcutOptions(shortcuts));
 
-        // The overview carries the sections people tune regularly;
-        // fine-grained, seldom-batch-adjusted sections (decoding details,
-        // GPU internals, HDR/color math, OSD look, screenshot quality, ...)
-        // go behind entry cards. Per-option pins pull the handful of common
-        // switches back onto the overview even when they live in an advanced
-        // section, so e.g. the hardware-decode switch stays on the Video
-        // overview while its codec/decode-detail mates hide in the card.
-        //
-        // That makes the COMPLEMENT the load-bearing half: every section not
-        // listed here puts its options straight on the overview, and a
-        // category whose sections are all listed opens to an empty page with
-        // nothing but cards. Network and OSD both used to look like that --
-        // two categories you could not actually set anything from.
-        // A section belongs here only if it presents three or more rows once
-        // the pins below are taken out. One or two rows behind a card cost a
-        // click and a breadcrumb to reveal almost nothing, and the card is
-        // itself a row, so a two-row card is longer than the rows it hides.
-        // Below that floor the section is flattened instead -- see the
-        // separate list further down for why flattening is written as its own
-        // decision rather than left as "not listed here".
+        // Technical sections use advanced third-level leaves. Common rows
+        // are promoted below without changing their persistent identity.
         var advancedSections = new HashSet<string>(StringComparer.Ordinal)
         {
-            // Program: both of these were cards until the floor was counted
-            // properly. Associations keeps two rows and Testing one, so each
-            // was a click that revealed less than its own header -- the exact
-            // submenu the floor exists to prevent. TestSignal, the two file
-            // association rows and UnassociateFiles now sit on the overview.
-            //
-            // Playback: DemuxerPlaylist (6) stays folded. Seeking (3) does
-            // not: three rows is under the floor, so it is flat. The three
-            // that used to sit here did not survive either -- SeekPreview
-            // keeps only 2 rows past its pinned switch, and ReversePlayback
-            // and WatchLaterStorage are 2 rows each.
-            //
-            // sPlayback itself is folded: 8 rows of resume-on-quit, A/B loop
-            // marks and playlist looping. Speed and SavePositionOnQuit are
-            // pinned back below, so folding it leaves the two rows people
-            // actually reach for on the overview and moves the loop plumbing
-            // behind a card.
-            sPlayback,
-
-            // Picture controls everyone recognises: brightness, contrast,
-            // saturation, hue, sharpen, rotate. Those stay on the overview,
-            // and so does hardware decoding -- it is the one Video setting
-            // people are told to look for.
-            //
-            // Everything else in Video is a tuning knob and belongs behind a
-            // card: D3D11 internals (adapter, warp, flip model), scaling and
-            // chroma-upsampling algorithms, frame interpolation, tone-mapping
-            // maths (peak decay rate, scene thresholds), colour-space targets
-            // and shader paths. None of those are recognisable to a normal
-            // user, so none of them earn a first-level row.
-            //
-            // VideoDecode and VideoFilters are flat: three rows each is under
-            // the floor. VideoDecode used to be folded to hide the single row
-            // left beside the pinned Hwdec switch, and still only has Hwdec-
-            // Codecs behind it, which is a one-row card.
-            //
-            // GpuBackground is flat for the same reason -- three rows.
             sVideoSync,
-            sColorManagement, sGpuScaling, sGpuShaders, sGpuD3d11,
-            sToneMapping, sTargetColorspace, sVideoImage,
-
-            // AudioExternal is flat: three rows is under the floor. CoverArt
-            // (7) keeps its card.
-            sAudioCoverArt,
-
-            // Subtitles used to keep Style (18) and Behavior (12) on the
-            // overview on the argument that they carry font size, colour and
-            // track selection, and leaving nothing to set on open would
-            // reproduce the complaint Network and OSD once drew.
-            //
-            // At 30 rows that argument stops holding: the "nothing to set"
-            // failure needs the category to open empty, and it does not --
-            // SubFontSize is pinned onto the overview, and the four other
-            // sections are cards. Style in particular is 18 rows of font
-            // metrics and colour pickers, which is the wall of rows the fold
-            // exists to prevent, not a shortcut anyone scans.
-            sSubtitleStyle, sSubtitleBehavior,
-            sSubtitlePosition, sSubtitleFilter, sSubtitleAss,
-
-            // OSD is a decorative overlay, and every one of its sections is
-            // tuning: the level row is the one thing people change, and it is
-            // pinned back onto the overview below. Appearance (11), Text (9),
-            // Behavior (8), Position (5) and Metadata (12) are all font
-            // metrics, colours and tag switches -- 45 rows in one category,
-            // which is exactly the wall of rows the fold exists to prevent.
-            // Only Appearance was previously listed, on the theory that the
-            // font knobs are reached often; at 11 rows next to 9 more of the
-            // same thing one click away, the split was arbitrary rather than
-            // useful, and the user reported the leftover rows as the problem.
-            sOsdBehavior, sOsdAppearance, sOsdText, sOsdPosition, sOsdMetadata,
-
-            sScreenshotQuality,
-            // "Cache" is a switch people flip per-file, and yt-dlp is the
-            // reason half of the user base is here at all -- both stay
-            // visible. The transport plumbing (curl knobs, HTTP headers)
-            // is the part nobody opens twice.
-            //
-            // CacheEnabled is pinned below, so folding the section costs the
-            // switch nothing; the three rows that leave the overview with it
-            // (cache-on-disk, its size and its directory) are setup you do
-            // once, not a per-file toggle.
-            sCache,
+            sColorManagement,
+            sGpuScaling,
+            sGpuShaders,
+            sGpuD3d11,
+            sToneMapping,
+            sTargetColorspace,
+            sSubtitleAss,
             sNetworkCurl,
-            sDemuxerBuffering, sDemuxerPlaylist,
+            sDemuxerBuffering,
+            sDemuxerPlaylist,
             sNetworkHttp,
-
-            // AudioOutput is 15 rows of device, exclusive-mode, channel-map
-            // and buffer tuning. AudioDevice is pinned, so the picker people
-            // actually use stays on the overview and the rest folds.
             sAudioOutput,
-
-            // Window is the other 8-row section that was flat: fullscreen-on-
-            // launch, border, title bar, aspect-ratio lock, auto resize. All
-            // of them are set once and forgotten, and AlwaysOnTop is pinned
-            // below, so the one toggle worth a first-level row survives the
-            // fold. WindowBehavior (4) and WindowPiP (7) sit next to it on
-            // the overview and are what people come to this category for.
-            sWindow,
         };
 
-        // The fold set was a list of sections; it is now a lower bound applied
-        // to each section's final row count, because a list cannot know how
-        // many rows survive the pins. The two failures that produced this:
-        // ProgramTesting ended up a card holding ONE row (TestSignal) after
-        // its switches were pinned, and ProgramAssociations held TWO -- a
-        // card with one row behind it is a click that costs more than the row
-        // it hides. Both were listed as advanced and measured only by eye.
-        //
-        // So the decision is made by ApplyFoldFloor below, once the pins and
-        // the sections are both known.
-
-        // Sections that must NOT fold even though they share a category with
-        // ones that do. There is no such set today -- the floor decided
-        // everything -- but the flat ones are named here rather than left
-        // implicit, because "absent from the set above" was how a section
-        // ended up with a one-row card that nobody measured.
-        //
-        // Flat by the three-row floor:
-        //   sPlaybackSeekPreview  (2 left  after the pinned preview switch)
-        //   sReversePlayback      (2 rows)
-        //   sWatchLaterStorage    (2 rows)
-        //   sProgramConfig        (2 left  after the pinned update check)
-        //   sVideoDecode          (1 left  after the pinned Hwdec switch)
-        //
-        // Flat because the category would open empty otherwise: AudioVolume
-        // (2), ProgramLanguageLog (2) and ProgramInterface (4) are the only
-        // non-card sections their categories have left, and a category with
-        // one card and no rows reads as broken.
-        // Entries people reach for daily: language switch, update check,
-        // theme, hardware decode, resume-on-quit, output device, subtitle
-        // font size, stay-on-top, cache switch, OSD level.
+        // Common rows remain on ordinary second-level pages even when their
+        // technical neighbors belong to an advanced leaf.
         var pinnedOverviewOptions = new HashSet<string>(StringComparer.Ordinal)
         {
+            nameof(AppSettings.Mpv_video_crop),
+            nameof(AppSettings.Mpv_sub_border_style),
+            nameof(AppSettings.Mpv_sub_speed),
             nameof(AppSettings.CurrentLanguage),   // language
             nameof(AppSettings.CheckForUpdates),   // update toggle
             nameof(AppSettings.ThemeType),         // theme mode
@@ -302,11 +227,6 @@ private List<Option> BuildSettings()
             nameof(AppSettings.Mpv_volume),             // volume
         };
 
-        // Whether a section folds is read off its FINAL row count, so it is
-        // decided after sectionMap resolves every row's Section and after the
-        // pins are applied -- see ApplyFoldFloor below. Deciding it here, from
-        // the section list alone, is what left a one-row card behind.
-
         foreach (var option in options)
         {
             if (RedundantDescriptions.Contains(option.Key))
@@ -334,30 +254,15 @@ private List<Option> BuildSettings()
             // after sectionMap instead; see the loop that resolves Section.
         }
 
-        // WinUI 3 settings shell: six top-level domains, ordered the way someone
-        // works through a new player - set it up, then the three parts a media
-        // file is made of, then the two surfaces around them.
+        // Stable source categories; browsing merges input with window.
         //
-        // This replaced nine categories that followed the mpv manual's chapters
-        // (Desktop / Playback / Video / Audio / Subtitles / Window / Network /
-        // Shortcuts / OSD). A manual's structure is for looking things up by
-        // name; it gave Network its own top-level heading because the manual has
-        // a chapter for it, while "streaming stutters" is a playback problem and
-        // belongs beside cache and buffering. Shortcuts and OSD were two more
-        // headings holding four and five sections - the same bucket problem the
-        // old Advanced category had.
-        //
-        // Shortcuts, Input and OSD each have their own caption now, so each can
-        // be its own rail entry. It used to be the other way round: all three
-        // shared the string "Interface" with the window category, and the array
-        // deliberately left them out because three entries carrying one caption
-        // would draw the same domain three times.
-        //
-        // OSD stays merged with Window on purpose -- the OSD *is* part of the
-        // window's chrome, and 45 rows of overlay text styling do not deserve a
-        // rail entry of their own. Shortcuts and Input are separate because a
-        // user looking for "change this key" was previously reading through
-        // window geometry to find it.
+        // Distinct because these entries are localized captions, and the page
+        // groups rows *by caption* downstream. Two domains whose captions ever
+        // collide again (a translation that reuses a word is the easy way in)
+        // would pass the same key to the order table below twice, which is a
+        // throw, not a cosmetic bug. Keeping the first occurrence also keeps
+        // the manual-ish order above, so a collapse costs one pane, not the
+        // whole page.
         var categoryOrder = new[]
         {
             program,
@@ -366,9 +271,11 @@ private List<Option> BuildSettings()
             subtitles,
             playback,
             window,
+            osd,
+            network,
             shortcuts,
             input,
-        };
+        }.Distinct(StringComparer.Ordinal).ToArray();
 
         var optionOrder = new Dictionary<string, int>(StringComparer.Ordinal)
         {
@@ -376,6 +283,8 @@ private List<Option> BuildSettings()
             [nameof(AppSettings.ThemeType)] = 1,
             [nameof(AppSettings.BackdropType)] = 1,
             [nameof(AppSettings.UiFont)] = 5,
+            [nameof(AppSettings.AccentColorMode)] = 2,
+            [nameof(AppSettings.AccentColor)] = 3,
             [nameof(AppSettings.TestMpvCommandLog)] = 6,
             [nameof(AppSettings.TestOsdMessage)] = 7,
             [nameof(AppSettings.TestSignal)] = 8,
@@ -478,6 +387,9 @@ private List<Option> BuildSettings()
             [nameof(AppSettings.HdrAutoMode)] = 47,
             [nameof(AppSettings.HdrAutoLog)] = 48,
             [nameof(AppSettings.VsrAutoEnabled)] = 49,
+            // The status line leads the card: it answers "is this doing
+            // anything" before the two switches ask "do you want it".
+            ["NvidiaEnhanceStatus"] = 46,
             [nameof(AppSettings.AudioDevice)] = 50,
             [nameof(AppSettings.AudioExclusive)] = 51,
             [nameof(AppSettings.AudioChannels)] = 52,
@@ -498,6 +410,13 @@ private List<Option> BuildSettings()
             [nameof(AppSettings.CoverArtPreload)] = 68,
             [nameof(AppSettings.CoverArtNames)] = 69,
             [nameof(AppSettings.CoverArtImageExts)] = 70,
+            [nameof(AppSettings.MusicAutoLookup)] = 2801,
+            [nameof(AppSettings.MusicMetadataSources)] = 2802,
+            ["ActionMusicOnlineLastFmKey"] = 2803,
+            ["ActionMusicOnlineCache"] = 2804,
+            [nameof(AppSettings.MusicFingerprintTool)] = 2805,
+            ["ActionMusicRecognitionAppKey"] = 2806,
+            ["ActionMusicRecognitionUserKey"] = 2807,
             // ac3/dts downmix for the audio decoder, in the AudioOutput section.
             // It had no order key, so it sorted after the whole section rather
             // than beside the other output-shaped rows it belongs with.
@@ -748,6 +667,7 @@ private List<Option> BuildSettings()
             [sPlayerAppearance] = 0,
             [sProgramLanguageLog] = 2,
             [sProgramConfig] = 3,
+            [sComponents] = 6,
             [sProgramTesting] = 4,
             [sProgramAssociations] = 5,
 
@@ -793,6 +713,7 @@ private List<Option> BuildSettings()
             [sAudioVolume] = 1,
             [sAudioExternal] = 2,
             [sAudioCoverArt] = 3,
+            [sMusicOnline] = 4,
 
             // subtitles -- five sections. Style and Behavior stay on the
             // overview (font size and track choice are the two things people
@@ -840,10 +761,13 @@ private List<Option> BuildSettings()
         var sectionMap = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // program
+            ["ComponentCenter"] = sComponents,
             [nameof(AppSettings.PlayerStyle)] = sPlayerAppearance,
             [nameof(AppSettings.ThemeType)] = sPlayerAppearance,
             [nameof(AppSettings.BackdropType)] = sPlayerAppearance,
             [nameof(AppSettings.UiFont)] = sPlayerAppearance,
+            [nameof(AppSettings.AccentColorMode)] = sPlayerAppearance,
+            [nameof(AppSettings.AccentColor)] = sPlayerAppearance,
             [nameof(AppSettings.CurrentLanguage)] = sProgramLanguageLog,
             [nameof(AppSettings.CheckForUpdates)] = sProgramConfig,
             // preset keys are option keys, not AppSettings properties
@@ -891,6 +815,10 @@ private List<Option> BuildSettings()
             [nameof(AppSettings.HdrOverrideMode)] = sToneMapping,
             [nameof(AppSettings.HdrAutoLog)] = sVideoFilters,
             [nameof(AppSettings.VsrAutoEnabled)] = sVideoFilters,
+            // The status line is a row, not a setting: it has no AppSettings
+            // property, so it is registered by its literal key exactly like the
+            // action rows in Program.
+            ["NvidiaEnhanceStatus"] = sVideoFilters,
             [nameof(AppSettings.Scale)] = sGpuScaling,
             [nameof(AppSettings.DScale)] = sGpuScaling,
             [nameof(AppSettings.Cscale)] = sGpuScaling,
@@ -973,6 +901,13 @@ private List<Option> BuildSettings()
             [nameof(AppSettings.CoverArtPreload)] = sAudioCoverArt,
             [nameof(AppSettings.CoverArtNames)] = sAudioCoverArt,
             [nameof(AppSettings.CoverArtImageExts)] = sAudioCoverArt,
+            [nameof(AppSettings.MusicAutoLookup)] = sMusicOnline,
+            [nameof(AppSettings.MusicMetadataSources)] = sMusicOnline,
+            ["ActionMusicOnlineLastFmKey"] = sMusicOnline,
+            ["ActionMusicOnlineCache"] = sMusicOnline,
+            [nameof(AppSettings.MusicFingerprintTool)] = sMusicOnline,
+            ["ActionMusicRecognitionAppKey"] = sMusicOnline,
+            ["ActionMusicRecognitionUserKey"] = sMusicOnline,
             // subtitles -- five sections grouped by what the option changes,
             // not by the mpv prefix alone: the bare `sub-` prefix covers
             // 52 options spanning three different concerns, so "style",
@@ -1262,19 +1197,7 @@ private List<Option> BuildSettings()
             // row, because a user-created folder has no caption in AppLang.
             option.SectionId = SettingsSections.IdFor(option.Section);
 
-            // The fold flag, derived only now that every row knows its Section.
-            //
-            // Assigned in both directions rather than only being set: a row that
-            // arrives with the flag already true -- which is every generated row,
-            // since the generator stamps it -- has to be able to come back to
-            // false, or a section the floor later un-folds keeps rows that claim
-            // to be hidden.
-            //
-            // The flag's meaning is "this row is behind its section's card",
-            // not "this row's section is advanced". That distinction is what
-            // makes the pins work: a pinned row is a row the user should keep
-            // seeing, so it is false even when its section folds, and the list
-            // renders it above the card instead of swallowing it.
+            // Classify by section first, then promote common rows to ordinary pages.
             option.AdvancedSection = advancedSections.Contains(option.Section ?? string.Empty);
             if (pinnedOverviewOptions.Contains(option.Key))
             {
@@ -1310,20 +1233,8 @@ private List<Option> BuildSettings()
 
         CategoryOrder.AddRange(categoryOrder);
 
-        // Every row now knows its Section (resolved from sectionMap above) and
-        // every row knows whether it is pinned to the overview (applied in the
-        // loop above). That is exactly the input the fold decision needs, so
-        // it happens here rather than where the section list was written.
-        ApplyFoldFloor(options, advancedSections, pinnedOverviewOptions);
-
-        // A card earns its click, but a category still has to be a page. Two
-        // separate questions, so two separate floors -- see ApplyCategoryFloor.
-        ApplyCategoryFloor(options, advancedSections, pinnedOverviewOptions);
-
-        // The resolved set, kept for the page. Publish it as a copy: the local
-        // is about to go out of scope and a copy cannot be mutated by anything
-        // that later receives it.
-        FoldedSections = new HashSet<string>(advancedSections, StringComparer.Ordinal);
+        // AdvancedSection selects the advanced navigation branch, independent
+        // of how many rows a category contains.
 
         // Customize-mode captions are localized, so refresh them with the rest
         // of the page before the stored layout is merged in.
@@ -1344,143 +1255,6 @@ private List<Option> BuildSettings()
         ApplyLayout(options);
 
         return options;
-    }
-
-    /// <summary>
-    /// Minimum rows a section must keep on the overview for its card to be
-    /// worth opening. Below this the section is flattened into the category.
-    /// </summary>
-    private const int FoldFloor = 4;
-
-    /// <summary>
-    /// Drops sections whose card would hold fewer than <see cref="FoldFloor"/>
-    /// rows, so the second-level menu never opens onto one or two options.
-    ///
-    /// The check runs on the row count that actually survives the pins, not on
-    /// the section's raw size. Those differ whenever a pinned row is the only
-    /// reason a section had a card: ProgramTesting was listed as advanced and
-    /// held four rows, three of which are pinned to the overview -- so the
-    /// card opened onto TestSignal alone. Counting the survivors is the only
-    /// way to see that, and it needs the rows to have their final Section,
-    /// which is why this runs after sectionMap rather than beside the list.
-    ///
-    /// One-way: a section can lose the fold mark here but never gain it. The
-    /// list in BuildSettings is the intent -- a large section nobody asked to
-    /// fold stays flat -- and this only vetoes.
-    /// </summary>
-    private static void ApplyFoldFloor(
-        List<Option> options,
-        ISet<string> advancedSections,
-        ISet<string> pinnedOverviewOptions)
-    {
-        var rowsBySection = options
-            .Where(o => o.Section is not null)
-            .GroupBy(o => o.Section!, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-        var pinnedBySection = options
-            .Where(o => o.Section is not null && pinnedOverviewOptions.Contains(o.Key))
-            .GroupBy(o => o.Section!, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
-
-        foreach (var section in advancedSections.ToList())
-        {
-            var behindTheCard = rowsBySection.GetValueOrDefault(section)
-                                - pinnedBySection.GetValueOrDefault(section);
-            if (behindTheCard < FoldFloor)
-            {
-                advancedSections.Remove(section);
-
-                // The rows were marked advanced when the section was; clear it
-                // so they actually render on the overview. Leaving the flag set
-                // would hide them behind a card the section no longer has.
-                foreach (var option in options.Where(o => o.Section == section))
-                {
-                    if (!pinnedOverviewOptions.Contains(option.Key))
-                    {
-                        option.AdvancedSection = false;
-                    }
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Minimum rows a category must keep on its overview. Roughly one screen:
-    /// the settings window bottoms out at 560px and a row is 72px, so eight is
-    /// the number of rows needed for the page to not require scrolling to see
-    /// what it contains.
-    /// </summary>
-    private const int CategoryFloor = 8;
-
-    /// <summary>
-    /// Flattens sections until each category keeps at least
-    /// <see cref="CategoryFloor"/> rows of its own.
-    ///
-    /// <see cref="ApplyFoldFloor"/> asks whether a card is worth opening; this
-    /// asks whether the category it lives in is still a page. They are different
-    /// questions and a category can fail the second while every one of its cards
-    /// passes the first. Network, OSD and Subtitles did exactly that: every
-    /// section they own was a legitimate card, so once folding actually reached
-    /// them the overview became six cards with a single pinned row between them
-    /// -- a directory, not a settings page. The user has no way to tell which
-    /// card to open when none of them is on screen as rows.
-    ///
-    /// Sections are flattened smallest-first, so the fewest cards are disturbed
-    /// and the big deep sections -- the ones the fold exists for -- stay folded.
-    /// Pinned rows are counted as already visible and are never the reason a
-    /// section gets flattened.
-    ///
-    /// Runs after <see cref="ApplyFoldFloor"/> so it sees the same surviving
-    /// sections the cards will be built from; a section already flattened there
-    /// is simply not a candidate.
-    /// </summary>
-    private static void ApplyCategoryFloor(
-        List<Option> options,
-        ISet<string> advancedSections,
-        ISet<string> pinnedOverviewOptions)
-    {
-        foreach (var category in options
-            .Where(o => o.Category is not null && o.Section is not null)
-            .GroupBy(o => o.Category!, StringComparer.Ordinal))
-        {
-            var rows = category.ToList();
-            var visible = rows.Count(o => !o.AdvancedSection);
-            if (visible >= CategoryFloor)
-            {
-                continue;
-            }
-
-            // Smallest card first: reaching the floor with the least disruption
-            // keeps the large sections folded, which is the point of the fold.
-            var candidates = rows
-                .Where(o => o.AdvancedSection)
-                .GroupBy(o => o.Section!, StringComparer.Ordinal)
-                .Select(g => (Section: g.Key, Rows: g.Count()))
-                .OrderBy(c => c.Rows)
-                .ToList();
-
-            foreach (var candidate in candidates)
-            {
-                if (visible >= CategoryFloor)
-                {
-                    break;
-                }
-
-                advancedSections.Remove(candidate.Section);
-                foreach (var option in rows.Where(o => o.Section == candidate.Section))
-                {
-                    if (!pinnedOverviewOptions.Contains(option.Key))
-                    {
-                        option.AdvancedSection = false;
-                    }
-                }
-
-                // Recomputed rather than incremented: a section that is entirely
-                // pinned contributes nothing, and adding its row count would
-                // count rows that were never hidden.
-                visible = rows.Count(o => !o.AdvancedSection);
-            }
-        }
     }
 
     /// <summary>

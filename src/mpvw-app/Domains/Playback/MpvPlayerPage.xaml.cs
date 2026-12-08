@@ -11,6 +11,7 @@ using mpv_winui.Platform.FileSystem;
 using mpv_winui.Domains.MpvConf;
 using NLog;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -176,6 +177,9 @@ namespace mpv_winui.Domains.Playback
                 AttachOsdEvents();
 
                 AppContext.RunMpvCommand = cmd => _ = _mediaPlayer.RunCommandAsync(cmd);
+                AppContext.GetMpvShaderPaths = () => _mediaPlayer.GetShaderPaths().ToArray();
+                AppContext.SetMpvShaderPaths = async paths => await Task.Run(() => _mediaPlayer.SetShaderPaths(paths.ToList()));
+                AppContext.GetMpvProperty = name => _mediaPlayer.GetPropertyString(name);
                 AppContext.SetMpvLogLevel = level => _mediaPlayer.SetLogLevel(level);
                 AppContext.GetAudioDevices = () => _mediaPlayer.GetAudioDevices();
                 AppContext.GetGpuAdapters = () => _mediaPlayer.GetGpuAdapters();
@@ -200,13 +204,16 @@ namespace mpv_winui.Domains.Playback
                 // The settings window never had this bug because it goes through
                 // MpvSettings.ApplyAll -> SendMpvCommand -> CommandString, which
                 // parses a line. This is the same path.
-                foreach (var command in MpvSettings.BuildApplyAllCommands())
+                foreach (var command in MpvSettings.BuildApplyAllCommands(preserveStartupShaders: true))
                 {
                     if (!string.IsNullOrWhiteSpace(command))
                     {
                         await _mediaPlayer.RunCommandAsync(command);
                     }
                 }
+
+                try { await AppContext.Components.ApplySavedAsync(); }
+                catch (Exception ex) { AppContext.AppLogger.Warn(ex, "Saved component chain could not be applied"); }
 
                 // Playback speed needs no special case here any more. It is a
                 // persistent setting, and MpvSettings.ToCommand now has an arm
@@ -294,8 +301,13 @@ namespace mpv_winui.Domains.Playback
             }
 
             _tornDown = true;
+            CancelAutomaticMusicLookup();
+            CancelLyricTranscription(playbackOnly: false);
 
             AppContext.RunMpvCommand = null;
+            AppContext.GetMpvShaderPaths = null;
+            AppContext.SetMpvShaderPaths = null;
+            AppContext.GetMpvProperty = null;
             AppContext.SetMpvLogLevel = null;
             AppContext.GetAudioDevices = null;
             AppContext.GetGpuAdapters = null;
@@ -320,6 +332,8 @@ namespace mpv_winui.Domains.Playback
             _mediaPlayer.MediaInfoChanged -= MpvPlayerPage_MediaInfoChanged;
             _mediaPlayer.DiscMenuActiveChanged -= MpvPlayerPage_DiscMenuActiveChanged;
             _mediaPlayer.FileStarted -= MpvPlayerPage_LibraryFileStarted;
+            _mediaPlayer.FileLoaded -= MusicLookup_FileLoaded;
+            _mediaPlayer.FileLoaded -= BluRayDisc_FileLoaded;
             _mediaPlayer.PlaybackStateChanged -= MpvPlayerPage_LibraryPlaybackStateChanged;
 
             DetachOsdEvents();
@@ -435,6 +449,10 @@ namespace mpv_winui.Domains.Playback
 
         private void AppContext_SettingChanged(string key, object? value)
         {
+            if (key is nameof(AppContext.AppSetting.MusicAutoLookup) or nameof(AppContext.AppSetting.MusicMetadataSources))
+            {
+                DispatcherQueue.TryEnqueue(RefreshOnlineSong);
+            }
             if (key == nameof(AppContext.AppSetting.EnableVideoPreview)
                 || key == nameof(AppContext.AppSetting.EnableVideoBuiltInPreview))
             {
@@ -638,7 +656,9 @@ namespace mpv_winui.Domains.Playback
             // skipped - which is how a per-load diagnostic can appear never to fire while
             // its event is demonstrably raised.
             _mediaPlayer.FileLoaded += MpvPlayerPage_PlayChainFileLoaded;
+            _mediaPlayer.FileLoaded += MusicLookup_FileLoaded;
             _mediaPlayer.FileLoaded += MpvPlayerPage_ApplyHdrModeOnce;
+            _mediaPlayer.FileLoaded += BluRayDisc_FileLoaded;
 
             PlayChain.Page("subscribed", "FileLoaded handlers attached");
         }

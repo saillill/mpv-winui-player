@@ -160,7 +160,6 @@ public sealed partial class OptionLayoutControl : OptionControlBase
                 {
                     setter(value);
                 }
-                Setting?.NotifyChanged();
             }
 
             var expand = !string.Equals(_expandedValue, value, StringComparison.Ordinal);
@@ -223,7 +222,6 @@ public sealed partial class OptionLayoutControl : OptionControlBase
         {
             _current = value;
             setter(value);
-            Setting?.NotifyChanged();
 
             // Selecting a style switches the hidden-icon list to that style, so
             // collapse every card (selection never edits).

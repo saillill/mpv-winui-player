@@ -1700,55 +1700,29 @@ namespace mpv_winui
         }
 
         /// <summary>
-        /// Fill the open menu with the official player's three items: each a
-        /// glyph, a title and a one-line explanation.
-        ///
-        /// Built in code rather than in markup because a MenuFlyoutItem's Text
-        /// is a single string; the official menu is two lines per entry and the
-        /// explanation is the part that tells you which of the three you want.
+        /// Supply the icon and the localized queue action for each open command.
         /// </summary>
         private void BuildShellOpenMenu()
         {
             var lang = AppContext.AppLang;
 
-            BuildShellOpenMenuItem(
+            DescriptiveMenuItem.Configure(
                 OpenFileMenuItem,
                 FluentIcons.File,
                 lang.ShellOpenFileTitle,
                 lang.ShellOpenFileDescription);
 
-            BuildShellOpenMenuItem(
+            DescriptiveMenuItem.Configure(
                 OpenFolderMenuItem,
                 FluentIcons.Folder,
                 lang.ShellOpenFolderTitle,
                 lang.ShellOpenFolderDescription);
 
-            BuildShellOpenMenuItem(
+            DescriptiveMenuItem.Configure(
                 OpenUrlMenuItem,
                 FluentIcons.Globe,
                 lang.ShellOpenUrlTitle,
                 lang.ShellOpenUrlDescription);
-        }
-
-        /// <summary>
-        /// One two-line menu entry.
-        ///
-        /// MenuFlyoutItem has no Content - it renders its Text and nothing else -
-        /// so the two lines the official menu shows are one string with a
-        /// newline in it, and the glyph is the item's Icon. That is a real
-        /// constraint of the control, not a shortcut: assigning Content fails to
-        /// compile because the property does not exist.
-        /// </summary>
-        private static void BuildShellOpenMenuItem(MenuFlyoutItem item, string pathData, string title, string description)
-        {
-            item.Text = title + "\n" + description;
-
-            item.Icon = new PathIcon
-            {
-                Data = FluentIcons.Geometry(pathData),
-                Width = 20,
-                Height = 20,
-            };
         }
 
         private void ShellNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -2304,6 +2278,7 @@ namespace mpv_winui
                 isMusic,
                 page.CurrentMediaTitle,
                 artwork);
+            page.UpdatePeekVideoTarget(browsing && !isMusic);
         }
 
 

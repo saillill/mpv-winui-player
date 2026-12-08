@@ -68,7 +68,6 @@ namespace mpv_winui.Domains.Playback
                 // first path: a folder open with 5000 files must not write 5000
                 // lines.
                 PlayChain.Open(files.Count, files[0].Path, files[0].Type, action);
-
                 var allSub = true;
                 foreach (var file in files)
                 {
@@ -151,10 +150,69 @@ namespace mpv_winui.Domains.Playback
 
         public static Task OpenBdAsync(this MpvPlayer player, string path)
         {
+            return player.OpenBluRayAsync(path);
+        }
+
+        /// <summary>
+        /// Opens a Blu-ray disc: one disc, its main title, in one loadfile.
+        ///
+        /// <para><b>Why not SetDiscPath + <c>loadfile bd://</c>.</b> That pair
+        /// writes <c>bluray-device</c> as a persistent property and only then
+        /// asks mpv to load. The write outlives the load, so the device belongs
+        /// to the player rather than to the disc: whatever the next file is -
+        /// another disc, a plain MKV, a URL - it is loaded while the previous
+        /// disc's device is still set. Measured against the installed core: the
+        /// property survives <c>stop</c>, and a second disc opened in the same
+        /// instance failed with "unrecognized file format" because libbluray was
+        /// still pointed at the first one.</para>
+        ///
+        /// <para><b>What replaces it.</b> The device rides on the loadfile
+        /// command as a per-file option, which mpv documents as being restored
+        /// when that file ends. So the device has exactly the lifetime of the
+        /// disc it belongs to, two discs in a row cannot see each other's device,
+        /// and nothing has to be unwound on failure or on a switch to a plain
+        /// file.</para>
+        ///
+        /// <para><b><c>bd://longest</c>, not <c>bd://</c>.</b> The installed core
+        /// resolves both to the longest title, but <c>longest</c> states the
+        /// intent instead of relying on the default.</para>
+        ///
+        /// <para><b>Quoting.</b> The option list is comma-separated, so a disc
+        /// path containing a comma is truncated at it - measured, and it is the
+        /// difference between playing and "couldn't open Blu-ray device". The
+        /// value is therefore always double-quoted, which mpv honours for both a
+        /// plain path and one with a comma in it.</para>
+        /// </summary>
+        /// <param name="player">The player to load into.</param>
+        /// <param name="path">A disc root directory, a <c>BDMV</c> directory, or an image file.</param>
+        /// <param name="edition">
+        /// Which title to start with. Null or negative means "let mpv pick"
+        /// (<c>edition=auto</c>), which is the main-title behaviour. A 0-based
+        /// index selects that title.
+        ///
+        /// The title is selected HERE rather than by setting the <c>edition</c>
+        /// property after the fact. Setting the property was measured to change
+        /// the title inside libbluray without reloading it: the duration, chapter
+        /// list and picture all stayed on the old title. It also leaves a sticky
+        /// <c>bluray-title</c> behind, and the next disc opened in the same
+        /// player then fails with "Couldn't start title 'N'" if it has fewer
+        /// titles. A per-file option has neither problem.
+        /// </param>
+        public static Task OpenBluRayAsync(this MpvPlayer player, string path, int? edition = null)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return Task.CompletedTask;
+            }
+
+            // The argv is built by BluRayDisc so the quoting, the per-file option
+            // and the title selection live in one place that is unit-tested
+            // without a player; this method only hands it to mpv.
+            var argv = BluRayDisc.LoadFileArguments(path, edition);
+
             return Task.Run(() =>
             {
-                player.SetDiscPath(DiscType.Bd, path);
-                player.Command(["osd-auto", "loadfile", "bd://"]);
+                player.Command(new List<string>(argv));
             });
         }
 

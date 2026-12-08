@@ -2,6 +2,7 @@ using mpv_winui.Domains.MpvConf;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Windowing;
 using mpv_winui.Infrastructure.Common.View;
 using mpv_winui;
@@ -11,7 +12,7 @@ namespace mpv_winui.Domains.Settings;
 
 public sealed partial class SettingsWindow : BaseWindow
 {
-    private bool _showPlaybackDefaultsOnLoad;
+    private Action<SettingsPage>? _showPageOnLoad;
 
     /// <summary>The currently open settings window (used to own folder/file pickers).</summary>
     public static SettingsWindow? Instance { get; private set; }
@@ -21,6 +22,7 @@ public sealed partial class SettingsWindow : BaseWindow
         Instance = this;
         InitializeComponent();
         SettingsTitleText.Text = AppContext.AppLang.SettingsTitle;
+        RootGrid.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(SearchFlyout_KeyDown), true);
 
         Closed += SettingsWindow_Closed;
         AppContext.LanguageChanged += SettingsWindow_LanguageChanged;
@@ -30,11 +32,7 @@ public sealed partial class SettingsWindow : BaseWindow
         // through MpvNarrowLayoutThreshold. Wired here rather than in XAML
         // because the swap is a choice between two elements, not a layout rule
         // an AdaptiveTrigger can express as a property setter on one of them.
-        SizeChanged += SettingsWindow_SizeChanged;
-        // The focus underline is owned here, not by the TextBox's own border:
-        // see the note on SearchFocusBar in the XAML.
-        SearchBox.GotFocus += (_, _) => SearchFocusBar.Visibility = Visibility.Visible;
-        SearchBox.LostFocus += (_, _) => SearchFocusBar.Visibility = Visibility.Collapsed;
+        RootGrid.SizeChanged += RootGrid_SizeChanged;
         // The window is the only UI that renders a settings row, so it is the
         // only thing that can act on a hand edit to mpv.conf. It subscribes on
         // construction and the watcher stops with it, because the reload writes
@@ -89,155 +87,112 @@ public sealed partial class SettingsWindow : BaseWindow
         SetupStyle();
     }
 
+    internal void UpdateNavigationState(bool canGoBack) => BackButton.IsEnabled = canGoBack;
+
+    private void BackButton_Click(object sender, RoutedEventArgs e)
+        => (PageFrame.Content as SettingsPage)?.GoBack();
+
+    private void BackAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (PageFrame.Content is SettingsPage page && page.CanGoBack)
+        {
+            page.GoBack();
+            args.Handled = true;
+        }
+    }
+
     private void SettingsWindow_Closed(object sender, WindowEventArgs args)
     {
         if (ReferenceEquals(Instance, this))
         {
             Instance = null;
         }
+        _searchFlyout?.Hide();
         Closed -= SettingsWindow_Closed;
         AppContext.LanguageChanged -= SettingsWindow_LanguageChanged;
-        SizeChanged -= SettingsWindow_SizeChanged;
+        RootGrid.SizeChanged -= RootGrid_SizeChanged;
         MpvConfWatcher.Reloaded -= SettingsWindow_ConfigReloaded;
         MpvConfWatcher.Stop();
         // The style manager is disposed by BaseWindow's own Closed handler.
     }
 
-    /// <summary>Narrow shape of the top bar. Both this and the page's pane
-    /// threshold read <c>MpvNarrowLayoutThreshold</c>, so the pane and the
-    /// search control change at the same width instead of two numbers that look
-    /// related.
-    ///
-    /// <paramref name="e"/> carries the window's *client* size in DIPs, which is
-    /// what the top bar is laid out against, so it is measured directly rather
-    /// than through AppWindow.Size, whose units are physical pixels.
-    ///
-    /// The collapsed pill keeps whatever the user typed. The text lives on the
-    /// AutoSuggestBox, which is only hidden, and the page holds the query and the
-    /// filtered list, so hiding the field is not the same as clearing it.</summary>
-    private void SettingsWindow_SizeChanged(object sender, WindowSizeChangedEventArgs e)
-    {
-        var narrow = e.Size.Width < (double)Application.Current.Resources["MpvNarrowLayoutThreshold"];
-
-        // Only the crossing of the breakpoint changes the top bar's shape, so
-        // that crossing is the only thing worth reacting to. This handler fires
-        // on every frame of a drag, and ApplySearchShape below moves the search
-        // host between grid rows and toggles the title's and the pane button's
-        // visibility; running that a hundred times while the pointer is down
-        // re-lays the top bar out under the user's hand, and the bar's height
-        // change carries the page frame with it.
-        //
-        // Widening still has to close a dropped-down field, and that is a real
-        // shape change even though the breakpoint itself is not crossed, so it
-        // is allowed through on its own.
-        var closingDroppedField = !narrow && _narrowSearchOpen;
-
-        if (narrow == _narrow && !closingDroppedField)
-        {
-            return;
-        }
-
-        _narrow = narrow;
-        if (!narrow)
-        {
-            // Widening closes the dropped-down field: it is a narrow-shape
-            // affordance, and leaving it open would push the whole top bar down
-            // in a window that has room to show the pill in the bar itself.
-            _narrowSearchOpen = false;
-        }
-        ApplySearchShape();
-    }
-
-    /// <summary>True while the window is below the narrow-layout breakpoint.</summary>
     private bool _narrow;
+    private Flyout? _searchFlyout;
+    private bool _compactPane;
 
-    /// <summary>True while the narrow shape has its search field dropped open.</summary>
-    private bool _narrowSearchOpen;
-
-    /// <summary>Puts the one search control into whichever shape the current width
-    /// calls for.
-    ///
-    /// There is a single AutoSuggestBox, so the narrow shape cannot be a second
-    /// field: it is the same field moved to a second row of the top bar, spanning
-    /// both columns, which is how Windows 11's settings window does it. The move
-    /// is done with Grid.SetRow/SetColumn on the host rather than by reparenting,
-    /// so the typed text, the focus and the page's query binding all survive it.
-    ///
-    /// The overlaid magnifier is tied to the pill's visibility here. It used to
-    /// be left alone, so in the narrow shape the compact button and this glyph
-    /// drew the same icon in the same place -- two magnifiers on top of each
-    /// other, which is what the overlap was.</summary>
-    private void ApplySearchShape()
+    internal void UpdatePaneMode(bool compact)
     {
-        var droppedDown = _narrow && _narrowSearchOpen;
-
-        SearchBox.Visibility = _narrow && !droppedDown ? Visibility.Collapsed : Visibility.Visible;
-        SearchGlyph.Visibility = SearchBox.Visibility;
-        // Only while the pill is hidden. The compact button lives inside the same
-        // host as the pill, so leaving it visible once the field has dropped open
-        // put it directly on top of the pill's own magnifier: two icons in one
-        // place, which is what the overlap was.
-        SearchCompactButton.Visibility =
-            _narrow && !droppedDown ? Visibility.Visible : Visibility.Collapsed;
-
-        Grid.SetRow(SearchPillHost, droppedDown ? 1 : 0);
-        Grid.SetColumn(SearchPillHost, droppedDown ? 0 : 2);
-        Grid.SetColumnSpan(SearchPillHost, droppedDown ? 3 : 1);
-        // The host shrinks to its content whenever the pill is hidden. It used to
-        // stay at its full pill width and centred, so the compact button sat on
-        // the host's left edge and that edge tracked the window: the magnifier
-        // slid leftwards as the window narrowed instead of standing still beside
-        // the pane button.
-        var pillHidden = _narrow && !droppedDown;
-        SearchPillHost.Width = droppedDown || pillHidden
-            ? double.NaN
-            : (double)Application.Current.Resources["MpvSearchPillWidth"];
-        SearchPillHost.HorizontalAlignment = droppedDown
-            ? HorizontalAlignment.Stretch
-            : pillHidden
-                ? HorizontalAlignment.Left
-                : HorizontalAlignment.Center;
-        // Dropped down it sits under the title row, and the two rows had no gap
-        // between them: the field was flush against the title above it.
-        SearchPillHost.Margin = droppedDown
-            ? new Thickness(0, NumericGapAboveDroppedPill, 0, 0)
-            : new Thickness(0);
-
-        // Narrow, the title gives up its word and the bar keeps only the shapes
-        // that do something: the pane's button and the magnifier. The word was
-        // competing with the search field for a row that no longer has room for
-        // both, which is the same trade the Windows 11 top bar makes.
-        SettingsTitleText.Visibility = _narrow ? Visibility.Collapsed : Visibility.Visible;
-        PaneToggleButton.Visibility = _narrow ? Visibility.Visible : Visibility.Collapsed;
+        _compactPane = compact;
+        PaneToggleButton.Visibility = _narrow || compact ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Opens the category pane over the content, the way the Windows 11
-    /// settings pane comes out. The pane belongs to the page, so the window asks
-    /// it rather than reaching into it.</summary>
-    private void PaneToggleButton_Click(object sender, RoutedEventArgs e)
+    private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateViewportWidth();
+
+    internal void UpdateViewportWidth()
     {
-        if (PageFrame.Content is SettingsPage page)
+        var width = RootGrid.ActualWidth;
+        if (width <= 0) return;
+        var narrow = width < (double)Application.Current.Resources["MpvNarrowLayoutThreshold"];
+        (PageFrame.Content as SettingsPage)?.UpdateNarrowLayout(narrow);
+        WideSearchHost.Width = Math.Min(420, Math.Max(280, width - 296));
+        SearchPillHost.Width = narrow ? Math.Min(455, Math.Max(240, width - 40)) : double.NaN;
+        if (narrow == _narrow) return;
+        _narrow = narrow;
+        _searchFlyout?.Hide();
+        RestoreSearchHost();
+        WideSearchHost.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        SearchCompactButton.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePaneMode(_compactPane);
+    }
+
+    private void RestoreSearchHost()
+    {
+        if (_searchFlyout?.Content == SearchPillHost)
         {
-            page.TogglePane();
+            _searchFlyout.Content = null;
+            WideSearchHost.Children.Add(SearchPillHost);
         }
     }
 
-    /// <summary>Gap between the title row and the dropped-open search field, in DIPs.</summary>
-    private const double NumericGapAboveDroppedPill = 10;
+    private void PaneToggleButton_Click(object sender, RoutedEventArgs e)
+        => (PageFrame.Content as SettingsPage)?.TogglePane();
 
-    /// <summary>The compact shape's magnifier drops the pill open underneath the
-    /// title, and takes it away again on a second tap. It does not widen the
-    /// window: a click on a magnifier is not a request to resize the window the
-    /// user just sized, and the pane stays icon-only until the window is widened,
-    /// which is the width the breakpoint is about.</summary>
     private void SearchCompactButton_Click(object sender, RoutedEventArgs e)
     {
-        // Open, never toggle. Toggling meant a second tap on the magnifier took
-        // the field away, which reads as the search vanishing rather than as a
-        // control being closed. Widening the window is what puts it away.
-        _narrowSearchOpen = true;
-        ApplySearchShape();
+        if (_searchFlyout?.IsOpen == true)
+        {
+            _searchFlyout.Hide();
+            return;
+        }
+        _searchFlyout ??= CreateSearchFlyout();
+        WideSearchHost.Children.Remove(SearchPillHost);
+        _searchFlyout.Content = SearchPillHost;
+        _searchFlyout.ShowAt(TopBarRoot, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions
+        {
+            Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft,
+            Position = new Windows.Foundation.Point(12, TopBarRoot.ActualHeight - 2),
+        });
         SearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private void SearchFlyout_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && _searchFlyout?.IsOpen == true)
+        {
+            _searchFlyout.Hide();
+            e.Handled = true;
+        }
+    }
+
+    private Flyout CreateSearchFlyout()
+    {
+        var style = new Style(typeof(FlyoutPresenter));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(16)));
+        var flyout = new Flyout { FlyoutPresenterStyle = style };
+        flyout.Closed += (_, _) => RestoreSearchHost();
+        return flyout;
     }
 
     /// <summary>Handles a hand edit to mpv.conf that the watcher has already
@@ -263,22 +218,27 @@ public sealed partial class SettingsWindow : BaseWindow
         // pages by type, so the box travels as the navigation parameter and
         // the page picks it up in OnNavigatedTo.
         PageFrame.Navigate(typeof(SettingsPage), SearchBox);
-        if (_showPlaybackDefaultsOnLoad)
+        UpdateViewportWidth();
+        if (_showPageOnLoad is { } showPage)
         {
-            _showPlaybackDefaultsOnLoad = false;
-            ShowPlaybackDefaults();
+            _showPageOnLoad = null;
+            ShowPage(showPage);
         }
     }
 
-    internal void ShowPlaybackDefaults()
+    internal void ShowPlaybackDefaults() => ShowPage(page => page.ShowPlaybackDefaults());
+
+    internal void ShowComponentCenter() => ShowPage(page => page.ShowComponentCenter());
+
+    private void ShowPage(Action<SettingsPage> showPage)
     {
         if (PageFrame.Content is SettingsPage page)
         {
-            page.ShowPlaybackDefaults();
+            showPage(page);
         }
         else
         {
-            _showPlaybackDefaultsOnLoad = true;
+            _showPageOnLoad = showPage;
         }
     }
 
@@ -305,6 +265,9 @@ public sealed partial class SettingsWindow : BaseWindow
     /// language switch, so the two always agree with the current language.</summary>
     private void ApplySearchCompactLabels()
     {
+        var backLabel = AppContext.AppLang.CommonBack;
+        ToolTipService.SetToolTip(BackButton, backLabel);
+        AutomationProperties.SetName(BackButton, backLabel);
         var label = AppContext.AppLang.Search;
         ToolTipService.SetToolTip(SearchCompactButton, label);
         AutomationProperties.SetName(SearchCompactButton, label);

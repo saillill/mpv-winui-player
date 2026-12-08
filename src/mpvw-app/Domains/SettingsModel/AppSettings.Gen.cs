@@ -230,9 +230,9 @@ namespace mpv_winui.Domains.SettingsModel
             set => _dataSetting.SetValue(nameof(Mpv_autoload_files), value);
         }
 
-        public bool Mpv_autosync
+        public int Mpv_autosync
         {
-            get => _dataSetting.GetValue(nameof(Mpv_autosync), false);
+            get => _dataSetting.GetValue(nameof(Mpv_autosync), 0);
             set => _dataSetting.SetValue(nameof(Mpv_autosync), value);
         }
 

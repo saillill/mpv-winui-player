@@ -9,9 +9,9 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <LinearGradientBrush x:Key="MpvTransportPlayRingBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" Color="#D97525" />
-                <GradientStop Offset="0.55" Color="#CC4C70" />
-                <GradientStop Offset="1" Color="#882D8A" />
+                <GradientStop Offset="0" Color="{ThemeResource SystemAccentColorLight1}" />
+                <GradientStop Offset="0.55" Color="{ThemeResource SystemAccentColor}" />
+                <GradientStop Offset="1" Color="{ThemeResource SystemAccentColorDark1}" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="MpvCardHoverScrimBrush" Color="#0A000000" />
             <SolidColorBrush
@@ -22,7 +22,7 @@
                 Color="#D0FFFFFF" />
             <SolidColorBrush
                 x:Key="SystemAccentColor2Brush"
-                Color="{StaticResource SystemAccentColorDark2}" />
+                Color="{ThemeResource SystemAccentColorDark2}" />
             <Color x:Key="NavContentBackGroundColor">#40FFFFFF</Color>
             <Color x:Key="NavContentBorderColor">#08000000</Color>
             <!-- The shell's three blocks, in the light theme.
@@ -145,7 +145,7 @@
             <!-- The accent rule, which is what the reference draws once the field has focus. -->
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
-                Color="{ThemeResource SystemAccentColor}" />
+                Color="{ThemeResource SystemAccentColorDark1}" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -352,12 +352,23 @@
             <SolidColorBrush
                 x:Key="MpvCardTickGlyphBrush"
                 Color="#E6000000" />
+            <!-- The network-source badge's scrim, on the card's own tile.
+
+                 It sits over a photograph, so it is a fixed dark fill in both
+                 themes for the same reason the OSD capsule is: the pixels under
+                 it are the file's, not the theme's, and a light-theme scrim would
+                 disappear over a bright frame. The ink over it is
+                 TextOnAccentFillColorPrimaryBrush in both, which is the one
+                 foreground this app already trusts over an arbitrary image. -->
+            <SolidColorBrush
+                x:Key="MpvCardBadgeScrimBrush"
+                Color="#99000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <LinearGradientBrush x:Key="MpvTransportPlayRingBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" Color="#D97525" />
-                <GradientStop Offset="0.55" Color="#CC4C70" />
-                <GradientStop Offset="1" Color="#882D8A" />
+                <GradientStop Offset="0" Color="{ThemeResource SystemAccentColorLight1}" />
+                <GradientStop Offset="0.55" Color="{ThemeResource SystemAccentColor}" />
+                <GradientStop Offset="1" Color="{ThemeResource SystemAccentColorDark1}" />
             </LinearGradientBrush>
             <SolidColorBrush x:Key="MpvCardHoverScrimBrush" Color="#0DFFFFFF" />
             <SolidColorBrush
@@ -368,7 +379,7 @@
                 Color="#B0000000" />
             <SolidColorBrush
                 x:Key="SystemAccentColor2Brush"
-                Color="{StaticResource SystemAccentColorLight2}" />
+                Color="{ThemeResource SystemAccentColorLight2}" />
             <Color x:Key="NavContentBackGroundColor">#2C3A3A3A</Color>
             <Color x:Key="NavContentBorderColor">#19000000</Color>
             <!-- The shell's three blocks, in the dark theme.
@@ -542,7 +553,7 @@
             <!--  The FOCUSED rule: the system accent, as the reference draws it. -->
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
-                Color="{ThemeResource SystemAccentColor}" />
+                Color="{ThemeResource SystemAccentColorLight2}" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -680,6 +691,12 @@
             <SolidColorBrush
                 x:Key="MpvCardTickGlyphBrush"
                 Color="#E6FFFFFF" />
+            <!-- The source badge's scrim. Same value as the light theme's on
+                 purpose: it is read over the file's own pixels, not over the
+                 theme's surface. See the light dictionary's copy. -->
+            <SolidColorBrush
+                x:Key="MpvCardBadgeScrimBrush"
+                Color="#99000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="MpvTransportPlayRingBrush" Color="{ThemeResource SystemColorHighlightColor}" />
@@ -774,7 +791,7 @@
             <!-- The accent rule. -->
             <SolidColorBrush
                 x:Key="MpvSearchUnderlineBrush"
-                Color="{ThemeResource SystemAccentColor}" />
+                Color="{ThemeResource SystemColorHighlightColor}" />
             <!--  The navigation view's own edges, at APPLICATION scope.
 
                   These were declared inside the NavigationView's resources first, and did
@@ -890,6 +907,13 @@
             <SolidColorBrush
                 x:Key="MpvCardTickGlyphBrush"
                 Color="{ThemeResource SystemColorWindowTextColor}" />
+            <!-- The source badge's scrim, in the high-contrast dictionary. A fixed
+                 black would be the one surface this theme cannot invert, so it
+                 takes the system's own window colour and the ink above it keeps
+                 the system's text colour: the pair the user chose. -->
+            <SolidColorBrush
+                x:Key="MpvCardBadgeScrimBrush"
+                Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <x:Double x:Key="ToggleSwitchPreContentMargin">4</x:Double>
@@ -1934,7 +1958,7 @@
          than with the column's edge. 32 is that inset once the shell's own 24
          DIP of host padding is taken off - the two together are the official's
          56. -->
-    <Thickness x:Key="MpvBreadcrumbBarMargin">32,8,32,16</Thickness>
+    <Thickness x:Key="MpvBreadcrumbBarMargin">32,8,32,8</Thickness>
 
     <x:Double x:Key="MpvSettingsHeadingFontSize">28</x:Double>
     <x:Double x:Key="MpvPageSectionSpacing">24</x:Double>
@@ -2015,7 +2039,7 @@
          window's own PreferredMinimumWidth in SettingsWindow.xaml.cs. If the two
          are equal the narrow shape is unreachable: the window cannot be dragged
          past a breakpoint it is already standing on. -->
-    <x:Double x:Key="MpvNarrowLayoutThreshold">1000</x:Double>
+    <x:Double x:Key="MpvNarrowLayoutThreshold">720</x:Double>
 
     <!-- The reading width of the settings window's content column, and the
          media-info panel's. One token because the two surfaces sit in
@@ -2147,6 +2171,23 @@
      read. The now-playing row this was benchmarked against is itself SemiBold. -->
 <x:Double x:Key="MpvCardTitleFontSize">14</x:Double>
 <x:Double x:Key="MpvCardSubtitleFontSize">13</x:Double>
+
+<!-- The network-source badge's type, one step below the card's captions.
+
+     It is a label ON the picture rather than a caption under it, so it must not
+     compete with the title: 11 is the app's smallest existing caption size
+     (MpvPopupCaptionFontSize), and the badge's own scrim is what makes it legible
+     at that size. A literal would be a second copy of a number that already has a
+     role token, which is what check-typography-standard fails on. -->
+<x:Double x:Key="MpvCardBadgeFontSize">11</x:Double>
+
+<!-- The badge's own inset. A Thickness, so no spacing token can express it (the
+     tokens are x:Double and the assignment throws inside InitializeComponent,
+     where Frame.Navigate swallows it - see the baseline note in
+     tools/typography-baseline.txt). 6 horizontally is MpvSpaceCompact's value and
+     2 vertically is MpvSpaceXxs', which is what keeps the label's box in the same
+     scale as the rest of the card. -->
+<Thickness x:Key="MpvBadgePadding">6,2</Thickness>
 <FontWeight x:Key="MpvCardCaptionFontWeight">SemiBold</FontWeight>
 
 <!-- MpvCardControlBrush used to live here, one near-black value for both themes.
@@ -2459,7 +2500,7 @@
          left edge were 12 DIP apart before (12 here against 12+12 through two
          wrappers), which is the "text, image and icon start positions are not
          unified" report. One gutter, two consumers. -->
-    <Thickness x:Key="MpvBrowseHostMargin">0,4,0,0</Thickness>
+    <Thickness x:Key="MpvBrowseHostMargin">0</Thickness>
 
     <Thickness x:Key="MpvBrowseHostPadding">32,0,32,0</Thickness>
 

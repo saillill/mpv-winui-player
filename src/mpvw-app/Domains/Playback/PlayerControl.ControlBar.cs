@@ -249,7 +249,7 @@ namespace mpv_winui.Domains.Playback
 
                     // The panel's tabs are the other half of this flag: a song
                     // gets the four music pages instead of the picture ones.
-                    RefreshControlPanelForMediaKind();
+                    RefreshOpenControlPanel();
                 }
             }
 
@@ -273,11 +273,7 @@ namespace mpv_winui.Domains.Playback
 
                     _audioTrackCount = next;
                     ApplyControlBarStyle();
-                    if (ControlPanelPopup.IsOpen)
-                    {
-                        _panelBuilt = false;
-                        EnsureControlPanel();
-                    }
+                    RefreshOpenControlPanel();
                 }
             }
 

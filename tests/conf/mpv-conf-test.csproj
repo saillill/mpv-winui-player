@@ -9,6 +9,103 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Content Include="..\..\src\mpvw-app\Components\catalog.json" Link="component-catalog.json" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The network-source layer. Three files, all pure BCL: the record and its
+             UNC rules, the store over one JSON file, and the scan cache. Linked
+             rather than project-referenced for the usual reason - the properties
+             that matter are answers about real files and real dictionaries, and
+             none of them needs a window. SmbMediaBrowser is deliberately NOT
+             linked: everything it does that is worth asserting is a property of a
+             real share, and the alternative (faking a UNC enumeration) would test
+             the fake. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteMediaSource.cs" Link="Library\Remote\RemoteMediaSource.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\SmbScanResult.cs" Link="Library\Remote\SmbScanResult.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteMediaSourceStore.cs" Link="Library\Remote\RemoteMediaSourceStore.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteFilter.cs" Link="Library\Remote\RemoteFilter.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteLibraryCache.cs" Link="Library\Remote\RemoteLibraryCache.cs" />
+        <!-- The WebDAV half. WebDavBrowser and WebDavRelay are linked because both
+             have parts that must be exercised for real: the PROPFIND parser and the
+             pass-through relay. Their tests start a real HTTP server on loopback
+             themselves, so nothing here depends on a share or an outside network. The
+             relay is the most load-bearing piece in this feature - it is what keeps a
+             credential out of mpv - and a relay tested by faking its socket would test
+             the fake. The Windows credential store is NOT linked: the browser takes a
+             two-field value, so a test can never write to the user's profile. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\WebDavUri.cs" Link="Library\Remote\WebDavUri.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteScanResult.cs" Link="Library\Remote\RemoteScanResult.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\WebDavCredential.cs" Link="Library\Remote\WebDavCredential.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\WebDavBrowser.cs" Link="Library\Remote\WebDavBrowser.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\WebDavRelay.cs" Link="Library\Remote\WebDavRelay.cs" />
+        <!-- The relay engine the WebDAV adapter above now sits on. Linked so the rules
+             that make it safe - token-only access, one target, Range forwarded, redirects
+             refused, no credential on the wire - are asserted against a real socket in
+             one place rather than twice. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteRelay.cs" Link="Library\Remote\RemoteRelay.cs" />
+        <!-- The Jellyfin half. Linked for the same reason as the WebDAV half: what matters
+             is the address rules, the item identity and the response shapes, and every one
+             of those is a pure function over strings and JSON. The HTTP client itself is
+             linked too, because its status mapping, its header construction and its parser
+             are exactly the parts a defect would hide in - and its tests drive a real
+             loopback HTTP server rather than faking the handler. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinServerUri.cs" Link="Library\Remote\JellyfinServerUri.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinIdentity.cs" Link="Library\Remote\JellyfinIdentity.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinCredential.cs" Link="Library\Remote\JellyfinCredential.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinTypes.cs" Link="Library\Remote\JellyfinTypes.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinJsonContext.cs" Link="Library\Remote\JellyfinJsonContext.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinClient.cs" Link="Library\Remote\JellyfinClient.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\JellyfinBrowser.cs" Link="Library\Remote\JellyfinBrowser.cs" />
+        <!-- The Emby half. Linked for exactly the reasons the two blocks above state: the
+             address rules (one of which folds Emby's own /emby/ API segment), the item identity,
+             the response shapes and the HTTP client are all pure functions over strings, JSON
+             and one loopback socket - and none of them needs a window. The credentials class is
+             NOT linked: it writes to the user's credential store, and the client takes a
+             five-field value so a test can never do that. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\RemoteItemTrail.cs" Link="Library\Remote\RemoteItemTrail.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyServerUri.cs" Link="Library\Remote\EmbyServerUri.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyIdentity.cs" Link="Library\Remote\EmbyIdentity.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyCredential.cs" Link="Library\Remote\EmbyCredential.cs" />
+        <!-- The grant one Emby playback relay is opened under. Linked because the whole point is a
+             comparison between two records, and the five transitions that end a grant (removal,
+             repoint, protocol switch, account change, token replacement) are assertions about that
+             comparison - no socket, no window, no credential store. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyRelayAuthority.cs" Link="Library\Remote\EmbyRelayAuthority.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyTypes.cs" Link="Library\Remote\EmbyTypes.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyJsonContext.cs" Link="Library\Remote\EmbyJsonContext.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyClient.cs" Link="Library\Remote\EmbyClient.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\EmbyBrowser.cs" Link="Library\Remote\EmbyBrowser.cs" />
+        <!-- The Plex half. Linked for exactly the reasons the three blocks above state: the
+             address rules, the two id shapes and the level trail, the token value and the relay
+             grant are all pure functions over strings and plain values, and the HTTP client's
+             status mapping, headers, parsers and part-path boundary are what a defect would hide
+             in - its tests drive a real loopback HTTP server rather than faking the handler.
+             PlexCredentials is NOT linked: it writes to the user's credential store, and the
+             client takes the token separately so a test can never do that. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexServerUri.cs" Link="Library\Remote\PlexServerUri.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexIdentity.cs" Link="Library\Remote\PlexIdentity.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexCredential.cs" Link="Library\Remote\PlexCredential.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexTypes.cs" Link="Library\Remote\PlexTypes.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexRelayAuthority.cs" Link="Library\Remote\PlexRelayAuthority.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexClient.cs" Link="Library\Remote\PlexClient.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Remote\PlexBrowser.cs" Link="Library\Remote\PlexBrowser.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentCatalog.cs" Link="Components\ComponentCatalog.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentAdapters.cs" Link="Components\ComponentAdapters.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentShaderChain.cs" Link="Components\ComponentShaderChain.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentRuntime.cs" Link="Components\ComponentRuntime.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentRuntimeHost.cs" Link="Components\ComponentRuntimeHost.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentManager.cs" Link="Components\ComponentManager.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentPaths.cs" Link="Components\ComponentPaths.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Components\ComponentJsonContext.cs" Link="Components\ComponentJsonContext.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Online\MusicLookupTypes.cs" Link="Library\Online\MusicLookupTypes.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Online\MusicLookupProviders.cs" Link="Library\Online\MusicLookupProviders.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Online\MusicLookupCache.cs" Link="Library\Online\MusicLookupCache.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Online\MusicLookupService.cs" Link="Library\Online\MusicLookupService.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Online\MusicRecognitionService.cs" Link="Library\Online\MusicRecognitionService.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\Online\MusicRecognitionTool.cs" Link="Library\Online\MusicRecognitionTool.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Library\LyricTranscriptionService.cs" Link="Library\LyricTranscriptionService.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\WebMediaResolver.cs" Link="Player\WebMediaResolver.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
         <PackageReference Include="NLog" Version="6.2.0" />
         <PackageReference Include="NUnit" Version="4.6.1" />
@@ -33,6 +130,14 @@
     <ItemGroup>
         <Compile Include="..\..\src\mpvw-app\Platform\FileSystem\FileService.cs" Link="FileSystem\FileService.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\MusicTagText.cs" Link="Player\MusicTagText.cs" />
+    <!-- The Blu-ray path classifier and the disc argv. Linked because every
+         assertion is about real directories on a real file system (does this
+         folder actually contain BDMV\index.bdmv?) and about the exact strings
+         handed to mpv_command. Both are places where the wrong answer is silent:
+         an unquoted device path is cut at its first comma, and a title set
+         through the `edition` property instead of a per-file option leaves state
+         that breaks the next disc. -->
+    <Compile Include="..\..\src\mpvw-app\Domains\Playback\BluRayDisc.cs" Link="Player\BluRayDisc.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\SongTagEdit.cs" Link="Library\SongTagEdit.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\SongTagWriter.cs" Link="Library\SongTagWriter.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Library\AlbumTagWriter.cs" Link="Library\AlbumTagWriter.cs" />
@@ -61,8 +166,11 @@
              (a portrait window that was never recognised as portrait, and an
              overflow button decided by a question the menu does not ask) are
              only visible by asking the table directly. -->
+        <Compile Include="..\..\src\mpvw-app\Infrastructure\Common\AccentPalette.cs" Link="Common\AccentPalette.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\ControlBarAdaptiveLayout.cs" Link="Player\ControlBarAdaptiveLayout.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingDescriptor.cs" Link="Settings\SettingDescriptor.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsNavigationHistory.cs" Link="Settings\SettingsNavigationHistory.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsBrowsePages.cs" Link="Settings\SettingsBrowsePages.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\ControlState\**\*.cs" Link="Player\ControlState\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\LibraryIndexLetter.cs" Link="Player\LibraryIndexLetter.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\Cards\**\*.cs" Link="Player\Cards\%(RecursiveDir)%(Filename)%(Extension)" />
@@ -150,6 +258,10 @@
       src\mpvw-app\AppData\mpv-conf-editor\, and if a test ever needs one of those, the
       dependency should be added together with the test that uses it.
     -->
+
+    <ItemGroup>
+      <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsPreviewPolicy.cs" Link="Settings\SettingsPreviewPolicy.cs" />
+    </ItemGroup>
 
     <ItemGroup>
       <Compile Remove="..\..\src\mpvw-app\Domains\MpvConf\Option\MpvConfOptionControl.xaml.cs" />

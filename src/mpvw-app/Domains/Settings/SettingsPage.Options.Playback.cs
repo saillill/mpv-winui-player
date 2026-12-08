@@ -899,6 +899,5 @@ Placeholder = "http://127.0.0.1:7890",
 
         var value = string.Join(separator, set);
         option.Setter?.Invoke(value);
-        option.NotifyChanged();
     }
 }

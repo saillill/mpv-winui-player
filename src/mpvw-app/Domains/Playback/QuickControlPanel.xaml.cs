@@ -90,7 +90,7 @@ public sealed partial class QuickControlPanel : UserControl
     }
 
     /// <summary>Panel that PlayerControl fills with the quick-control sections.</summary>
-    public StackPanel ContentPanel => ContentRoot;
+    internal Grid ContentPanel => ContentRoot;
 
     public void BuildAudio(StackPanel root) => BuildPanelAudio(root);
 

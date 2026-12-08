@@ -79,12 +79,10 @@ public sealed partial class SettingsPage : Page
     /// </summary>
     private void ClearActionStatuses() => _actionStatus.Clear();
 
-    /// <summary>
-    /// Section currently drilled into (localized label), null while the
-    /// category shows its section overview. Reset on category/language
-    /// switches: section labels change with the language.
-    /// </summary>
+    /// <summary>Stable option key identifying the current browse leaf.</summary>
     private string? _selectedSection;
+    private bool _browsingAdvanced;
+    private string? _browseCategoryKey;
 
     /// <summary>
     /// The view the content transition last ran for, so a rebuild of the same
@@ -129,7 +127,6 @@ public sealed partial class SettingsPage : Page
     {
         _isUnpackaged = !PackageHelper.IsPackaged;
         InitializeComponent();
-        _scopeReady = true;
         InitCustomizeMode();
         OptionsControl.SectionCardClicked += OnSectionCardClicked;
         _searchDebounceTimer.Tick += SearchDebounceTimer_Tick;
@@ -147,24 +144,25 @@ public sealed partial class SettingsPage : Page
         FooterBorder.SizeChanged += (_, _) => UpdateFooterStatusWidth();
         BrowseActions.SizeChanged += (_, _) => UpdateFooterStatusWidth();
         CustomizeActions.SizeChanged += (_, _) => UpdateFooterStatusWidth();
+        // The status timer belongs to the page, so it stops with it: closing the
+        // settings window unloads the page, and a timer left running would keep
+        // reading mpv properties for a window nothing draws.
+        Unloaded += (_, _) => StopNvidiaStatusTimer();
     }
 
-    /// <summary>A folded section's card was opened: drill in.
-    ///
-    /// The card carries the stable id, while drill-down keys on the localized
-    /// caption, so the id is resolved here -- the reverse of how rows on the
-    /// option list store both.</summary>
+    /// <summary>Open an ordinary leaf, the advanced overview or an advanced leaf.</summary>
     private void OnSectionCardClicked(string sectionId)
     {
-        var caption = Settings.Where(o => o.SectionId == sectionId)
-            .Select(o => o.Section)
-            .FirstOrDefault(s => !string.IsNullOrEmpty(s));
-        if (caption is null)
+        if (sectionId == AdvancedBrowseTarget)
         {
-            return;
+            _browsingAdvanced = true;
+            _selectedSection = null;
         }
-
-        _selectedSection = caption;
+        else if (SettingsBrowsePages.Find(BrowsePages(), sectionId) is { } page)
+        {
+            _selectedSection = sectionId;
+            _browsingAdvanced = page.IsAdvanced;
+        }
         UpdateOptions();
     }
 
@@ -194,12 +192,9 @@ public sealed partial class SettingsPage : Page
     /// </summary>
     private void RebuildLocalizedContent()
     {
-        // A drilled-in section is identified by its caption, and every caption
-        // is about to change. Resolve the stable id FIRST, while the caption is
-        // still the one the reader is looking at: IdFor reads the current
-        // language, and after Invalidate() the map is rebuilt from the new one,
-        // so the old caption would no longer resolve.
-        var drilledIntoId = SettingsSections.IdFor(_selectedSection);
+        // Page membership is restored by a stable option key after localization.
+        var drilledIntoKey = _selectedSection;
+        var advancedBranch = _browsingAdvanced;
 
         // Section captions are localized, and the caption -> stable-id map is
         // cached: a language switch changes every caption, so the cache has to
@@ -224,7 +219,6 @@ public sealed partial class SettingsPage : Page
             foreach (var option in options)
             {
                 option.Descriptor = SettingDescriptor.Describe(option.Key, MpvSettings.ToMpvOptionName(option.Key));
-                option.Changed += OnSettingCommitted;
             }
             Settings.AddRange(options.Where(option => option.Descriptor?.IsGraphical == true));
             Categories.Clear();
@@ -305,22 +299,11 @@ public sealed partial class SettingsPage : Page
                 SearchBox.PlaceholderText = AppContext.AppLang.SearchPlaceholder;
                 AutomationProperties.SetName(SearchBox, AppContext.AppLang.Search);
             }
-            // The trail is text only: the category caption is the one back
-            // affordance, so it carries the accessible name the removed chevron
-            // used to own.
-            AutomationProperties.SetName(BreadcrumbCategoryText, AppContext.AppLang.CommonBack);
             RefreshWarningsAndEnabled();
 
-            // Put the reader back in the section they were reading, now named in
-            // the new language. Looked up by stable id against the rebuilt rows:
-            // a section that no longer exists (a reset, or a layout change)
-            // leaves them on the overview, which is the right fallback.
-            if (drilledIntoId is not null)
-            {
-                _selectedSection = Settings
-                    .FirstOrDefault(o => o.SectionId == drilledIntoId)?
-                    .Section;
-            }
+            // Resolve the same option key in the rebuilt navigation partition.
+            _selectedSection = drilledIntoKey;
+            _browsingAdvanced = advancedBranch;
 
             UpdateOptions();
         }
@@ -662,10 +645,6 @@ public sealed partial class SettingsPage : Page
     public void OnExternalConfigChanged()
     {
         RefreshWarningsAndEnabled();
-        if (ModifiedOnlySwitch.IsOn)
-        {
-            UpdateOptions();
-        }
     }
 
     private void RebuildNavigationItems(string? selectedKey)
@@ -769,6 +748,13 @@ public sealed partial class SettingsPage : Page
 
     private void ApplyAfterReset(IReadOnlySet<string>? keys = null)
     {
+        if (keys is null || keys.Contains(nameof(AppContext.AppSetting.MusicAutoLookup))
+            || keys.Contains(nameof(AppContext.AppSetting.MusicMetadataSources)))
+        {
+            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.MusicAutoLookup),
+                AppContext.AppSetting.MusicAutoLookup);
+        }
+        mpv_winui.Infrastructure.Common.View.AccentColorManager.Apply();
         foreach (var command in MpvSettings.BuildApplyAllCommands(keys))
         {
             AppContext.SendMpvCommand(command);
@@ -818,12 +804,18 @@ public sealed partial class SettingsPage : Page
 
     private void CategoryNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_rebuildingContent)
+        // Rebuilding localized navigation replaces its item instances. A
+        // notification for the same stable category is not a navigation.
+        if (_restoringNavigation || _rebuildingContent || !SettingsBrowsePages.ChangesCategory(_browseCategoryKey, CurrentCategoryKey))
         {
             return;
         }
 
         _selectedSection = null;
+        _browsingAdvanced = false;
+        _searchDebounceTimer.Stop();
+        _pendingSearchQuery = string.Empty;
+        if (SearchBox is { } search) search.Text = string.Empty;
         UpdateOptions();
     }
 
@@ -840,12 +832,6 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void BreadcrumbCategory_Tapped(object sender, TappedRoutedEventArgs e)
-    {
-        _selectedSection = null;
-        UpdateOptions();
-    }
-
     /// <summary>
     /// Puts the pane into the shape the width calls for.
     ///
@@ -856,8 +842,10 @@ public sealed partial class SettingsPage : Page
     /// captions instead of the expanded list.
     /// </summary>
     private void SettingsPage_SizeChanged(object sender, SizeChangedEventArgs e)
+        => SettingsWindow.Instance?.UpdateViewportWidth();
+
+    internal void UpdateNarrowLayout(bool narrow)
     {
-        var narrow = e.NewSize.Width < (double)Application.Current.Resources["MpvNarrowLayoutThreshold"];
         if (narrow == IsNarrow)
         {
             return;
@@ -945,6 +933,7 @@ public sealed partial class SettingsPage : Page
         // The window's top bar owns the button that reopens the pane, so the
         // NavigationView's own stays off in every shape.
         CategoryNav.IsPaneToggleButtonVisible = false;
+        SettingsWindow.Instance?.UpdatePaneMode(IsNarrow || _iconOnlyPane);
 
         ApplyPaneModeButtonLabel();
     }
@@ -1066,29 +1055,6 @@ public sealed partial class SettingsPage : Page
     /// over the content the way the Windows 11 settings pane does.</summary>
     public void TogglePane() => CategoryNav.IsPaneOpen = !CategoryNav.IsPaneOpen;
 
-    /// <summary>Pointer-over highlight for the breadcrumb's category caption, the
-    /// trail's only back affordance.
-    ///
-    /// Expressed on the TextBlock's own properties rather than by wrapping it in
-    /// a Button: a control with a ContentPresenter between the trail's captions
-    /// is what desynchronised their baselines (see the markup at
-    /// <c>BreadcrumbCategoryText</c>), and it cost a commit to remove. Opacity
-    /// and foreground change nothing about layout, so this cannot reintroduce
-    /// it. Both brushes are the two the trail already uses, so the highlight is
-    /// the caption moving up to the section caption's own colour.</summary>
-    private void BreadcrumbCategory_PointerEntered(object sender, PointerRoutedEventArgs e)
-        => SetBreadcrumbCategoryHighlight(true);
-
-    private void BreadcrumbCategory_PointerExited(object sender, PointerRoutedEventArgs e)
-        => SetBreadcrumbCategoryHighlight(false);
-
-    private void SetBreadcrumbCategoryHighlight(bool on)
-    {
-        BreadcrumbCategoryText.Opacity = on ? 1.0 : 0.7;
-        BreadcrumbCategoryText.Foreground = (Brush)Application.Current.Resources[
-            on ? "TextFillColorPrimaryBrush" : "TextFillColorSecondaryBrush"];
-    }
-
     /// <summary>The search box lives in the settings window's top bar;
     /// SettingsWindow hands it over before navigation so all search
     /// behaviour (history, debounce, suggestions) stays on this page.</summary>
@@ -1167,6 +1133,7 @@ public sealed partial class SettingsPage : Page
         // Searching leaves the section drill-down: the global result list
         // spans sections, so a stale _selectedSection would filter it away.
         _selectedSection = null;
+        _browsingAdvanced = false;
         // Global results: every matching option across categories is shown in
         // one flat list for now; grouping/highlighting arrives with the
         // search-results view in the next stage.
@@ -1262,7 +1229,7 @@ public sealed partial class SettingsPage : Page
     /// order. Both entry points (live typing and state restore) funnel through
     /// this so they cannot drift into ranking results differently.</summary>
     private List<Option> RankedSearchMatches(string query) =>
-        ApplyModifiedFilter(ScopedSettings()).Where(option => option.IsVisible)
+        ScopedSettings().Where(option => option.IsVisible)
             .Select(o => (Option: o, Rank: RankOption(query, o)))
             .Where(x => x.Rank != RankNone)
             .OrderBy(x => x.Rank)
@@ -1457,7 +1424,7 @@ public sealed partial class SettingsPage : Page
     {
         var view = _customizeMode
             ? "customize"
-            : _selectedSection ?? "overview";
+            : $"{CurrentCategoryKey}:{_browsingAdvanced}:{_selectedSection ?? "overview"}";
 
         if (string.Equals(view, _lastMotionView, StringComparison.Ordinal))
         {
@@ -1472,6 +1439,13 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
+        if (!_customizeMode)
+        {
+            // Each navigation target starts at its first card or row. Rebuilds
+            // of the same view (including language changes) keep their offset.
+            BrowseHost.ChangeView(null, 0, null, true);
+        }
+
         // The scroll viewer, not the list inside it: animating the list would
         // leave the scrollbar and the surrounding padding sitting still while
         // the cards slid underneath them.
@@ -1479,22 +1453,16 @@ public sealed partial class SettingsPage : Page
         MotionBehaviors.SectionSwitch(target);
     }
 
-    private string? _advancedCategory;
-
     private void UpdateOptions()
     {
+        _browseCategoryKey = CurrentCategoryKey;
         AnimateViewChange();
-        SettingsScopeHeader.Visibility = _customizeMode ? Visibility.Collapsed : Visibility.Visible;
+        TrackBrowseNavigation();
+        FeaturedHost.Visibility = Visibility.Collapsed;
+        FeaturedHeading.Visibility = Visibility.Collapsed;
+        SupportHost.Visibility = Visibility.Collapsed;
         OptionsControl.SectionCaptionSelector = BrowseSectionCaption;
         OptionsControl.ShowSectionDescriptions = false;
-        AdvancedOptionsControl.SectionCaptionSelector = BrowseSectionCaption;
-        AdvancedSettingsExpander.Visibility = Visibility.Collapsed;
-        var categoryChanged = !string.Equals(_advancedCategory, CurrentCategoryKey, StringComparison.Ordinal);
-        if (categoryChanged)
-        {
-            AdvancedSettingsExpander.IsExpanded = false;
-            _advancedCategory = CurrentCategoryKey;
-        }
 
         var showTools = !_customizeMode && CurrentCategoryKey == "tools";
         CustomizeToggle.Visibility = showTools ? Visibility.Visible : Visibility.Collapsed;
@@ -1525,6 +1493,10 @@ public sealed partial class SettingsPage : Page
             // pane is filled here and its containers are realised on the next
             // pass.
             CustomizeRoot.UpdateLayout();
+            // Neither branch below reaches UpdateBrowseNavigation, so the NVIDIA
+            // card's refresh is stopped here rather than left running for a page
+            // that is no longer on screen.
+            SyncNvidiaStatusTimer(null);
             return;
         }
 
@@ -1549,67 +1521,12 @@ public sealed partial class SettingsPage : Page
             OptionsControl.SetSectionCards([]);
             OptionsControl.ShowAdvancedRows = true;
             ShowScopedOptions(RankedSearchMatches(query));
+            // A search result list is not the card, even when the query matches
+            // one of its rows: the rows are shown flat, out of the page.
+            SyncNvidiaStatusTimer(null);
             return;
         }
 
-        ResetButton.IsEnabled = CurrentCategoryRows().Any(CanResetOption);
-        var selected = CurrentCategory;
-        var categoryOptions = ApplyModifiedFilter(CurrentCategoryRows()).ToList();
-        SectionsHost.Visibility = Visibility.Collapsed;
-        OptionsControl.Visibility = Visibility.Visible;
-        OptionsControl.CategoryCaption = selected;
-
-        if (_selectedSection is not null)
-        {
-            BreadcrumbBar.Visibility = Visibility.Visible;
-            // Windows-settings breadcrumb: the category segment is a live
-            // button jumping back to the section overview; only the trailing
-            // section is plain text.
-            BreadcrumbCategoryText.Text = selected;
-            BreadcrumbCategoryText.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
-            BreadcrumbSeparator.Visibility = selected is null ? Visibility.Collapsed : Visibility.Visible;
-            BreadcrumbSection.Text = _selectedSection ?? string.Empty;
-
-            // No cards are registered for a drilled-in section, so none of its
-            // rows can be folded away.
-            //
-            // This used to need an explicit CollapsedSectionIds reset: the
-            // property was sticky, the overview branch above set it, and the
-            // drilled-in list is by definition the section that was in that
-            // set. ApplyItemsSource saw a single section, all of whose rows
-            // were collapsed, and emitted the card for it again -- the page
-            // looked like a folder containing only itself.
-            OptionsControl.SetSectionCards([]);
-            // Inside a section the advanced rows are the content. Without this
-            // the rows stay flagged "behind the card" while the cards have just
-            // been cleared, so the page came up empty.
-            OptionsControl.ShowAdvancedRows = true;
-            ShowScopedOptions(categoryOptions
-                .Where(o => o.Section == _selectedSection)
-                .ToList());
-            return;
-        }
-
-        BreadcrumbBar.Visibility = Visibility.Visible;
-        BreadcrumbCategoryText.Visibility = Visibility.Collapsed;
-        BreadcrumbSeparator.Visibility = Visibility.Collapsed;
-        BreadcrumbSection.Text = selected ?? string.Empty;
-        OptionsControl.SetSectionCards([]);
-        OptionsControl.ShowAdvancedRows = true;
-
-        if (ModifiedOnlySwitch.IsOn)
-        {
-            ShowScopedOptions(categoryOptions);
-            return;
-        }
-
-        var advanced = categoryOptions.Where(option =>
-            option.Descriptor?.Destination == SettingDestination.AdvancedCard).ToList();
-        AdvancedOptionsControl.OptionList = advanced;
-        if (advanced.Any(option => option.IsVisible))
-        {
-            AdvancedSettingsExpander.Visibility = Visibility.Visible;
-        }
-        ShowScopedOptions(categoryOptions.Where(option => option.Descriptor?.IsBasic == true).ToList());
+        UpdateBrowseNavigation();
     }
 }

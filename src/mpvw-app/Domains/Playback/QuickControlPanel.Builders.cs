@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using mpv_winui.Domains.MpvConf;
 using mpv_winui.Infrastructure.Common.View;
 using System;
 using System.Linq;
@@ -85,7 +86,7 @@ public sealed partial class QuickControlPanel
     {
         var box = new ComboBox
         {
-            MinWidth = 160,
+            MinWidth = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = AppContext.AppLang.SettingsAudioDevice,
         };
@@ -131,14 +132,14 @@ public sealed partial class QuickControlPanel
         return box;
     }
 
-    /// <summary>
-    /// Preset dropdown for the ten equalizer bands.
-    ///
-    /// Shared by the audio page and the music page's equalizer page: both
-    /// write the same ten gains, and a preset list written twice would let
-    /// the two pages offer different curves for them.
-    /// </summary>
-    private ComboBox PanelEqPresetSelector()
+    private Border PanelEqualizerGroup()
+    {
+        var configOwned = MpvConfOverrides.IsUserOwned("af");
+        var presetLabel = FieldLabel(AppContext.AppLang.PanelPreset, configOwned);
+        return PanelGroup(PanelSection(presetLabel, PanelEqPresetSelector(configOwned)), PanelEqBandGrid());
+    }
+
+    private ComboBox PanelEqPresetSelector(bool configOwned)
     {
         var box = new ComboBox
         {
@@ -147,7 +148,7 @@ public sealed partial class QuickControlPanel
         };
         _panelEqPreset = box;
         var label = AppContext.AppLang.PanelPresetFont;
-        DescribeField(box, label, mpv_winui.Domains.MpvConf.MpvConfOverrides.IsUserOwned("af"));
+        DescribeField(box, label, configOwned);
         foreach (var preset in EqPresets)
         {
             box.Items.Add(new ComboBoxItem { Content = EqPresetLabel(preset.Id), Tag = preset.Gains });
@@ -194,7 +195,7 @@ public sealed partial class QuickControlPanel
             {
                 Content = band,
                 ContentTemplate = (DataTemplate)Resources["EqualizerBandTemplate"],
-                HorizontalAlignment = HorizontalAlignment.Center,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsEnabled = read.IsKnown,
             };
@@ -331,7 +332,8 @@ public sealed partial class QuickControlPanel
                 },
             },
             MinHeight = 40,
-            MinWidth = 92,
+            MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(10, 4, 10, 4),
             CornerRadius = new CornerRadius(6),
         };
@@ -413,28 +415,15 @@ public sealed partial class QuickControlPanel
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // Fixed label column keeps every slider at the same start x and the
-        // same width across the video/subtitle rows.
-        //
-        // 132 rather than 96: the music pages carry longer names than the
-        // picture ones, and the translated ReplayGain labels run to about a
-        // hundred and thirty pixels. Centred in 96 they were clipped rather
-        // than shortened - the row read "eplayGain ...", missing its first
-        // letter. The column grows leftwards, so every slider still starts on
-        // the same line.
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(132) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // Keep a common editor edge while allowing longer translated labels to wrap.
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 132 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         grid.Children.Add(new TextBlock
         {
             Text = labelText,
-            // Centered in the fixed column: left-aligned short labels left a
-            // large gap before the slider, right side felt cramped.
-            HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            // No clipping: a label that still does not fit wraps instead of
-            // losing its first or last letter.
             TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
+            FontSize = PopupMetric("MpvPopupLabelFontSize"),
         });
         Grid.SetColumn(content, 1);
         grid.Children.Add(content);
@@ -473,24 +462,7 @@ public sealed partial class QuickControlPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        var reset = new Button
-        {
-            Content = new FontIcon
-            {
-                Glyph = "\uE777",
-                FontSize = PopupMetric("MpvPopupLabelFontSize"),
-                FontFamily = PanelIconFont,
-            },
-            Width = PopupMetric("MpvPopupResetButtonSize"),
-            Height = PopupMetric("MpvPopupResetButtonSize"),
-            MinWidth = 0,
-            MinHeight = 0,
-            Padding = new Thickness(PopupMetric("MpvSpaceXxs")),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var resetLabel = ResetFieldLabel(label);
-        AutomationProperties.SetName(reset, resetLabel);
-        ToolTipService.SetToolTip(reset, resetLabel);
+        var reset = PanelResetButton(label);
 
         void Refresh()
         {
@@ -549,8 +521,26 @@ public sealed partial class QuickControlPanel
         return PanelSection(FieldLabel(label, configOwned), sliderArea);
     }
 
-    private static string ResetFieldLabel(string label) =>
-        string.Format(AppContext.AppLang.ResetFieldFormat, label);
+    private static Button PanelResetButton(string fieldLabel, bool configOwned = false)
+    {
+        var reset = new Button
+        {
+            Content = new FontIcon
+            {
+                Glyph = "\uE777",
+                FontSize = PopupMetric("MpvPopupLabelFontSize"),
+                FontFamily = PanelIconFont,
+            },
+            Width = PopupMetric("MpvPopupResetButtonSize"),
+            Height = PopupMetric("MpvPopupResetButtonSize"),
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(PopupMetric("MpvSpaceXxs")),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DescribeField(reset, string.Format(AppContext.AppLang.ResetFieldFormat, fieldLabel), configOwned);
+        return reset;
+    }
 
     /// <summary>Selects an item by tag, optionally adding a live value the list did not know.</summary>
     private static void SelectTag(ComboBox box, string? value)

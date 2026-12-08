@@ -43,6 +43,8 @@ namespace mpv_winui
 
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
+            try { AccentColorManager.Initialize(); }
+            catch (Exception ex) { _logger.Error(ex, "Accent initialization failed"); LogManager.Flush(); throw; }
             var window = new MainWindow();
             Window = window;
             window.Open();

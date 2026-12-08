@@ -57,11 +57,14 @@ namespace mpv_winui.Domains.Playback
         private void PlaylistPanelCloseButton_Click(object sender, RoutedEventArgs e) =>
             ClosePlaylistPanel();
 
-        private void ClosePlaylistPanel()
+        private void ClosePlaylistPanel(bool restoreFocus = true)
         {
             _playlistPanelOpen = false;
             PlaylistPanelSurface.Visibility = Visibility.Collapsed;
-            _playlistPanelTrigger?.Focus(FocusState.Programmatic);
+            if (restoreFocus)
+            {
+                _playlistPanelTrigger?.Focus(FocusState.Programmatic);
+            }
             _playlistPanelTrigger = null;
         }
 
@@ -173,13 +176,13 @@ namespace mpv_winui.Domains.Playback
         {
             var lang = AppContext.AppLang;
 
-            PlaylistPanelTitle.Text = lang.Playlist;
+            PlaylistPanelTitle.Text = lang.ShellNavQueue;
 
             ToolTipService.SetToolTip(PlaylistPanelCloseButton, lang.Close);
 
             AutomationProperties.SetName(PlaylistPanelCloseButton, lang.Close);
 
-            AutomationProperties.SetName(PlaylistPanelView, lang.Playlist);
+            AutomationProperties.SetName(PlaylistPanelView, lang.ShellNavQueue);
         }
 
         private void QueueRow_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -198,7 +201,7 @@ namespace mpv_winui.Domains.Playback
         {
             if (e.ClickedItem is PlaylistItem { } item)
             {
-                _mediaPlayer.PlaylistPlayIndex(item.Index);
+                PlayQueueItem(item);
             }
         }
 

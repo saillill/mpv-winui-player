@@ -33,6 +33,52 @@ namespace mpv_winui.Domains.Playback
         private string? _namedPlaylistDetail;
         private Button? _namedPlaylistTrigger;
 
+        private void AddPlaylistDestinations(MenuFlyout menu, Action<string> append, Action create)
+        {
+            var playlists = _playlistStore.List();
+            foreach (var playlist in playlists)
+            {
+                var name = playlist.Name;
+                var item = new MenuFlyoutItem { Text = name };
+                item.Click += (_, _) => append(name);
+                menu.Items.Add(item);
+            }
+
+            if (playlists.Count > 0)
+            {
+                menu.Items.Add(new MenuFlyoutSeparator());
+            }
+
+            var newPlaylist = new MenuFlyoutItem { Text = AppContext.AppLang.PlaylistCreate };
+            newPlaylist.Click += (_, _) => create();
+            menu.Items.Add(newPlaylist);
+        }
+
+        private async Task<bool> CreatePlaylistFromPathsAsync(IReadOnlyList<string> paths)
+        {
+            if (paths.Count == 0)
+            {
+                return false;
+            }
+
+            var name = await PromptForPlaylistNameAsync(
+                AppContext.AppLang.PlaylistCreate,
+                string.Empty,
+                candidate => _playlistStore.List().Any(
+                    list => string.Equals(list.Name, candidate, StringComparison.CurrentCultureIgnoreCase))
+                        ? AppContext.AppLang.PlaylistNameTaken
+                        : null);
+
+            if (name is null)
+            {
+                return false;
+            }
+
+            _playlistStore.Create(name, paths);
+            BuildPlaylistRows();
+            return true;
+        }
+
         /// <summary>Glyph for a row's own icon, shared by every row.</summary>
         private static readonly string PlaylistRowGlyph = "\uE8FD";
 
@@ -193,6 +239,8 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(SavedPlaylistBackButton, backLabel);
             SavedPlaylistPlayButton.Content = lang.PlaylistPlay;
             SavedPlaylistPlayButton.IsEnabled = paths.Count > 0;
+            SavedPlaylistQueueButton.Content = lang.LibrarySelectionQueue;
+            SavedPlaylistQueueButton.IsEnabled = paths.Count > 0;
             SavedPlaylistEmpty.Text = string.Format(lang.PlaylistItemCount, paths.Count);
             SavedPlaylistEmpty.Visibility = paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdatePlaylistsVisibility();
@@ -226,6 +274,14 @@ namespace mpv_winui.Domains.Playback
             SavedPlaylistView.ItemsSource = null;
         }
 
+        private void SavedPlaylistQueue_Click(object sender, RoutedEventArgs e)
+        {
+            if (_namedPlaylistDetail is { } name)
+            {
+                LoadNamedPlaylist(name, append: true);
+            }
+        }
+
         /// <summary>
         /// Shows the rows host for the playlists section and hands the content
         /// slot to the right surface.
@@ -256,20 +312,11 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Hands the list's file to mpv.
-        ///
-        /// The same <c>loadlist</c> the import path uses
-        /// (MpvPlayerPage_Playlist.ImportPlaylistAsync): mpv resolves relative
-        /// entries against the m3u's own directory and replaces the current
-        /// playlist, which is what "play this list" means. Reading the entries
-        /// here and issuing one <c>loadfile</c> each would be a second
-        /// implementation of a loader mpv already has.
-        ///
-        /// The path comes from the store. Rebuilding the folder here is the
-        /// mistake AppData's own comments record - six call sites each one
-        /// directory short.
+        /// Starts a saved playlist from the beginning, replacing the live queue.
         /// </summary>
-        private void PlayNamedPlaylist(string name)
+        private void PlayNamedPlaylist(string name) => LoadNamedPlaylist(name, append: false);
+
+        private void LoadNamedPlaylist(string name, bool append)
         {
             if (_playlistStore.Read(name).Count == 0)
             {
@@ -281,7 +328,12 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            _mediaPlayer.Command(["osd-auto", "loadlist", file]);
+            // mpv resolves relative entries against the playlist file's directory.
+            _mediaPlayer.Command(["osd-auto", "loadlist", file, append ? "append" : "replace"]);
+            if (!append)
+            {
+                _mediaPlayer.Play();
+            }
 
             RefreshPlaylistAsync();
         }

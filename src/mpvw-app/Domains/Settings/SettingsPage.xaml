@@ -5,7 +5,6 @@
     xmlns:ctl="using:mpv_winui.Domains.Settings.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:mpv_winui.Domains.Settings"
-    xmlns:sc="using:CommunityToolkit.WinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -155,81 +154,27 @@
                     Margin="{StaticResource MpvBreadcrumbBarMargin}"
                     ColumnSpacing="{StaticResource MpvSpaceM}"
                     Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel
-                            Grid.Column="0"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Spacing="{StaticResource MpvSpaceM}">
-                            <!-- A plain TextBlock with a Tapped handler, not a
-                                 Button. Every earlier attempt kept the category
-                                 inside a Button and tried to make its
-                                 ContentPresenter agree with the sibling
-                                 TextBlocks about where the baseline goes; the
-                                 leftover offset lived in that presenter and was
-                                 invisible in the markup. The wrapping frame was
-                                 the problem, so it is gone: all three trail
-                                 elements are now the same element type with the
-                                 same metrics, and the baselines match because
-                                 there is no second layout authority between them.
-
-                                 The trail is text only: the leading back
-                                 chevron is gone. It was a second way to do what
-                                 the category caption already does (clear the
-                                 drilled-in section and return to the category
-                                 overview), and the caption is the better
-                                 affordance because it names where the click
-                                 lands. Its hover state is therefore expressed
-                                 with the caption's own properties rather than a
-                                 wrapping control, for the reason above: an
-                                 Opacity bump and a Foreground lift, toggled from
-                                 the pointer handlers, cost no layout and add no
-                                 element between the captions. -->
-                            <TextBlock
-                                x:Name="BreadcrumbCategoryText"
-                                VerticalAlignment="Center"
-                                Opacity="0.7"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource MpvSettingsHeadingStyle}"
-                                Tapped="BreadcrumbCategory_Tapped"
-                                PointerEntered="BreadcrumbCategory_PointerEntered"
-                                PointerExited="BreadcrumbCategory_PointerExited"
-                                TextTrimming="CharacterEllipsis"
-                                Visibility="Collapsed" />
-                            <TextBlock
-                                x:Name="BreadcrumbSeparator"
-                                VerticalAlignment="Center"
-                                FontSize="26"
-                                FontWeight="SemiBold"
-                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                LineHeight="{StaticResource MpvBreadcrumbLineHeight}"
-                                LineStackingStrategy="BlockLineHeight"
-                                Text="&#x203A;"
-                                Visibility="Collapsed" />
-                            <TextBlock
-                                x:Name="BreadcrumbSection"
-                                VerticalAlignment="Center"
-                                Style="{StaticResource MpvSettingsHeadingStyle}"
-                                Margin="{StaticResource MpvBreadcrumbSectionNudge}"
-                                TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                    <BreadcrumbBar
+                        x:Name="BrowseBreadcrumb"
+                        HorizontalAlignment="Stretch"
+                        MinHeight="44"
+                        ItemClicked="BrowseBreadcrumb_ItemClicked">
+                        <BreadcrumbBar.Resources>
+                            <x:Double x:Key="BreadcrumbBarChevronFontSize">20</x:Double>
+                            <Thickness x:Key="BreadcrumbBarChevronPadding">12,0</Thickness>
+                        </BreadcrumbBar.Resources>
+                        <BreadcrumbBar.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock
+                                    Style="{StaticResource MpvSettingsHeadingStyle}"
+                                    Text="{Binding}"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </BreadcrumbBar.ItemTemplate>
+                    </BreadcrumbBar>
                 </Grid>
 
-                <StackPanel
-                    x:Name="SettingsScopeHeader"
-                    Grid.Row="1"
-                    MaxWidth="{StaticResource MpvContentMaxWidth}"
-                    Margin="{StaticResource MpvBreadcrumbBarMargin}"
-                    Spacing="{StaticResource MpvSpaceS}">
-                    <ToggleSwitch x:Name="ModifiedOnlySwitch" Toggled="ModifiedOnly_Toggled" />
-                    <TextBlock
-                        x:Name="ScopeHint"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        TextWrapping="WrapWholeWords" />
-                </StackPanel>
 
                 <!-- Sub-category overview: section cards shown instead of the
                      option list when a category holds more than one section. -->
@@ -333,18 +278,12 @@
                             <StackPanel
                                 MaxWidth="{StaticResource MpvContentMaxWidth}"
                                 HorizontalAlignment="Stretch">
+                                <TextBlock x:Name="FeaturedHeading" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,8" Visibility="Collapsed" />
+                                <Grid x:Name="FeaturedHost" Margin="0" SizeChanged="PreviewHost_SizeChanged" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                </Grid>
                                 <ctl:OptionListControl x:Name="OptionsControl" ShowHeaders="False" />
-                                <sc:SettingsExpander
-                                    x:Name="AdvancedSettingsExpander"
-                                    HorizontalAlignment="Stretch"
-                                    Visibility="Collapsed">
-                                    <sc:SettingsExpander.Items>
-                                        <ctl:OptionListControl
-                                            x:Name="AdvancedOptionsControl"
-                                            ShowAdvancedRows="True"
-                                            Visibility="{x:Bind AdvancedRowsVisibility(AdvancedSettingsExpander.IsExpanded), Mode=OneWay}" />
-                                    </sc:SettingsExpander.Items>
-                                </sc:SettingsExpander>
                                 <TextBlock
                                     x:Name="SettingsEmpty"
                                     Style="{StaticResource MpvEmptyStateCaptionStyle}"
@@ -362,7 +301,7 @@
                                      own. -->
                                 <ListView
                                     x:Name="SectionsHost"
-                                    Margin="0,4,0,0"
+                                    Margin="0"
                                     Padding="0"
                                     HorizontalAlignment="Stretch"
                                     SelectionMode="None"
@@ -373,6 +312,7 @@
                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                     ItemContainerStyle="{StaticResource SectionCardListViewItemStyle}"
                                     Visibility="Collapsed" />
+                                <StackPanel x:Name="SupportHost" Margin="16,28,16,20" Spacing="{StaticResource MpvSpaceS}" />
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>

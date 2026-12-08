@@ -87,14 +87,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="ColorTemplate" x:DataType="ctl:Option">
-            <sc:SettingsCard
-                Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind CardDescription, Mode=OneWay}"
-                Style="{StaticResource MpvSettingsCardStyle}">
-                <ctl:OptionColorControl
-                    Setting="{x:Bind}"
-                    VerticalAlignment="Center" />
-            </sc:SettingsCard>
+            <ctl:OptionColorControl Setting="{x:Bind}" />
         </DataTemplate>
 
         <DataTemplate x:Key="ActionTemplate" x:DataType="ctl:Option">
@@ -109,18 +102,13 @@
         </DataTemplate>
 
         <DataTemplate x:Key="CheckListTemplate" x:DataType="ctl:Option">
-            <sc:SettingsCard
-                Header="{x:Bind Label, Mode=OneWay}"
-                Description="{x:Bind CardDescription, Mode=OneWay}"
-                Style="{StaticResource MpvSettingsCardStyle}">
-                <ctl:OptionCheckListControl
-                    Setting="{x:Bind}"
-                    VerticalAlignment="Center" />
-            </sc:SettingsCard>
+            <ctl:OptionCheckListControl Setting="{x:Bind}" />
         </DataTemplate>
 
         <DataTemplate x:Key="LayoutTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
+                ContentAlignment="Vertical"
+                HorizontalContentAlignment="Stretch"
                 Header="{x:Bind Label, Mode=OneWay}"
                 Description="{x:Bind CardDescription, Mode=OneWay}"
                 Style="{StaticResource MpvSettingsCardStyle}">
@@ -132,6 +120,8 @@
 
         <DataTemplate x:Key="MultiListTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
+                ContentAlignment="Vertical"
+                HorizontalContentAlignment="Stretch"
                 Header="{x:Bind Label, Mode=OneWay}"
                 Description="{x:Bind CardDescription, Mode=OneWay}"
                 Style="{StaticResource MpvSettingsCardStyle}">
@@ -141,8 +131,14 @@
             </sc:SettingsCard>
         </DataTemplate>
 
+        <DataTemplate x:Key="ComponentsTemplate" x:DataType="ctl:Option">
+            <ctl:ComponentCenterControl Setting="{x:Bind}" />
+        </DataTemplate>
+
         <DataTemplate x:Key="ShaderListTemplate" x:DataType="ctl:Option">
             <sc:SettingsCard
+                ContentAlignment="Vertical"
+                HorizontalContentAlignment="Stretch"
                 Header="{x:Bind Label, Mode=OneWay}"
                 Description="{x:Bind CardDescription, Mode=OneWay}"
                 Style="{StaticResource MpvSettingsCardStyle}">
@@ -161,7 +157,7 @@
                  which is the case for a folder the user created - a label on
                  its own is the right answer there, not an empty second line
                  reserving height. -->
-            <StackPanel Margin="{StaticResource MpvSettingsSectionHeadingMargin}" Spacing="{StaticResource MpvSpaceXxs}">
+            <StackPanel Margin="{x:Bind HeaderMargin, Mode=OneTime}" Spacing="{StaticResource MpvSpaceXxs}">
                 <TextBlock
                     Style="{StaticResource MpvSectionHeaderStyle}"
                     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
@@ -410,7 +406,7 @@
              the name for the group. -->
         <DataTemplate x:Key="SectionExpanderTemplate" x:DataType="ctl:SectionCardItem">
             <Expander
-                Margin="{StaticResource MpvSectionCardMargin}"
+                Margin="0,0,0,4"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
                 IsExpanded="False">
@@ -447,7 +443,7 @@
         <DataTemplate x:Key="SectionCardTemplate" x:DataType="ctl:SectionCardItem">
             <Button
                 MinHeight="{StaticResource MpvSectionCardMinHeight}"
-                Margin="{StaticResource MpvSectionCardMargin}"
+                Margin="0,0,0,4"
                 Padding="{StaticResource MpvCardPadding}"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
@@ -506,6 +502,7 @@
             BooleanTemplate="{StaticResource BooleanTemplate}"
             CheckListTemplate="{StaticResource CheckListTemplate}"
             ColorTemplate="{StaticResource ColorTemplate}"
+            ComponentsTemplate="{StaticResource ComponentsTemplate}"
             CustomizeOptionTemplate="{StaticResource CustomizeTemplate}"
             CustomizeSectionTemplate="{StaticResource CustomizeSectionTemplate}"
             CustomizeSplitterTemplate="{StaticResource CustomizeSplitterTemplate}"

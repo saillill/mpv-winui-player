@@ -79,7 +79,8 @@ public sealed partial class QuickControlPanel
             Value = currentSize.IsKnown ? currentSize.Value : double.NaN,
             IsEnabled = currentSize.IsKnown,
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            Width = 110,
+            MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             PlaceholderText = currentSize.IsKnown ? string.Empty : UnknownLabel,
         };
         DescribeField(sizeBox, lang.SettingsSubFontSize, sizeField.IsMpvConfManaged());
@@ -104,13 +105,6 @@ public sealed partial class QuickControlPanel
             }
         };
 
-        var fontRow = new Grid { ColumnSpacing = PopupMetric("MpvSpaceS") };
-        fontRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        fontRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        fontRow.Children.Add(_panelFontBox);
-        Grid.SetColumn(sizeBox, 1);
-        fontRow.Children.Add(sizeBox);
-
         var bold = PanelToggleButton(
             lang.SettingsSubBold,
             "\uE8D4",
@@ -125,13 +119,16 @@ public sealed partial class QuickControlPanel
         var marginOwned = margin.IsMpvConfManaged();
         var positionKnown = position.CurrentValue.IsKnown;
         var marginKnown = margin.CurrentValue.IsKnown;
-        var resetPos = PanelIconButton(ResetFieldLabel(lang.SettingsSubPos), "\uE777", () =>
+        var resetPos = PanelResetButton(lang.SettingsSubPos, positionOwned || marginOwned);
+        resetPos.IsEnabled = positionKnown && marginKnown;
+        resetPos.Click += (_, _) =>
         {
             position.ResetCommand();
             margin.ResetCommand();
-        }, positionOwned || marginOwned, positionKnown && marginKnown);
-        root.Children.Add(PanelGroup(PanelSection(
-            FieldLabel(lang.SettingsSubFont, fontField.IsMpvConfManaged() || sizeField.IsMpvConfManaged()), fontRow),
+        };
+        root.Children.Add(PanelGroup(
+            PanelSection(FieldLabel(lang.SettingsSubFont, fontField.IsMpvConfManaged()), _panelFontBox),
+            PanelSection(FieldLabel(lang.SettingsSubFontSize, sizeField.IsMpvConfManaged()), sizeBox),
             PanelButtonRow(bold, italic)));
 
         root.Children.Add(PanelOptionCard(PanelSliderRow(
@@ -143,7 +140,6 @@ public sealed partial class QuickControlPanel
             var b = new Button
             {
                 Content = new FontIcon { Glyph = glyph, FontSize = PopupMetric("MpvPopupIconSize"), FontFamily = PanelIconFont },
-                Width = size,
                 Height = size,
                 MinWidth = 0,
                 MinHeight = 0,
@@ -155,40 +151,18 @@ public sealed partial class QuickControlPanel
             return b;
         }
 
-        var padSize = 3 * PopupMetric("MpvPopupPositionButtonSize");
-        var pad = new Grid
-        {
-            Width = padSize,
-            Height = padSize,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        for (var r = 0; r < 3; r++)
-        {
-            pad.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        }
-        for (var c = 0; c < 3; c++)
-        {
-            pad.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-        var up = PadButton("\uF19C", lang.PanelMoveUp, () => AdjustFileNumber(position, -1), positionOwned, positionKnown);
-        var down = PadButton("\uF149", lang.PanelMoveDown, () => AdjustFileNumber(position, 1), positionOwned, positionKnown);
-        var left = PadButton("\uF15C", lang.PanelMoveLeft, () => AdjustFileNumber(margin, -5), marginOwned, marginKnown);
-        var right = PadButton("\uF182", lang.PanelMoveRight, () => AdjustFileNumber(margin, 5), marginOwned, marginKnown);
-        Grid.SetRow(up, 0);
-        Grid.SetColumn(up, 1);
-        Grid.SetRow(left, 1);
-        Grid.SetColumn(left, 0);
-        Grid.SetRow(right, 1);
-        Grid.SetColumn(right, 2);
-        Grid.SetRow(down, 2);
-        Grid.SetColumn(down, 1);
-        pad.Children.Add(up);
-        pad.Children.Add(left);
-        pad.Children.Add(right);
-        pad.Children.Add(down);
-        root.Children.Add(PanelGroup(PanelSection(FieldLabel(lang.PanelMove, positionOwned || marginOwned), pad),
-            PanelButtonRow(resetPos)));
-
+        var directions = PanelButtonRow(
+            PadButton("\uF15C", lang.PanelMoveLeft, () => AdjustFileNumber(margin, -5), marginOwned, marginKnown),
+            PadButton("\uF19C", lang.PanelMoveUp, () => AdjustFileNumber(position, -1), positionOwned, positionKnown),
+            PadButton("\uF149", lang.PanelMoveDown, () => AdjustFileNumber(position, 1), positionOwned, positionKnown),
+            PadButton("\uF182", lang.PanelMoveRight, () => AdjustFileNumber(margin, 5), marginOwned, marginKnown));
+        var positionControls = new Grid { ColumnSpacing = PopupMetric("MpvSpaceS") };
+        positionControls.ColumnDefinitions.Add(new ColumnDefinition());
+        positionControls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        positionControls.Children.Add(directions);
+        Grid.SetColumn(resetPos, 1);
+        positionControls.Children.Add(resetPos);
+        root.Children.Add(PanelOptionCard(
+            PanelSection(FieldLabel(lang.SettingsSubPos, positionOwned || marginOwned), positionControls)));
     }
 }

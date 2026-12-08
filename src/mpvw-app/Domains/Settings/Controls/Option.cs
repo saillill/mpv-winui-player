@@ -134,6 +134,9 @@ public sealed class Option : INotifyPropertyChanged
         get; set;
     }
 
+    /// <summary>Returns an error message when a free-text value cannot be committed.</summary>
+    public Func<string, string?>? TextValidation { get; set; }
+
     /// <summary>Explanatory text, shown as the row's second line.</summary>
     public string? Description
     {
@@ -469,14 +472,6 @@ public sealed class Option : INotifyPropertyChanged
     public Action<object>? Setter
     {
         get; set;
-    }
-
-    /// <summary>Raised after a control commits a new value through <see cref="Setter"/>.</summary>
-    public event Action<Option>? Changed;
-
-    public void NotifyChanged()
-    {
-        Changed?.Invoke(this);
     }
 
     /// <summary>

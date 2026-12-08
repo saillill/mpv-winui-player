@@ -281,11 +281,7 @@ namespace mpv_winui.Domains.Playback
         private bool _albumOpened;
 
         /// <summary>
-        /// The artist whose page is open, or null when the host shows an album.
-        ///
-        /// The artist page and the album page share one host (they are one surface
-        /// with two states), so this is the state that says which one is showing and
-        /// therefore where the back button goes.
+        /// The open artist, kept as the parent when one of their albums is open.
         /// </summary>
         private string? _openArtist;
 
@@ -340,17 +336,7 @@ namespace mpv_winui.Domains.Playback
                 : [];
 
             ApplyAlbumChrome();
-
-            // The artist page and the album page are two states of one host: going into
-            // an album from the artist page leaves the artist page hidden, and the back
-            // button's word follows from _openArtist still being set.
-            ArtistHost.Visibility = Visibility.Collapsed;
-
-            LibraryHost.Visibility = Visibility.Collapsed;
-
-            AlbumHost.Visibility = Visibility.Visible;
-
-            MotionBehaviors.FadeIn(AlbumHost);
+            ShowLibraryDetail();
         }
 
         /// <summary>Closes the album page and puts the library back.</summary>
@@ -371,15 +357,7 @@ namespace mpv_winui.Domains.Playback
                 _albumTracks = [];
 
                 ApplyArtistChrome();
-
-                // The host is put back HERE, not left to OpenAlbum having collapsed it:
-                // OpenAlbum did collapse it on the way in, so a branch that only rebuilds
-                // the artist's contents leaves an empty host on screen. Visibility is
-                // restored before the fade so the page animates as one surface rather
-                // than popping.
-                ArtistHost.Visibility = Visibility.Visible;
-
-                MotionBehaviors.FadeIn(AlbumHost);
+                ShowLibraryDetail();
 
                 return;
             }
@@ -425,14 +403,23 @@ namespace mpv_winui.Domains.Playback
             _albumTracks = [];
 
             ApplyArtistChrome();
+            ShowLibraryDetail();
+        }
 
+        private void ShowLibraryDetail()
+        {
+            // The artist can remain in the back stack while an album is active.
+            ArtistHost.Visibility = _albumOpened ? Visibility.Collapsed : Visibility.Visible;
+            AlbumHost.Visibility = _albumOpened ? Visibility.Visible : Visibility.Collapsed;
             LibraryHost.Visibility = Visibility.Collapsed;
+            LibraryDetailHost.Visibility = Visibility.Visible;
+            MotionBehaviors.FadeIn(LibraryDetailHost);
+        }
 
-            AlbumHost.Visibility = Visibility.Visible;
-
-            ArtistHost.Visibility = Visibility.Visible;
-
-            MotionBehaviors.FadeIn(AlbumHost);
+        private void HideLibraryDetail()
+        {
+            LibraryDetailHost.Visibility = Visibility.Collapsed;
+            MotionBehaviors.Reset(LibraryDetailHost);
         }
 
         /// <summary>
@@ -2857,7 +2844,13 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private async Task LoadMusicTagsAsync(int generation)
         {
-            var audio = _libraryAll.Where(e => !e.IsVideo && MediaKinds.IsAudio(e.Path)).ToList();
+            // Local files only. A path on a share would be opened per track over the
+            // network with no cap and no cancellation, which is the uncapped I/O this
+            // feature must not do; a share's own files come from the source's listing
+            // and carry the file name as their caption.
+            var audio = _libraryAll
+                .Where(e => !e.IsVideo && !e.IsNetworkPath && MediaKinds.IsAudio(e.Path))
+                .ToList();
 
             if (audio.Count == 0)
             {
@@ -2998,7 +2991,12 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private async Task LoadVideoDurationsAsync(int generation)
         {
-            var videos = _libraryAll.Where(e => e.IsVideo && e.Duration is null).ToList();
+            // Local files only, for the same reason the music tag pass skips a share:
+            // a length costs one open per file, and a listing is not worth an
+            // uncapped burst of network I/O.
+            var videos = _libraryAll
+                .Where(e => e.IsVideo && !e.IsNetworkPath && e.Duration is null)
+                .ToList();
 
             if (videos.Count == 0)
             {

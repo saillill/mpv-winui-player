@@ -88,5 +88,17 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         public static void SurfaceLost(string what) =>
             _logger.Info("play-chain: surface lost ({0})", what);
+
+        /// <summary>
+        /// A note about how one attempt was routed, between link 1 and link 2.
+        ///
+        /// <para>Exists for the cases where the URL handed to mpv is NOT the URL the
+        /// user clicked - a WebDAV file behind a credential is played through a
+        /// loopback relay - and a reader of the log would otherwise have two
+        /// unrelated-looking URLs and no statement connecting them. Same logger and
+        /// same level as the five links, so one grep still shows the whole chain.</para>
+        /// </summary>
+        public static void Note(string stage, string detail) =>
+            _logger.Info("play-chain: {0} {1}", stage, detail);
     }
 }

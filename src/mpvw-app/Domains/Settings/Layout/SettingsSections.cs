@@ -54,12 +54,11 @@ internal static class SettingsSections
     /// purpose; see the comment on them in AppLang.cs. This array lists each
     /// domain once, in order.
     ///
-    /// `shortcuts` and `input` are domains of their own now. They used to
-    /// resolve to "Interface" alongside `interface`, and this array lists each
-    /// *domain* once -- so several keys naming one caption could only ever be
-    /// one row, and the shortcut list had no rail entry to appear under.
-    /// SettingsCategoryOsd still resolves to "Interface" and is covered by the
-    /// `interface` row; it is deliberately not listed a second time.
+    /// `shortcuts`, `input`, `osd` and `network` are domains of their own now.
+    /// They used to resolve to "Interface" or "Playback" alongside `window` and
+    /// `playback`, and this array lists each *domain* once -- so several keys
+    /// naming one caption could only ever be one row, and the shortcut list,
+    /// the OSD pane and the network pane had no rail entry to appear under.
     internal static readonly Category[] Categories =
     [
         new("program", l => l.SettingsCategoryProgram),
@@ -68,6 +67,8 @@ internal static class SettingsSections
         new("subtitles", l => l.SettingsCategorySubtitles),
         new("playback", l => l.SettingsCategoryPlayback),
         new("window", l => l.SettingsCategoryWindow),
+        new("osd", l => l.SettingsCategoryOsd),
+        new("network", l => l.SettingsCategoryNetwork),
         new("shortcuts", l => l.SettingsCategoryShortcuts),
         new("input", l => l.SettingsCategoryInput),
         new("tools", l => l.SettingsToolsCategory),
@@ -87,6 +88,7 @@ internal static class SettingsSections
     [
         new("SectionProgramLanguageLog", "\uE8C1", l => l.SectionProgramLanguageLog, l => l.SectionDescProgramLanguageLog),
         new("SectionProgramConfig", "\uECC5", l => l.SectionProgramConfig, l => l.SectionDescProgramConfig),
+        new("SectionComponents", "\uE896", l => l.SectionComponents, l => l.SectionDescComponents),
         new("SectionProgramAssociations", "\uE8E5", l => l.SectionProgramAssociations, l => l.SectionDescProgramAssociations),
         new("SectionProgramTesting", "\uE9D9", l => l.SectionProgramTesting, l => l.SectionDescProgramTesting),
         new("SectionPlayerAppearance", "\uE7F8", l => l.SectionPlayerAppearance, l => l.SectionDescPlayerAppearance),
@@ -120,6 +122,7 @@ internal static class SettingsSections
         new("SectionAudioOutput", "\uE7F6", l => l.SectionAudioOutput, l => l.SectionDescAudioOutput),
         new("SectionAudioExternal", "\uE8D6", l => l.SectionAudioExternal, l => l.SectionDescAudioExternal),
         new("SectionAudioCoverArt", "\uEB9F", l => l.SectionAudioCoverArt, l => l.SectionDescAudioCoverArt),
+        new("SectionMusicOnline", "\uE721", l => l.SectionMusicOnline, l => l.SectionDescMusicOnline),
         new("SectionSubtitleBehavior", "\uE7DE", l => l.SectionSubtitleBehavior, l => l.SectionDescSubtitleBehavior),
         new("SectionSubtitleStyle", "\uE8D2", l => l.SectionSubtitleStyle, l => l.SectionDescSubtitleStyle),
         new("SectionSubtitlePosition", "\uE7C4", l => l.SectionSubtitlePosition, l => l.SectionDescSubtitlePosition),

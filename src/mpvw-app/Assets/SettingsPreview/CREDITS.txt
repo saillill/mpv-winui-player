@@ -1,0 +1,9 @@
+Landscape preview photographs from Microsoft WinUI Gallery.
+Copyright (c) Microsoft Corporation. All rights reserved.
+Distributed with the repository MIT license; see LICENSE-WinUI-Gallery.txt.
+
+https://github.com/microsoft/WinUI-Gallery/tree/main/WinUIGallery/Assets/SampleMedia
+https://raw.githubusercontent.com/microsoft/WinUI-Gallery/main/WinUIGallery/Assets/SampleMedia/cliff.jpg
+https://raw.githubusercontent.com/microsoft/WinUI-Gallery/main/WinUIGallery/Assets/SampleMedia/rainier.jpg
+
+Displayed using a 16:9 viewport. Image files are unchanged.

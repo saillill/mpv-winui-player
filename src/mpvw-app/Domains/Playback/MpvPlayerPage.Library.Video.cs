@@ -361,7 +361,7 @@ namespace mpv_winui.Domains.Playback
         private void VideoAddFolder_Click(object sender, RoutedEventArgs e) =>
             AddLibraryFoldersAsync(_librarySection == LibrarySectionMusic).FireAndForget(OnException);
 
-        private void HomeOpenFile_Click(SplitButton sender, SplitButtonClickEventArgs e) =>
+        private void HomeOpenFile_Click(object sender, RoutedEventArgs e) =>
             OpenFileFromShell();
 
         private void HomeOpenFolder_Click(object sender, RoutedEventArgs e) =>
@@ -503,7 +503,24 @@ namespace mpv_winui.Domains.Playback
 
             var cardTemplate = (DataTemplate)Resources["LibraryCardControlTemplate"];
 
-            var paths = entries.Select(entry => entry.Path).ToList();
+            // ONLY paths that are paths on THIS machine.
+            //
+            // The folder tree derives a folder's name and its video count from the segments
+            // of a file path (LibraryFolderTree.Children), so a card whose "path" is something
+            // else is not a badly-named folder - it is a card the tree cannot describe at all.
+            // Measured: a Jellyfin card's path is jellyfin:<sourceId>/<itemId>, and the tree
+            // took the item id as the leaf name, so the Video library drew a tile titled
+            // "4514ec850e5ad0c47b58444e17b6346c" where the server's own "TV" belonged. The
+            // remote cards are already reachable through this section - they come in through
+            // RemoteEntriesFor - and their own browse level is what walks into them, so
+            // excluding them here loses nothing and stops one naming scheme from being read
+            // as another.
+            var localPaths = entries
+                .Where(entry => !entry.IsRemoteSource && !entry.IsNetworkPath)
+                .Select(entry => entry.Path)
+                .ToList();
+
+            var paths = localPaths;
 
             // The folders to show, and the videos at this level. Both are derived from the
             // same list, so the cards cannot disagree with what opening one will reveal.

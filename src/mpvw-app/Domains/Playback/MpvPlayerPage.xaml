@@ -68,8 +68,7 @@
         <MenuFlyout x:Key="PlaylistContextMenu">
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="play"
-                Text="Play">
+                Tag="play">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE768;" />
                 </MenuFlyoutItem.Icon>
@@ -77,24 +76,21 @@
             <MenuFlyoutSeparator />
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="move-top"
-                Text="Move to Top">
+                Tag="move-top">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xF090;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="move-up"
-                Text="Move Up">
+                Tag="move-up">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70E;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="move-down"
-                Text="Move Down">
+                Tag="move-down">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE70D;" />
                 </MenuFlyoutItem.Icon>
@@ -102,8 +98,7 @@
 
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="move-bottom"
-                Text="Move to Bottom">
+                Tag="move-bottom">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xF08E;" />
                 </MenuFlyoutItem.Icon>
@@ -111,8 +106,7 @@
             <MenuFlyoutSeparator />
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="remove"
-                Text="Remove">
+                Tag="remove">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE74D;" />
                 </MenuFlyoutItem.Icon>
@@ -120,24 +114,21 @@
             <MenuFlyoutSeparator />
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="copy-title"
-                Text="Copy Title">
+                Tag="copy-title">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE8C8;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="copy-path"
-                Text="Copy File Path">
+                Tag="copy-path">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE62F;" />
                 </MenuFlyoutItem.Icon>
             </MenuFlyoutItem>
             <MenuFlyoutItem
                 Click="PlaylistMenu_Click"
-                Tag="open-location"
-                Text="Open File Location">
+                Tag="open-location">
                 <MenuFlyoutItem.Icon>
                     <FontIcon Glyph="&#xE838;" />
                 </MenuFlyoutItem.Icon>
@@ -1335,6 +1326,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
                         <TextBlock
@@ -1401,24 +1393,36 @@
                               as hanging off the line. Center puts its middle on the
                               heading own middle. The tabs keep Bottom: they belong on
                               the baseline. -->
-                        <SplitButton
-                            x:Name="HomeOpenFileButton"
+                        <StackPanel
+                            x:Name="HomeOpenControls"
                             Grid.Column="2"
-                            MinHeight="{StaticResource MpvActionMinHeight}"
                             VerticalAlignment="Center"
-                            Click="HomeOpenFile_Click"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource MpvSpaceXs}"
                             Visibility="Collapsed">
-                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE838;" />
-                                <TextBlock x:Name="HomeOpenFileText" />
-                            </StackPanel>
-                            <SplitButton.Flyout>
-                                <MenuFlyout>
-                                    <MenuFlyoutItem x:Name="HomeOpenFolderItem" Click="HomeOpenFolder_Click" />
-                                    <MenuFlyoutItem x:Name="HomeOpenUrlItem" Click="HomeOpenUrl_Click" />
-                                </MenuFlyout>
-                            </SplitButton.Flyout>
-                        </SplitButton>
+                            <Button
+                                x:Name="HomeOpenFileButton"
+                                MinHeight="{StaticResource MpvActionMinHeight}"
+                                Click="HomeOpenFile_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
+                                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE838;" />
+                                    <TextBlock x:Name="HomeOpenFileText" />
+                                </StackPanel>
+                            </Button>
+                            <DropDownButton
+                                x:Name="HomeOpenMenuButton"
+                                MinHeight="{StaticResource MpvActionMinHeight}"
+                                MinWidth="36"
+                                Padding="8,4">
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                        <MenuFlyoutItem x:Name="HomeOpenFileItem" Click="HomeOpenFile_Click" />
+                                        <MenuFlyoutItem x:Name="HomeOpenFolderItem" Click="HomeOpenFolder_Click" />
+                                        <MenuFlyoutItem x:Name="HomeOpenUrlItem" Click="HomeOpenUrl_Click" />
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </StackPanel>
                         <Button
                             x:Name="VideoAddFolderButton"
                             Grid.Column="2"
@@ -1441,6 +1445,94 @@
                                     VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
+
+                        <!--  The network-source commands, on the same heading row and in
+                              the same place for both libraries.
+
+                              One cluster, wired twice by ApplyRemoteSourceChrome: a share
+                              is not a music feature, so both libraries carry the same two
+                              buttons and the same filter. Labels, glyphs and automation
+                              names are assigned in code (ApplyRemoteSourceStrings) from
+                              AppLang, which is what keeps nine languages in one place.
+
+                              The filter's items are built on OPENING rather than here:
+                              the vocabulary is the configured sources, which arrive after
+                              the page exists - the same rule the genre menu follows. -->
+                        <StackPanel
+                            x:Name="RemoteSourceControls"
+                            Grid.Column="3"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource MpvSpaceS}">
+                            <Button
+                                x:Name="RemoteSourcesButton"
+                                MinHeight="{StaticResource MpvActionMinHeight}"
+                                Click="RemoteSources_Click"
+                                Visibility="Collapsed">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <Viewbox
+                                        Width="16"
+                                        Height="16"
+                                        VerticalAlignment="Center">
+                                        <PathIcon
+                                            x:Name="RemoteSourcesIcon"
+                                            Width="24"
+                                            Height="24" />
+                                    </Viewbox>
+                                    <TextBlock
+                                        x:Name="RemoteSourcesText"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="RemoteRescanButton"
+                                MinHeight="{StaticResource MpvActionMinHeight}"
+                                Click="RemoteRescan_Click"
+                                Visibility="Collapsed">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <Viewbox
+                                        Width="16"
+                                        Height="16"
+                                        VerticalAlignment="Center">
+                                        <PathIcon
+                                            x:Name="RemoteRescanIcon"
+                                            Width="24"
+                                            Height="24" />
+                                    </Viewbox>
+                                    <TextBlock
+                                        x:Name="RemoteRescanText"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <DropDownButton
+                                x:Name="RemoteSourceFilterButton"
+                                Padding="0,4,8,4"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Visibility="Collapsed">
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <TextBlock
+                                        x:Name="RemoteSourceFilterLabel"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock
+                                        x:Name="RemoteFilterText"
+                                        VerticalAlignment="Center"
+                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout
+                                        Opening="RemoteFilter_Opening"
+                                        Placement="Bottom" />
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </StackPanel>
                     </Grid>
                     <TextBlock
                         x:Name="LibrarySectionSubtitle"
@@ -1449,6 +1541,19 @@
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         TextTrimming="CharacterEllipsis"
                         Visibility="Collapsed" />
+
+                    <!--  A network source's last answer, when it was not "available".
+
+                          In the header rather than over the grid, and closable-free: it
+                          is a statement about the cards below, not a notification about
+                          something that just happened, so it stays while the condition
+                          does. ApplyRemoteBanner is its one writer. -->
+                    <InfoBar
+                        x:Name="RemoteOfflineBar"
+                        Margin="0,12,0,0"
+                        IsClosable="False"
+                        IsOpen="False"
+                        Severity="Warning" />
 
                     <!-- The video library's chrome: the All videos / Video
                          folders tabs, then the toolbar (Play all on the left,
@@ -2271,12 +2376,6 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- The play queue. A third surface in the slot the grid and
-                     the empty state share, and it draws the very same mpv
-                     playlist the right-hand pane and the tab strip draw
-                     (PlaylistItems), so all three are one collection reported
-                     three ways. Only the queue section renders it; the rest of
-                     the library never does. -->
                 <Grid
                     x:Name="SavedPlaylistDetail"
                     Grid.Row="1"
@@ -2292,6 +2391,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button
                             x:Name="SavedPlaylistBackButton"
@@ -2306,8 +2406,13 @@
                             Style="{StaticResource SubtitleTextBlockStyle}"
                             TextTrimming="CharacterEllipsis" />
                         <Button
-                            x:Name="SavedPlaylistPlayButton"
+                            x:Name="SavedPlaylistQueueButton"
                             Grid.Column="2"
+                            Click="SavedPlaylistQueue_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}" />
+                        <Button
+                            x:Name="SavedPlaylistPlayButton"
+                            Grid.Column="3"
                             Click="SavedPlaylistPlay_Click"
                             Style="{StaticResource MpvPageActionButtonStyle}" />
                     </Grid>
@@ -2336,51 +2441,6 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Clear and Add to, the two actions the official queue
-                         offers. The words are set from AppLang in code so a
-                         language change reaches them like every other string;
-                         the icons are stock Symbol glyphs, which is why each
-                         AppBarButton carries no FontIcon of its own.
-
-                         The two buttons are wrapped in ONE bordered card rather
-                         than sitting bare on the surface, which is both what the
-                         official queue does and what was reported missing: two
-                         text-plus-icon pairs floating on the page read as
-                         leftovers from a toolbar, not as a control.
-
-                         Margin is the page gutter on BOTH sides, so this row
-                         lines up with the heading above it exactly - "the queue
-                         buttons are not aligned with the queue heading, and they
-                         sit too close to the navigation pane" was the left
-                         margin being 0 while everything else on the page starts
-                         at MpvContentGutter.
-
-                         The dashed outline the report put around them is not
-                         reproduced: that was an annotation on the screenshot,
-                         not a design element. -->
-
-
-                    <!-- Clear and Add to, as the official queue draws them: two
-                         separate outlined pill buttons, each with a glyph and a
-                         label, sitting side by side.
-
-                         They were a CommandBar inside one shared card. That is not
-                         the official control at all - a CommandBar collapses to
-                         an overflow menu as it narrows, treats its items as
-                         toolbar entries rather than as buttons, and the card
-                         around the pair made one wide box where the official has
-                         two pills with a gap. Reported as "these two are not the
-                         official style, they are drawn by hand and the styling is
-                         a mess", which was right.
-
-                         Buttons, then, with the standard control chrome doing the
-                         work: no custom template, no card, no CommandBar. -->
-                    <!-- A three-column Grid, not one StackPanel: the queue needs a
-                         right-aligned 添加文件 the way every library section has one in the
-                         top right corner. Measured before this: the queue exposed only
-                         QueueClearButton at x=936 and QueueAddToButton at x=1087, both
-                         hard against the left gutter, and nothing on the right at all.
-                         Reported as 播放队列也应有右上角"添加文件"按钮. -->
                     <Grid
                         Grid.Row="0"
                         Margin="0,0,0,12"
@@ -2390,9 +2450,11 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button
                             x:Name="QueueClearButton"
+                            IsEnabled="False"
                             Style="{StaticResource MpvPageActionButtonStyle}"
                             Click="QueueClear_Click">
                             <StackPanel
@@ -2415,8 +2477,11 @@
                         <Button
                             x:Name="QueueAddToButton"
                             Grid.Column="1"
-                            Style="{StaticResource MpvPageActionButtonStyle}"
-                            Click="QueueAddTo_Click">
+                            IsEnabled="False"
+                            Style="{StaticResource MpvPageActionButtonStyle}">
+                            <Button.Flyout>
+                                <MenuFlyout Opening="QueueAddTo_Opening" Placement="Bottom" />
+                            </Button.Flyout>
                             <StackPanel
                                 Orientation="Horizontal"
                                 Spacing="{StaticResource MpvSpaceS}">
@@ -2435,12 +2500,31 @@
                             </StackPanel>
                         </Button>
 
-                        <!-- The queue's own 添加文件, right aligned like the library's
-                             添加文件夹. Same shape as its neighbours: glyph plus label, text
-                             set from AppLang in code so it localizes. -->
+                        <Button
+                            x:Name="QueueAppendFilesButton"
+                            Grid.Column="3"
+                            Style="{StaticResource MpvPageActionButtonStyle}"
+                            Click="QueueAppendFiles_Click">
+                            <StackPanel
+                                Orientation="Horizontal"
+                                Spacing="{StaticResource MpvSpaceS}">
+                                <Viewbox
+                                    Width="16"
+                                    Height="16"
+                                    VerticalAlignment="Center">
+                                    <PathIcon
+                                        x:Name="QueueAppendFilesIcon"
+                                        Width="24"
+                                        Height="24" />
+                                </Viewbox>
+                                <TextBlock
+                                    x:Name="QueueAppendFilesText"
+                                    VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                         <Button
                             x:Name="QueueOpenFileButton"
-                            Grid.Column="3"
+                            Grid.Column="4"
                             Style="{StaticResource MpvPageActionButtonStyle}"
                             Click="QueueOpenFile_Click">
                             <StackPanel
@@ -2519,280 +2603,242 @@
                 </Grid>
             </Grid>
 
-            <!-- The album page.
-
-                 The reference player's album view: the cover and the album's
-                 identity in one card at the top, its action row under it, then the
-                 track table. Reached from the music library's Albums tab; it is a
-                 surface in this page rather than a Page in the frame, because
-                 libmpv binds the SwapChainPanel once and a Frame navigation
-                 detaches it.
-
-                 Canvas.ZIndex 3 puts it above both the library and the music
-                 page: it is opened from the library, and closing it must reveal
-                 whichever surface was underneath. -->
-            <!-- Transparent for the same reason as LibraryHost. -->
+            <!-- The artist and album details share a surface above the library.
+                 Each view owns its header and content so they can switch together. -->
             <Grid
-                x:Name="AlbumHost"
+                x:Name="LibraryDetailHost"
                 Canvas.ZIndex="3"
                 Background="Transparent"
                 Visibility="Collapsed">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+                <Grid
+                    x:Name="AlbumHost"
+                    Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
 
-                <StackPanel
-                    Grid.Row="0"
-                    Margin="{StaticResource MpvLibraryHeaderMargin}">
+                    <StackPanel
+                        Grid.Row="0"
+                        Margin="{StaticResource MpvLibraryHeaderMargin}">
 
 
-                    <!-- The album card: cover on the left, identity and actions on
-                         the right, as one rounded surface. -->
-                    <Grid
-                        Padding="20"
-                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                        ColumnSpacing="24"
-                        CornerRadius="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
+                        <!-- The album card: cover on the left, identity and actions on
+                             the right, as one rounded surface. -->
                         <Grid
-                            x:Name="AlbumArtworkSlot"
-                            Grid.Column="0"
-                            Width="{StaticResource MpvHeroArtSizeWide}"
-                            Height="{StaticResource MpvHeroArtSizeWide}">
-                            <Border
-                                Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
-                                CornerRadius="8">
-                                <FontIcon
-                                    x:Name="AlbumArtworkFallbackIcon"
-                                    FontSize="64"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                    Glyph="&#xE93C;" />
-                            </Border>
-                            <Border CornerRadius="8">
-                                <Image
-                                    x:Name="AlbumArtwork"
-                                    Stretch="UniformToFill"
-                                    Visibility="Collapsed" />
-                            </Border>
-                        </Grid>
+                            Padding="20"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            ColumnSpacing="24"
+                            CornerRadius="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
 
-                        <StackPanel
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Spacing="{StaticResource MpvSpaceS}"
-                            x:Name="AlbumActionColumn"
-                            SizeChanged="AlbumActionColumn_SizeChanged">
-                            <TextBlock
-                                x:Name="AlbumDetailTitle"
-                                FontSize="{StaticResource MpvHeroTitleFontSizeWide}"
-                                FontWeight="SemiBold"
-                                MaxLines="2"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="Wrap" />
+                            <Grid
+                                x:Name="AlbumArtworkSlot"
+                                Grid.Column="0"
+                                Width="{StaticResource MpvHeroArtSizeWide}"
+                                Height="{StaticResource MpvHeroArtSizeWide}">
+                                <Border
+                                    Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
+                                    CornerRadius="8">
+                                    <FontIcon
+                                        x:Name="AlbumArtworkFallbackIcon"
+                                        FontSize="64"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Glyph="&#xE93C;" />
+                                </Border>
+                                <Border CornerRadius="8">
+                                    <Image
+                                        x:Name="AlbumArtwork"
+                                        Stretch="UniformToFill"
+                                        Visibility="Collapsed" />
+                                </Border>
+                            </Grid>
 
-                            <TextBlock
-                                x:Name="AlbumArtist"
-                                FontSize="{StaticResource MpvHeroSubtitleFontSizeWide}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextTrimming="CharacterEllipsis" />
-
-                            <TextBlock
-                                x:Name="AlbumSummary"
-                                FontSize="{StaticResource MpvHeroThirdLineFontSize}"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-
-                            <!--  HorizontalAlignment="Stretch" is load-bearing: a
-                                  horizontal StackPanel measures its children's sum, so
-                                  left to itself its own width is however wide the buttons
-                                  happen to be. Stretched, its width IS the column's, which
-                                  is the number the fold decision needs. -->
                             <StackPanel
-                                x:Name="AlbumActionRow"
-                                Margin="0,12,0,0"
-                                HorizontalAlignment="Stretch"
-                                Orientation="Horizontal"
-                                Spacing="{StaticResource MpvSpaceS}">
-                                <Button
-                                    x:Name="AlbumPlayAllButton"
-                                    Padding="{StaticResource MpvActionButtonPadding}"
-                                    Click="AlbumPlayAll_Click"
-                                    Style="{StaticResource AccentButtonStyle}">
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="{StaticResource MpvSpaceS}">
-                                        <FontIcon
-                                            FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="{StaticResource MpvInlineIconSize}"
-                                            Glyph="&#xF605;" />
-                                        <TextBlock
-                                            x:Name="AlbumPlayAllText"
-                                            VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="{StaticResource MpvSpaceS}"
+                                x:Name="AlbumActionColumn"
+                                SizeChanged="AlbumActionColumn_SizeChanged">
+                                <TextBlock
+                                    x:Name="AlbumDetailTitle"
+                                    FontSize="{StaticResource MpvHeroTitleFontSizeWide}"
+                                    FontWeight="SemiBold"
+                                    MaxLines="2"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
 
-                                <Button
-                                    x:Name="AlbumShuffleButton"
-                                    Padding="{StaticResource MpvActionButtonPadding}"
-                                    Click="AlbumShuffle_Click">
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="{StaticResource MpvSpaceS}">
-                                        <!--  Geometry, not a glyph: E8B1 is Segoe Fluent
-                                              Icons' shuffle and this app's icon font has no
-                                              such codepoint, so the button drew a missing-glyph
-                                              box. The Data is assigned from ApplyAlbumChrome
-                                              out of FluentIcons.ArrowShuffle, the same way the
-                                              music section's own shuffle-all button gets it.
-                                              The Viewbox is what sizes it: a PathIcon renders
-                                              at its geometry's native 24 units and is clipped,
-                                              not scaled, by setting Width on the PathIcon. -->
+                                <TextBlock
+                                    x:Name="AlbumArtist"
+                                    FontSize="{StaticResource MpvHeroSubtitleFontSizeWide}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+
+                                <TextBlock
+                                    x:Name="AlbumSummary"
+                                    FontSize="{StaticResource MpvHeroThirdLineFontSize}"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+
+                                <!--  HorizontalAlignment="Stretch" is load-bearing: a
+                                      horizontal StackPanel measures its children's sum, so
+                                      left to itself its own width is however wide the buttons
+                                      happen to be. Stretched, its width IS the column's, which
+                                      is the number the fold decision needs. -->
+                                <StackPanel
+                                    x:Name="AlbumActionRow"
+                                    Margin="0,12,0,0"
+                                    HorizontalAlignment="Stretch"
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource MpvSpaceS}">
+                                    <Button
+                                        x:Name="AlbumPlayAllButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="AlbumPlayAll_Click"
+                                        Style="{StaticResource AccentButtonStyle}">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <FontIcon
+                                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                                FontSize="{StaticResource MpvInlineIconSize}"
+                                                Glyph="&#xF605;" />
+                                            <TextBlock
+                                                x:Name="AlbumPlayAllText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button
+                                        x:Name="AlbumShuffleButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="AlbumShuffle_Click">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <!--  Geometry, not a glyph: E8B1 is Segoe Fluent
+                                                  Icons' shuffle and this app's icon font has no
+                                                  such codepoint, so the button drew a missing-glyph
+                                                  box. The Data is assigned from ApplyAlbumChrome
+                                                  out of FluentIcons.ArrowShuffle, the same way the
+                                                  music section's own shuffle-all button gets it.
+                                                  The Viewbox is what sizes it: a PathIcon renders
+                                                  at its geometry's native 24 units and is clipped,
+                                                  not scaled, by setting Width on the PathIcon. -->
+                                            <Viewbox
+                                                Width="{StaticResource MpvInlineIconSize}"
+                                                Height="{StaticResource MpvInlineIconSize}">
+                                                <PathIcon
+                                                    x:Name="AlbumShuffleIcon"
+                                                    Width="24"
+                                                    Height="24" />
+                                            </Viewbox>
+                                            <TextBlock
+                                                x:Name="AlbumShuffleText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button
+                                        x:Name="AlbumAddToButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="AlbumAddTo_Click">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <FontIcon
+                                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                                FontSize="{StaticResource MpvInlineIconSize}"
+                                                Glyph="&#xF109;" />
+                                            <TextBlock
+                                                x:Name="AlbumAddToText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!--  The album-level editor. A fourth ordinary button in the
+                                          same row, so it participates in the width folding like
+                                          the two beside it - Play all keeps its priority. -->
+                                    <Button
+                                        x:Name="AlbumEditInfoButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Click="AlbumEditInfo_Click">
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <FontIcon
+                                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                                FontSize="{StaticResource MpvInlineIconSize}"
+                                                Glyph="&#xE70F;" />
+                                            <TextBlock
+                                                x:Name="AlbumEditInfoText"
+                                                VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <!--  The overflow. Its whole job is to exist; the row's code decides whether it
+                                          is on screen, from the width the row actually has. Play all is never folded
+                                          into it - the primary action does not disappear because the window is small.
+
+                                          Geometry rather than E712, for the reason recorded on the card's own more
+                                          button: E712 is Segoe's three-dot and this app's icon font has no such
+                                          codepoint. -->
+                                    <Button
+                                        x:Name="AlbumOverflowButton"
+                                        Padding="{StaticResource MpvActionButtonPadding}"
+                                        Visibility="Collapsed">
                                         <Viewbox
                                             Width="{StaticResource MpvInlineIconSize}"
                                             Height="{StaticResource MpvInlineIconSize}">
                                             <PathIcon
-                                                x:Name="AlbumShuffleIcon"
                                                 Width="24"
-                                                Height="24" />
+                                                Height="24"
+                                                Data="F1 M12 5C11.1716 5 10.5 5.67157 10.5 6.5C10.5 7.32843 11.1716 8 12 8C12.8284 8 13.5 7.32843 13.5 6.5C13.5 5.67157 12.8284 5 12 5ZM12 10.5C11.1716 10.5 10.5 11.1716 10.5 12.5C10.5 13.3284 11.1716 14 12 14C12.8284 14 13.5 13.3284 13.5 12.5C13.5 11.1716 12.8284 10.5 12 10.5ZM10.5 18.5C10.5 17.6716 11.1716 17 12 17C12.8284 17 13.5 17.6716 13.5 18.5C13.5 19.3284 12.8284 20 12 20C11.1716 20 10.5 19.3284 10.5 18.5Z" />
                                         </Viewbox>
-                                        <TextBlock
-                                            x:Name="AlbumShuffleText"
-                                            VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
-                                <Button
-                                    x:Name="AlbumAddToButton"
-                                    Padding="{StaticResource MpvActionButtonPadding}"
-                                    Click="AlbumAddTo_Click">
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="{StaticResource MpvSpaceS}">
-                                        <FontIcon
-                                            FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="{StaticResource MpvInlineIconSize}"
-                                            Glyph="&#xF109;" />
-                                        <TextBlock
-                                            x:Name="AlbumAddToText"
-                                            VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
-                                <!--  The album-level editor. A fourth ordinary button in the
-                                      same row, so it participates in the width folding like
-                                      the two beside it - Play all keeps its priority. -->
-                                <Button
-                                    x:Name="AlbumEditInfoButton"
-                                    Padding="{StaticResource MpvActionButtonPadding}"
-                                    Click="AlbumEditInfo_Click">
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="{StaticResource MpvSpaceS}">
-                                        <FontIcon
-                                            FontFamily="{StaticResource MpvIconFontFamily}"
-                                            FontSize="{StaticResource MpvInlineIconSize}"
-                                            Glyph="&#xE70F;" />
-                                        <TextBlock
-                                            x:Name="AlbumEditInfoText"
-                                            VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-
-                                <!--  The overflow. Its whole job is to exist; the row's code decides whether it
-                                      is on screen, from the width the row actually has. Play all is never folded
-                                      into it - the primary action does not disappear because the window is small.
-
-                                      Geometry rather than E712, for the reason recorded on the card's own more
-                                      button: E712 is Segoe's three-dot and this app's icon font has no such
-                                      codepoint. -->
-                                <Button
-                                    x:Name="AlbumOverflowButton"
-                                    Padding="{StaticResource MpvActionButtonPadding}"
-                                    Visibility="Collapsed">
-                                    <Viewbox
-                                        Width="{StaticResource MpvInlineIconSize}"
-                                        Height="{StaticResource MpvInlineIconSize}">
-                                        <PathIcon
-                                            Width="24"
-                                            Height="24"
-                                            Data="F1 M12 5C11.1716 5 10.5 5.67157 10.5 6.5C10.5 7.32843 11.1716 8 12 8C12.8284 8 13.5 7.32843 13.5 6.5C13.5 5.67157 12.8284 5 12 5ZM12 10.5C11.1716 10.5 10.5 11.1716 10.5 12.5C10.5 13.3284 11.1716 14 12 14C12.8284 14 13.5 13.3284 13.5 12.5C13.5 11.1716 12.8284 10.5 12 10.5ZM10.5 18.5C10.5 17.6716 11.1716 17 12 17C12.8284 17 13.5 17.6716 13.5 18.5C13.5 19.3284 12.8284 20 12 20C11.1716 20 10.5 19.3284 10.5 18.5Z" />
-                                    </Viewbox>
-                                    <Button.Flyout>
-                                        <MenuFlyout Placement="BottomEdgeAlignedLeft" />
-                                    </Button.Flyout>
-                                </Button>
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedLeft" />
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-
-                <ScrollViewer
-                    Grid.Row="1"
-                    Padding="{StaticResource MpvLibraryAlignedInsets}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    HorizontalScrollMode="Disabled"
-                    VerticalScrollBarVisibility="Auto"
-                    VerticalScrollMode="Auto">
-                    <StackPanel>
-                        <TextBlock
-                            x:Name="AlbumEmptyText"
-                            Margin="12,24,12,0"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            TextWrapping="Wrap"
-                            Visibility="Collapsed" />
-
-                        <!--  The album tracks, as the library rows the songs tab uses.
-
-                              The same component rather than a table of this page own: the two
-                              are the same kind of object, and a second rendering of "a track" is
-                              what let this page drift into a text grid while the songs tab drew
-                              cards. BuildListRow fills it, so a track looks like a track
-                              wherever it appears. -->
-                        <StackPanel
-                            x:Name="AlbumTrackList"
-                            Spacing="{StaticResource MpvSpaceXs}" />
+                        </Grid>
                     </StackPanel>
-                </ScrollViewer>
-                <!--  The artist page: the album page's other state, in the same host.
 
-                      One host with two states rather than a second overlay above this
-                      one. Both are reached from the library wall, both are one level
-                      deep, and both want the same back affordance - a second host
-                      would mean a second copy of that and a stack of z-orders to keep
-                      in step. Which state is showing is decided by _openArtist (see
-                      OpenAlbum and ApplyArtistChrome).
+                    <ScrollViewer
+                        Grid.Row="1"
+                        Padding="{StaticResource MpvLibraryAlignedInsets}"
+                        HorizontalScrollBarVisibility="Disabled"
+                        HorizontalScrollMode="Disabled"
+                        VerticalScrollBarVisibility="Auto"
+                        VerticalScrollMode="Auto">
+                        <StackPanel>
+                            <TextBlock
+                                x:Name="AlbumEmptyText"
+                                Margin="12,24,12,0"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
 
-                      RowSpan=2 because it has none of the album page's "header row plus
-                      list row" shape: it is one block, and the 32 gutter it takes from
-                      MpvLibraryHostPadding is the padding every browsing surface on this
-                      page uses.
+                            <!--  The album tracks, as the library rows the songs tab uses.
 
-                      **Rebuilt to the reference layout.** What stood here was a bare
-                      200px portrait, the name under it, and the albums - no header
-                      surface, no counts, no genre, no actions, and an in-page
-                      "Back to music" button. The reference puts all of that inside one
-                      rounded card and drops the in-page arrow, which is what this is. -->
-                <!--  Canvas.ZIndex is load-bearing. Without it this host sits at the
-                      default 0 while AlbumHost is 3 - so the artist page was painted
-                      UNDER the album page, and every click meant for the pane or for
-                      the artist page landed on the album host instead. Reported as
-                      从艺术家点进某个人物后无法点击其他页面、也无法退出.
+                                  The same component rather than a table of this page own: the two
+                                  are the same kind of object, and a second rendering of "a track" is
+                                  what let this page drift into a text grid while the songs tab drew
+                                  cards. BuildListRow fills it, so a track looks like a track
+                                  wherever it appears. -->
+                            <StackPanel
+                                x:Name="AlbumTrackList"
+                                Spacing="{StaticResource MpvSpaceXs}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
 
-                      Above AlbumHost (3) and MusicHost (2): an artist page is drawn over the
-                      library wall, and an album opened from it is drawn over the artist. -->
-                <!-- Transparent for the same reason as LibraryHost; the 38 DIP
-                     it pads by used to inset its fill, and the surfaces behind
-                     it now paint the same colour the fill did. -->
                 <Grid
                     x:Name="ArtistHost"
-                    Grid.RowSpan="2"
-                    Canvas.ZIndex="4"
                     Padding="{StaticResource MpvLibraryHostPadding}"
                     Background="Transparent"
                     Visibility="Collapsed">

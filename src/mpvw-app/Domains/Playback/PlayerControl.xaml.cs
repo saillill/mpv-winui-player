@@ -366,7 +366,7 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(PiPButton, AppContext.AppLang.SettingsPiP);
 
             ToolTipService.SetToolTip(AudioMiniButton, AppContext.AppLang.AudioMiniPlayer);
-            ToolTipService.SetToolTip(MusicQueueButton, AppContext.AppLang.Playlist);
+            ToolTipService.SetToolTip(MusicQueueButton, AppContext.AppLang.ShellNavQueue);
             ToolTipService.SetToolTip(MusicLyricsButton, AppContext.AppLang.PanelLyrics);
             MusicQueueIcon.Data = FluentIcons.Geometry(FluentIcons.List);
 
@@ -479,7 +479,7 @@ namespace mpv_winui.Domains.Playback
             AutomationProperties.SetName(PiPButton, AppContext.AppLang.SettingsPiP);
 
             AutomationProperties.SetName(AudioMiniButton, AppContext.AppLang.AudioMiniPlayer);
-            AutomationProperties.SetName(MusicQueueButton, AppContext.AppLang.Playlist);
+            AutomationProperties.SetName(MusicQueueButton, AppContext.AppLang.ShellNavQueue);
             AutomationProperties.SetName(MusicLyricsButton, AppContext.AppLang.PanelLyrics);
 
             AutomationProperties.SetName(FullWindowButton, AppContext.AppLang.MoreFullWindow);
@@ -508,7 +508,7 @@ namespace mpv_winui.Domains.Playback
 
                 // one setting.
 
-                DispatcherQueue.TryEnqueue(ApplyPlayerStyle);
+                DispatcherQueue.TryEnqueue(() => { ApplyPlayerStyle(); ApplyControlBarStyle(); });
 
             }
 
@@ -912,6 +912,7 @@ namespace mpv_winui.Domains.Playback
         private void PlayerControl_Loaded(object sender, RoutedEventArgs e)
 
         {
+            if (_appearancePreview) { RefreshAppearancePreview(); return; }
 
             // Re-hook media events on every load: Unloaded removes them, so a
 
@@ -1057,6 +1058,8 @@ namespace mpv_winui.Domains.Playback
         private void PlayerControl_Unloaded(object sender, RoutedEventArgs e)
 
         {
+            if (_appearancePreview) return;
+            DismissQuickControls();
 
             PiPButton.Click -= OnPiPClick;
 
@@ -1592,9 +1595,7 @@ namespace mpv_winui.Domains.Playback
 
 
         /// <summary>
-        /// Relative seek in seconds. The native <c>Position()</c> getter returns
-        /// <c>double?</c> while the setter overload takes a non-nullable <c>double</c>,
-        /// so the null case is folded to 0 here rather than at every call site.
+        /// Relative seeks are queued by mpv so repeated presses build on its seek target.
         /// </summary>
         private void SeekRelative(double delta)
         {
@@ -1603,8 +1604,7 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            var target = (_mediaPlayer.Position()) + delta;
-            _mediaPlayer.Position(target < 0 ? 0 : target);
+            _mediaPlayer.CommandString("seek " + delta.ToString(System.Globalization.CultureInfo.InvariantCulture) + " relative+exact");
         }
 
         public void Backward()
@@ -1678,7 +1678,7 @@ namespace mpv_winui.Domains.Playback
 
                 {
 
-                    ApplyAdaptiveSliderStep(duration);
+                    ApplySliderStep();
 
                 }
 
@@ -1705,41 +1705,13 @@ namespace mpv_winui.Domains.Playback
 
 
 
-        private void ApplyAdaptiveSliderStep(double durationSeconds)
-
+        private void ApplySliderStep()
         {
-
-            if (durationSeconds <= 0)
-
-            {
-
-                return;
-
-            }
-
-
-
-            var small = Math.Max(10, durationSeconds / 40.0);
-
-            var large = Math.Max(10, durationSeconds / 20.0);
-
-
-
-            small = Math.Round(small);
-
-            large = Math.Round(large);
-
-
-
-            ProgressSlider.SmallChange = small;
-
-            ProgressSlider.LargeChange = large;
-
+            // Keys seek by time, independent of how long the film is.
+            ProgressSlider.SmallChange = 5;
+            ProgressSlider.LargeChange = 30;
             ProgressSlider.StepFrequency = 1;
-
         }
-
-
 
         private void MediaPlayer_MediaFailed(FileFailedEventArgs args)
 
@@ -2261,7 +2233,7 @@ namespace mpv_winui.Domains.Playback
 
             _lastPolledDuration = duration;
 
-            UpdateProgressSliderValue(position, duration);
+            if (!_isDragging) UpdateProgressSliderValue(position, duration);
 
             UpdateTimeTexts(position, duration);
 
@@ -2721,6 +2693,18 @@ namespace mpv_winui.Domains.Playback
         /// sleeve sits ready in that cache. Reading the entry here is what drew the fallback
         /// glyph beside a card that was showing its artwork perfectly.
         /// </param>
+        private void PlayingPeekVisual_Loaded(object sender, RoutedEventArgs e)
+            => mpv_winui.Infrastructure.Common.View.RoundedVisualClip.Apply((FrameworkElement)sender, 4);
+
+        private void PlayingPeekVisual_SizeChanged(object sender, SizeChangedEventArgs e)
+            => mpv_winui.Infrastructure.Common.View.RoundedVisualClip.Apply((FrameworkElement)sender, 4);
+
+        internal Microsoft.UI.Xaml.Controls.SwapChainPanel PeekVideoPanel => PlayingPeekVideo;
+        internal void SetPeekVideoLive(bool live)
+        {
+            PlayingPeekVideo.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         internal void UpdatePlayingPeek(
             LibraryEntry? entry,
             bool browsing,

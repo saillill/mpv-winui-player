@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Infrastructure.Common.View;
-using mpv_winui.Infrastructure.Motion;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,7 +13,6 @@ namespace mpv_winui.Domains.Settings.Controls;
 
 public sealed partial class OptionColorControl : OptionControlBase
 {
-    private bool _expanded;
 
     public OptionColorControl()
     {
@@ -28,6 +26,11 @@ public sealed partial class OptionColorControl : OptionControlBase
             return;
         }
 
+        ColorExpander.Header = newValue.Label;
+        ColorExpander.Description = newValue.CardDescription ?? string.Empty;
+        ColorExpander.IsEnabled = newValue.IsEnabled;
+        AutomationProperties.SetName(ColorExpander, newValue.Label);
+        ToolTipService.SetToolTip(ColorExpander, newValue.Label);
         RecentLabel.Text = mpv_winui.AppContext.AppLang.ThemeColorRecentColors;
         WindowsLabel.Text = mpv_winui.AppContext.AppLang.ThemeColorWindowsColors;
         CustomButton.Content = mpv_winui.AppContext.AppLang.ThemeColorCustomColors;
@@ -37,27 +40,10 @@ public sealed partial class OptionColorControl : OptionControlBase
         UpdateSwatch();
     }
 
-    private void OnHeaderTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    protected override void OnOptionStateChanged()
     {
-        _expanded = !_expanded;
-        ExpandIcon.Glyph = _expanded ? "\uE70E" : "\uE70D";
-
-        if (_expanded)
-        {
-            ExpandedPanel.Visibility = Visibility.Visible;
-            MotionBehaviors.RowReveal(ExpandedPanel);
-        }
-        else
-        {
-            MotionBehaviors.RowCollapse(ExpandedPanel, completed: () =>
-            {
-                if (!_expanded)
-                {
-                    ExpandedPanel.Visibility = Visibility.Collapsed;
-                    MotionBehaviors.Reset(ExpandedPanel);
-                }
-            });
-        }
+        ColorExpander.IsEnabled = Setting?.IsEnabled ?? true;
+        ColorExpander.Description = Setting?.CardDescription ?? string.Empty;
     }
 
     private void UpdateSwatch()
@@ -111,6 +97,7 @@ public sealed partial class OptionColorControl : OptionControlBase
 
     private void AddSwatches(Grid grid, IReadOnlyList<string> colors, int columns)
     {
+        grid.Children.Clear();
         grid.ColumnDefinitions.Clear();
         grid.RowDefinitions.Clear();
         for (var c = 0; c < columns; c++)
@@ -144,6 +131,8 @@ public sealed partial class OptionColorControl : OptionControlBase
                 BorderBrush = new SolidColorBrush(Color.FromArgb(64, 0, 0, 0)),
                 Tag = hex,
             };
+            AutomationProperties.SetName(button, hex);
+            ToolTipService.SetToolTip(button, hex);
             var overlay = new Border
             {
                 Width = 32,
@@ -174,7 +163,6 @@ public sealed partial class OptionColorControl : OptionControlBase
         }
 
         option.Setter?.Invoke(hex);
-        option.NotifyChanged();
         ColorSwatch.Background = new SolidColorBrush(TryParse(hex) ?? Colors.Transparent);
         SaveRecent(hex);
         BuildRecentGrid();

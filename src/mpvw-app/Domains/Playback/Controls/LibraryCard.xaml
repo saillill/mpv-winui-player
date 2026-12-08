@@ -268,6 +268,44 @@
                         Fill="{ThemeResource AccentFillColorDefaultBrush}"
                         Visibility="Collapsed" />
 
+                    <!--  The source badge: which network share this card came from.
+
+                          Over the tile's lower-left corner, on its own scrim, for the
+                          same reason the now-playing stripe is on the tile: a THIRD
+                          caption line under the two that are there would change the
+                          card's height, and CardMetrics.CaptionBandHeight is what the
+                          grid sizes every cell from - one badge is not worth a second
+                          grid geometry.
+
+                          Text only, no glyph: the card already carries a media-kind
+                          glyph as its fallback and a play disc on hover, and a third
+                          icon at this size read as decoration. The name is the whole
+                          message.
+
+                          Drawn only for a network entry (ApplySourceBadge in the code
+                          behind), and collapsed for every local file: "Local" is not a
+                          source a person needs labelling, it is what the library was
+                          before shares existed. Hidden for the other two card
+                          identities too - a folder and an artist are not files on a
+                          share. -->
+                    <Border
+                        x:Name="SourceBadge"
+                        Margin="{StaticResource MpvSpaceCompactThickness}"
+                        Padding="{StaticResource MpvBadgePadding}"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Bottom"
+                        Background="{ThemeResource MpvCardBadgeScrimBrush}"
+                        CornerRadius="4"
+                        IsHitTestVisible="False"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="SourceBadgeText"
+                            MaxLines="1"
+                            FontSize="{StaticResource MpvCardBadgeFontSize}"
+                            Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                            TextTrimming="CharacterEllipsis" />
+                    </Border>
+
 
                 </Grid>
             </Border>

@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using mpv_winui.Domains.Library;
+using mpv_winui.Domains.Library.Online;
 using mpv_winui.Domains.Playback.Audio;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Platform.FileSystem;
@@ -10,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace mpv_winui.Domains.Playback;
@@ -24,6 +26,7 @@ public sealed partial class MpvPlayerPage
     private int _lyricRevision;
     private SongLyricTrack? _musicLyricTrack;
     private double _musicLyricOffset;
+    private LyricSheet _musicLyricSheet = LyricSheet.Empty;
     private SongTagEdit? _musicEditedTags;
 
     private sealed record SongActionTarget(
@@ -32,18 +35,22 @@ public sealed partial class MpvPlayerPage
     private void ClearSongLyricState()
     {
         _lyricRevision++;
+        CancelAutomaticMusicLookup();
         _musicLyricTrack = null;
         _musicLyricOffset = 0;
+        _musicLyricSheet = LyricSheet.Empty;
         _lyrics = [];
     }
 
     private async Task LoadSongLyricsAsync(string path, bool resetScroll)
     {
+        _onlineLyricRequest?.Cancel();
         var revision = ++_lyricRevision;
         if (resetScroll)
         {
             _musicLyricTrack = null;
             _musicLyricOffset = 0;
+            _musicLyricSheet = LyricSheet.Empty;
             _lyrics = [];
             ApplyLyrics(_lyrics);
         }
@@ -51,12 +58,24 @@ public sealed partial class MpvPlayerPage
         var title = MusicTitle.Text;
         var artist = MusicArtist.Text;
         var album = _musicAlbum;
+        var query = CurrentMusicQuery();
+        MusicLyricsEmptyHint.Text = AppContext.AppLang.MusicLyricEmptyHint;
         var (song, offset, sheet) = await Task.Run(async () =>
         {
             var identity = SongLyricTrack.Open(path);
             var store = SongLyrics.Value;
-            var loaded = await LyricsLoader.LoadSheetAsync(
-                path, title, artist, album, identity is null ? null : store.PreferredFile(identity));
+            var selected = identity is null ? null : await AppContext.MusicLookup.ReadSelectionAsync(
+                query with { SelectionKey = identity.Key }, MusicLookupKind.Lyrics);
+            var loaded = ParseOnlineLyrics(selected);
+            if (loaded.Lines.Count == 0)
+            {
+                loaded = await LyricsLoader.LoadSheetAsync(
+                    path, title, artist, album, identity is null ? null : store.PreferredFile(identity));
+            }
+            if (loaded.Lines.Count == 0 && identity is not null)
+            {
+                loaded = ReadEmbeddedLyrics(identity.Path);
+            }
             return (identity, identity is null ? 0 : store.ReadOffset(identity), loaded);
         });
 
@@ -67,7 +86,16 @@ public sealed partial class MpvPlayerPage
 
         _musicLyricTrack = song;
         _musicLyricOffset = offset;
+        _musicLyricSheet = sheet;
         _lyrics = sheet.Lines;
+        if (sheet.Lines.Count == 0 && song is not null)
+        {
+            StartOnlineLyrics(path, revision, query with { SelectionKey = song.Key });
+        }
+        else
+        {
+            _onlineLyricRequest?.Cancel();
+        }
         if (resetScroll)
         {
             ReturnLyricScrollToTheSong();
@@ -144,8 +172,13 @@ public sealed partial class MpvPlayerPage
         }
 
         var local = song.LocalSong is not null;
-        Add("SongSearchLyrics", lang.MusicLyricSearch, () => SearchSongLyricsAsync(song, download: false));
+        Add("SongSearchLyrics", lang.MusicLyricSearch, () => SearchOnlineSongAsync(song, MusicLookupKind.Lyrics));
+        Add("SongSearchInfo", lang.MusicLookupMetadata, () => SearchOnlineSongAsync(song, MusicLookupKind.Metadata));
+        Add("SongRecognize", lang.MusicRecognitionTitle, () => RecognizeSongAsync(song), local);
+        Add("SongTranscribeLyrics", lang.LyricTranscriptionTitle,
+            () => TranscribeSongLyricsAsync(song, fromPlayback: includeLocation), local && MediaKinds.IsAudio(song.Path));
         Add("SongDownloadLyrics", lang.MusicLyricDownload, () => SearchSongLyricsAsync(song, download: true), local);
+        Add("SongRestoreLocal", lang.MusicLookupRestoreLocal, () => RestoreSongLyricSourceAsync(song), local);
         Add("SongImportLyrics", lang.MusicLyricImport, () => ImportSongLyricsAsync(song), local);
         Add("SongEditLyrics", lang.MusicLyricEdit, () => EditSongLyricsAsync(song), local);
         Add("SongEditInfo", lang.TagEditDialogTitle, () => EditSongInfoAsync(song.Path), local);
@@ -262,8 +295,19 @@ public sealed partial class MpvPlayerPage
         await NotifyLyricsSavedAsync(target);
     }
 
-    private async Task<LyricSheet> ReadSongLyricsAsync(SongActionTarget target, SongLyricTrack song) =>
-        await LyricsLoader.LoadSheetAsync(target.Path, target.Title, target.Artist, target.Album, SongLyrics.Value.PreferredFile(song));
+    private async Task<LyricSheet> ReadSongLyricsAsync(SongActionTarget target, SongLyricTrack song)
+    {
+        if (IsCurrentSong(song.Path) && _musicLyricTrack?.Key == song.Key && _musicLyricSheet.Lines.Count > 0)
+            return _musicLyricSheet;
+
+        var query = new MusicQuery(target.Title, target.Artist, target.Album, target.Duration) { SelectionKey = song.Key };
+        var selected = ParseOnlineLyrics(await AppContext.MusicLookup.ReadSelectionAsync(query, MusicLookupKind.Lyrics));
+        if (selected.Lines.Count > 0)
+            return selected;
+
+        var sheet = await LyricsLoader.LoadSheetAsync(target.Path, target.Title, target.Artist, target.Album, SongLyrics.Value.PreferredFile(song));
+        return sheet.Lines.Count == 0 ? await Task.Run(() => ReadEmbeddedLyrics(song.Path)) : sheet;
+    }
 
     private async Task EditSongLyricsAsync(SongActionTarget target)
     {
@@ -274,9 +318,11 @@ public sealed partial class MpvPlayerPage
         var store = SongLyrics.Value;
         var sheet = await ReadSongLyricsAsync(target, song);
         var origin = sheet.Origin;
-        var original = origin is null ? string.Empty : await File.ReadAllTextAsync(origin, LyricsLoader.DetectEncoding(origin));
+        var original = sheet.EmbeddedOrOnlineText
+            ?? (origin is null ? string.Empty : await File.ReadAllTextAsync(origin, LyricsLoader.DetectEncoding(origin)));
         var editingImport = string.Equals(origin, store.ImportedFile(song), StringComparison.OrdinalIgnoreCase);
-        var destination = editingImport ? store.ImportedFile(song) : song.Sidecar;
+        var editingTranscription = string.Equals(origin, store.TranscriptionFile(song), StringComparison.OrdinalIgnoreCase);
+        var destination = editingImport ? store.ImportedFile(song) : editingTranscription ? store.TranscriptionFile(song) : song.Sidecar;
         var isOriginalFile = string.Equals(origin, destination, StringComparison.OrdinalIgnoreCase);
         var mayReplace = File.Exists(destination);
         if (mayReplace && !isOriginalFile && !await ConfirmLyricReplacementAsync(destination))
@@ -329,7 +375,11 @@ public sealed partial class MpvPlayerPage
                     throw new IOException("The lyric file changed while the editor was open.");
                 }
 
-                if (editingImport)
+                if (editingTranscription)
+                {
+                    await store.UseTranscriptionAsync(song, editedText, CancellationToken.None);
+                }
+                else if (editingImport)
                 {
                     await store.ImportAsync(song, editedText);
                 }
@@ -356,13 +406,20 @@ public sealed partial class MpvPlayerPage
         }
     }
 
-    private async Task NotifyLyricsSavedAsync(SongActionTarget target)
+    private async Task NotifyLyricsSavedAsync(SongActionTarget target, string? feedback = null)
     {
+        if (target.LocalSong is { } song)
+        {
+            var query = new MusicQuery(target.Title, target.Artist, target.Album, target.Duration) { SelectionKey = song.Key };
+            await AppContext.MusicLookup.SaveSelectionAsync(query, MusicLookupKind.Lyrics, null);
+        }
+        if (_tornDown)
+            return;
         if (IsCurrentSong(target.Path))
         {
             await LoadSongLyricsAsync(target.Path, resetScroll: false);
         }
-        ShowPlaybackInfoBar(InfoBarSeverity.Success, AppContext.AppLang.MusicLyricSaved, string.Empty);
+        ShowPlaybackInfoBar(InfoBarSeverity.Success, feedback ?? AppContext.AppLang.MusicLyricSaved, string.Empty);
     }
 
     private static StackPanel NewSongDialogBody() => new()

@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "revision": "2026-12-04.1",
+  "components": [
+    {
+      "id": "anime4k",
+      "name": "Anime4K",
+      "description": "面向动画的实时修复、去噪与放大着色器。",
+      "kind": "shader",
+      "version": "4.0.1",
+      "adapter": "anime4k",
+      "officialUrl": "https://github.com/bloc97/Anime4K/releases/tag/v4.0.1",
+      "license": "MIT",
+      "compatibility": "需要 mpv gpu/gpu-next 和可用的 GPU 着色器。主要适用于二维动画；选择与显卡负载相符的预设。",
+      "platforms": [
+        "win-x64",
+        "win-arm64"
+      ],
+      "dependencies": [],
+      "payloads": [
+        {
+          "fileName": "Anime4K_v4.0.zip",
+          "url": "https://github.com/bloc97/Anime4K/releases/download/v4.0.1/Anime4K_v4.0.zip",
+          "sha256": "139cd282086457c5adc79caf7b75b8b825091d71c9b54958c18745fea62d7ed7",
+          "archive": "zip",
+          "size": 776303,
+          "mirrors": [],
+          "requiredFiles": [
+            "Anime4K_AutoDownscalePre_x2.glsl",
+            "Anime4K_AutoDownscalePre_x4.glsl",
+            "Anime4K_Clamp_Highlights.glsl",
+            "Anime4K_Restore_CNN_M.glsl",
+            "Anime4K_Restore_CNN_Soft_M.glsl",
+            "Anime4K_Restore_CNN_Soft_VL.glsl",
+            "Anime4K_Restore_CNN_VL.glsl",
+            "Anime4K_Upscale_CNN_x2_M.glsl",
+            "Anime4K_Upscale_CNN_x2_S.glsl",
+            "Anime4K_Upscale_CNN_x2_VL.glsl",
+            "Anime4K_Upscale_Denoise_CNN_x2_M.glsl",
+            "Anime4K_Upscale_Denoise_CNN_x2_VL.glsl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fsrcnnx",
+      "name": "FSRCNNX",
+      "description": "基于卷积网络的亮度平面二倍放大着色器。",
+      "kind": "shader",
+      "version": "1.1",
+      "adapter": "fsrcnnx",
+      "officialUrl": "https://github.com/igv/FSRCNN-TensorFlow/releases/tag/1.1",
+      "license": "LGPL-3.0-or-later",
+      "compatibility": "需要 mpv gpu/gpu-next、亮度平面和可用的 GPU 着色器；输出宽高均超过输入约 1.3 倍时才运行。",
+      "platforms": [
+        "win-x64",
+        "win-arm64"
+      ],
+      "dependencies": [],
+      "payloads": [
+        {
+          "fileName": "FSRCNNX_x2_8-0-4-1.glsl",
+          "url": "https://github.com/igv/FSRCNN-TensorFlow/releases/download/1.1/FSRCNNX_x2_8-0-4-1.glsl",
+          "sha256": "e800dbc5c1c95185cc82216c597724533ff5f2880179f256eef600f03e8dc2ae",
+          "archive": "file",
+          "size": 71296,
+          "mirrors": [],
+          "requiredFiles": [
+            "FSRCNNX_x2_8-0-4-1.glsl"
+          ]
+        },
+        {
+          "fileName": "FSRCNNX_x2_16-0-4-1.glsl",
+          "url": "https://github.com/igv/FSRCNN-TensorFlow/releases/download/1.1/FSRCNNX_x2_16-0-4-1.glsl",
+          "sha256": "d5a24a271e5d9a3f7f7a053b150c460a44c25b3cf7f770857d57cc3a2e1c9965",
+          "archive": "file",
+          "size": 246868,
+          "mirrors": [],
+          "requiredFiles": [
+            "FSRCNNX_x2_16-0-4-1.glsl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whisper-lyrics-runtime",
+      "name": "Whisper.cpp / FFmpeg",
+      "description": "在本机解码音频并运行歌词转写。",
+      "kind": "runtime",
+      "version": "1.8.3-8.1.2",
+      "adapter": "whisper-lyrics-runtime",
+      "officialUrl": "https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3",
+      "license": "MIT; GPL-3.0-or-later (FFmpeg build)",
+      "compatibility": "Windows x64，使用 CPU。需要单独安装一款歌词转写模型。",
+      "platforms": [
+        "win-x64"
+      ],
+      "dependencies": [],
+      "payloads": [
+        {
+          "fileName": "whisper-bin-x64.zip",
+          "url": "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.3/whisper-bin-x64.zip",
+          "sha256": "d824b1e37599f882b396e73f1ee0bfd5d0529f700314c48311dcbd00b803321d",
+          "archive": "zip",
+          "size": 3968674,
+          "mirrors": [],
+          "requiredFiles": [
+            "Release/whisper-cli.exe",
+            "Release/ggml-base.dll",
+            "Release/ggml-cpu.dll",
+            "Release/ggml.dll",
+            "Release/whisper.dll"
+          ]
+        },
+        {
+          "fileName": "ffmpeg-8.1.2-essentials_build.zip",
+          "url": "https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip",
+          "sha256": "db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec",
+          "archive": "zip",
+          "size": 109728040,
+          "mirrors": [],
+          "requiredFiles": [
+            "ffmpeg-8.1.2-essentials_build/bin/ffmpeg.exe"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whisper-lyrics-base",
+      "name": "Whisper Base Q5_1",
+      "description": "多语言歌词转写，下载体积较小。",
+      "kind": "model",
+      "version": "5359861",
+      "adapter": "whisper-lyrics-model",
+      "officialUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+      "license": "MIT",
+      "compatibility": "Windows x64，需要 Whisper.cpp / FFmpeg。歌声、伴奏及语言会影响识别和时间轴。",
+      "platforms": [
+        "win-x64"
+      ],
+      "dependencies": [
+        "whisper-lyrics-runtime"
+      ],
+      "payloads": [
+        {
+          "fileName": "ggml-base-q5_1.bin",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+          "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+          "archive": "file",
+          "size": 59707625,
+          "mirrors": [],
+          "requiredFiles": [
+            "ggml-base-q5_1.bin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whisper-lyrics-small",
+      "name": "Whisper Small Q5_1",
+      "description": "多语言歌词转写，模型和运行开销较大。",
+      "kind": "model",
+      "version": "5359861",
+      "adapter": "whisper-lyrics-model",
+      "officialUrl": "https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+      "license": "MIT",
+      "compatibility": "Windows x64，需要 Whisper.cpp / FFmpeg。歌声、伴奏及语言会影响识别和时间轴。",
+      "platforms": [
+        "win-x64"
+      ],
+      "dependencies": [
+        "whisper-lyrics-runtime"
+      ],
+      "payloads": [
+        {
+          "fileName": "ggml-small-q5_1.bin",
+          "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+          "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+          "archive": "file",
+          "size": 190085487,
+          "mirrors": [],
+          "requiredFiles": [
+            "ggml-small-q5_1.bin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yt-dlp",
+      "name": "yt-dlp",
+      "description": "解析受支持网站的网页视频，供播放器选择清晰度、音轨和字幕。",
+      "kind": "tool",
+      "version": "2026.11.23",
+      "adapter": "yt-dlp",
+      "officialUrl": "https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23",
+      "license": "GPL-3.0-or-later (Windows executable)",
+      "compatibility": "Windows x64。网站支持情况各异；部分网站需要独立的 JavaScript 运行时。",
+      "platforms": [
+        "win-x64"
+      ],
+      "dependencies": [],
+      "payloads": [
+        {
+          "fileName": "yt-dlp.exe",
+          "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe",
+          "sha256": "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c",
+          "archive": "file",
+          "size": 23627865,
+          "mirrors": [],
+          "requiredFiles": [
+            "yt-dlp.exe"
+          ]
+        }
+      ]
+    }
+  ]
+}

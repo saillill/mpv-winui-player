@@ -1,6 +1,7 @@
 using mpv_winui.Domains.Playback.Cards;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace mpv_winui_test;
 
@@ -748,63 +749,39 @@ public class MusicGenreArtistTests
     }
 
     /// <summary>
-    /// The artist grid can actually render, and the artist layer can actually be seen.
-    ///
-    /// <para>Both defects these pin shipped green through every logic guard: an
-    /// ItemsRepeater with no ItemTemplate realizes no cards and never raises
-    /// ElementPrepared with one, and a layer declared before the opaque album-detail
-    /// children is painted underneath them. Neither is reachable from a C# assertion
-    /// in this project, so these read the markup and the setup method.</para>
+    /// The artist grid renders album cards and each detail view owns its content.
+    /// A nested artist view would expose the album header and tracks underneath it.
     /// </summary>
     [Test]
-    public void TheArtistGridHasATemplateAndSitsOverTheAlbumLayer()
+    public void TheArtistGridHasATemplateAndDetailsAreSiblingViews()
     {
         var music = Squashed(MethodBody(
             StrippedPageSource(PageMusicCodePath),
             "private void ApplyArtistChrome()"));
 
-        var xaml = File.ReadAllText(Locate(@"src\mpvw-app\Domains\Playback\MpvPlayerPage.xaml"));
+        var xaml = XDocument.Load(Locate(@"src\mpvw-app\Domains\Playback\MpvPlayerPage.xaml"));
+        var name = XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml");
+        var artist = xaml.Descendants().Single(node => (string?)node.Attribute(name) == "ArtistHost");
+        var album = xaml.Descendants().Single(node => (string?)node.Attribute(name) == "AlbumHost");
+        var surface = xaml.Descendants().SingleOrDefault(node => (string?)node.Attribute(name) == "LibraryDetailHost");
+        var musicSurface = xaml.Descendants().Single(node => (string?)node.Attribute(name) == "MusicHost");
 
         Assert.Multiple(() =>
         {
-            // The KEY, not just the property write: a different template would satisfy
-            // "ItemTemplate is set" while drawing something that is not the library card.
             Assert.That(
                 music,
                 Does.Contain("ArtistAlbumGrid.ItemTemplate").And.Contain("LibraryCardControlTemplate"),
                 "an ItemsRepeater without a template draws nothing; with the wrong one it draws the wrong card");
 
-            // Both operands must resolve before their order means anything: IndexOf
-            // returns -1 for a missing name, and -1 on the right of GreaterThan passes
-            // vacuously. Same hole as the SetEntry ordering guard.
-            // Anchored on the two HOSTS and their z-indexes, not on a child's markup.
-            //
-            // This used to find the album layer by looking for AlbumBackButton, which no
-            // longer exists - and IndexOf returning -1 on the right of GreaterThan makes
-            // the assertion pass vacuously, which is the exact hole the comment above warns
-            // about. The requirement never changed: the artist page was unclickable for a
-            // round because it painted UNDER the album host at the default z-index.
-            var artistAt = xaml.IndexOf("x:Name=\"ArtistHost\"", StringComparison.Ordinal);
-            var albumAt = xaml.IndexOf("x:Name=\"AlbumHost\"", StringComparison.Ordinal);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(artistAt, Is.GreaterThanOrEqualTo(0), "the artist layer is gone from the markup");
-                Assert.That(albumAt, Is.GreaterThanOrEqualTo(0), "the album layer is gone from the markup");
-
-                var artistZ = ZIndexOf(xaml, "ArtistHost");
-                var albumZ = ZIndexOf(xaml, "AlbumHost");
-
-                Assert.That(
-                    artistZ,
-                    Is.GreaterThan(0),
-                    "the artist layer must carry an explicit z-index: the bug was the default 0 losing to every sibling that sets one");
-
-                Assert.That(
-                    artistZ,
-                    Is.GreaterThan(albumZ),
-                    "the artist layer must sit above the album layer: it was unclickable while it sat below, and both carry an opaque background");
-            });
+            Assert.That(surface, Is.Not.Null);
+            Assert.That(artist.Parent, Is.SameAs(surface));
+            Assert.That(album.Parent, Is.SameAs(surface));
+            Assert.That(surface?.Parent, Is.SameAs(musicSurface.Parent));
+            Assert.That((int?)surface?.Attribute("Canvas.ZIndex"), Is.GreaterThan((int?)musicSurface.Attribute("Canvas.ZIndex")));
+            Assert.That(artist.Descendants().Select(node => (string?)node.Attribute(name)),
+                Does.Contain("ArtistDetailName").And.Contain("ArtistAlbumGrid").And.Contain("ArtistTrackList"));
+            Assert.That(album.Descendants().Select(node => (string?)node.Attribute(name)),
+                Does.Contain("AlbumDetailTitle").And.Contain("AlbumTrackList"));
         });
     }
 
@@ -818,14 +795,19 @@ public class MusicGenreArtistTests
     [Test]
     public void BackFromAnArtistsAlbumReshowsTheArtistPage()
     {
-        var close = Squashed(MethodBody(
-            StrippedPageSource(PageMusicCodePath),
-            "private void CloseAlbum()"));
+        var music = StrippedPageSource(PageMusicCodePath);
+        var close = Squashed(MethodBody(music, "private void CloseAlbum()"));
+        var show = Squashed(MethodBody(music, "private void ShowLibraryDetail()"));
+        var restore = Squashed(MethodBody(
+            StrippedPageSource(PageLibraryCodePath), "private void SetLibraryVisible(bool visible)"));
 
-        Assert.That(
-            close,
-            Does.Contain("ArtistHost.Visibility = Visibility.Visible"),
-            "the artist branch must switch its own host back on, not rely on never having switched it off");
+        Assert.Multiple(() =>
+        {
+            Assert.That(close, Does.Contain("_albumOpened = false;").And.Contain("ApplyArtistChrome(); ShowLibraryDetail();"));
+            Assert.That(show, Does.Contain("ArtistHost.Visibility = _albumOpened ? Visibility.Collapsed : Visibility.Visible;"));
+            Assert.That(show, Does.Contain("AlbumHost.Visibility = _albumOpened ? Visibility.Visible : Visibility.Collapsed;"));
+            Assert.That(restore, Does.Contain("if (_albumOpened || _openArtist is not null) { ShowLibraryDetail(); return; }"));
+        });
     }
 
     /// <summary>
@@ -1160,7 +1142,9 @@ public class MusicGenreArtistTests
             Assert.That(library, Does.Contain("_openAlbum = default;"));
             Assert.That(library, Does.Contain("_albumOpened = false;"));
             Assert.That(library, Does.Contain("_openArtist = null;"));
-            Assert.That(library, Does.Contain("ArtistHost.Visibility = Visibility.Collapsed;"));
+            Assert.That(library, Does.Contain("HideLibraryDetail();"));
+            var hide = Squashed(MethodBody(StrippedPageSource(PageMusicCodePath), "private void HideLibraryDetail()"));
+            Assert.That(hide, Does.Contain("LibraryDetailHost.Visibility = Visibility.Collapsed;"));
         });
     }
 
@@ -1293,46 +1277,6 @@ public class MusicGenreArtistTests
     /// nothing. Names, operators and the order of the operands still have to match
     /// exactly.</para>
     /// </summary>
-    /// <summary>
-    /// The Canvas.ZIndex a named host carries, or -1 when it declares none.
-    ///
-    /// <para>-1 rather than 0 on purpose: a MISSING z-index and an explicit 0 are different
-    /// findings, and the bug this guards was the first one. A helper that answered 0 for
-    /// both would report the broken markup as healthy.</para>
-    /// </summary>
-    private static int ZIndexOf(string xaml, string hostName)
-    {
-        var at = xaml.IndexOf("x:Name=\"" + hostName + "\"", StringComparison.Ordinal);
-
-        if (at < 0)
-        {
-            return -1;
-        }
-
-        var tagEnd = xaml.IndexOf('>', at);
-
-        if (tagEnd < 0)
-        {
-            return -1;
-        }
-
-        var tag = xaml.Substring(at, tagEnd - at);
-        var marker = "Canvas.ZIndex=\"";
-        var z = tag.IndexOf(marker, StringComparison.Ordinal);
-
-        if (z < 0)
-        {
-            return -1;
-        }
-
-        var open = z + marker.Length;
-        var close = tag.IndexOf('"', open);
-
-        return close < 0 || !int.TryParse(tag.Substring(open, close - open), out var value)
-            ? -1
-            : value;
-    }
-
     private static string Squashed(string text)
         => Regex.Replace(text, @"\s+", " ").Trim();
 

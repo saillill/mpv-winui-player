@@ -165,6 +165,8 @@ namespace winrt::mpv_winrt::implementation
         winrt::hstring GetVersion();
 
         winrt::hstring GetPropertyString(winrt::hstring const& name);
+        winrt::Windows::Foundation::Collections::IVector<winrt::hstring> GetShaderPaths();
+        bool SetShaderPaths(winrt::Windows::Foundation::Collections::IVector<winrt::hstring> const& paths);
         bool TryGetPropertyString(winrt::hstring const& name, winrt::hstring& value);
         bool TrySetFileOption(winrt::hstring const& name, winrt::hstring const& value);
         float ReadAudioOutputPeak() noexcept;
@@ -288,6 +290,7 @@ namespace winrt::mpv_winrt::implementation
         // teardown.
         winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel m_targetPanel{nullptr};
         winrt::Microsoft::UI::Dispatching::DispatcherQueue m_targetPanelDispatcher{nullptr};
+        std::mutex m_shaderMutex;
         std::mutex m_targetPanelMutex;
         // Generic observers (ObserveProperty): written on the caller's thread,
         // read on the mpv event thread inside PROPERTY_CHANGE. Handles start

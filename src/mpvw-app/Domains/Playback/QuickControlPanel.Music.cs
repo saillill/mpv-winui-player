@@ -11,10 +11,7 @@ namespace mpv_winui.Domains.Playback;
 /// <summary>
 /// The music pages of the quick-control panel.
 ///
-/// A picture gets three pages about the picture; a song gets four about the
-/// sound. Keeping them apart rather than adding music rows to the audio page
-/// is what "give the music mode its own pages" asked for, and it keeps every
-/// page short enough to fit the fixed panel height without scrolling.
+/// Music uses its own playback, quality and equalizer pages.
 /// </summary>
 public sealed partial class QuickControlPanel
 {
@@ -93,7 +90,7 @@ public sealed partial class QuickControlPanel
             ("album", lang.OptionValueReplaygainAlbum)),
             PanelSliderRow(lang.PanelRgPreamp, NumberOption("replaygain-preamp", 0, isAdvanced: true), -10, 10, 0.1),
             PanelToggleButton(
-            lang.PanelRgClip, "\uF194", BooleanOption("replaygain-clip", isAdvanced: true))));
+                lang.PanelRgClip, "\uF194", BooleanOption("replaygain-clip", isAdvanced: true))));
         root.Children.Add(PanelOptionCard(PanelSliderRow(
             lang.SettingsAudioDelay, NumberOption("audio-delay", QuickControlDefaults.AudioDelay), -10, 10, 0.1)));
     }
@@ -103,7 +100,7 @@ public sealed partial class QuickControlPanel
     {
         var lang = AppContext.AppLang;
 
-        root.Children.Add(PanelGroup(PanelEqPresetSelector(), PanelEqBandGrid()));
+        root.Children.Add(PanelEqualizerGroup());
 
         var preamp = new ControlDescriptor<double>(
             "eq-preamp", ControlScope.CurrentFile, ControlSource.Composite,

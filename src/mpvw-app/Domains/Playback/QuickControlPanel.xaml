@@ -12,8 +12,6 @@
              EqualizerBands and the sliders bind TwoWay to EqualizerBand.Value. -->
         <DataTemplate x:Key="EqualizerBandTemplate" x:DataType="local:EqualizerBand">
             <StackPanel
-                Width="44"
-                HorizontalAlignment="Center"
                 Spacing="{StaticResource MpvSpaceXs}">
                 <TextBlock
                     HorizontalAlignment="Center"
@@ -21,10 +19,10 @@
                     Margin="0,6,0,0"
                     Text="{x:Bind ValueText, Mode=OneWay}" />
                 <Slider
-                    Width="36"
                     Height="130"
+                    MinWidth="0"
+                    MaxWidth="36"
                     AutomationProperties.Name="{x:Bind Band, Mode=OneWay}"
-                    HorizontalAlignment="Center"
                     Maximum="12"
                     Minimum="-12"
                     Orientation="Vertical"
@@ -43,23 +41,14 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <!--
-      Quick-control flyout shell (audit C4, structural step): the flyout now
-      hosts a XAML user control; the per-section controls are still built by
-      PlayerControl into ContentRoot so existing behavior is preserved.
-    -->
-    <!-- The widest page (video/subtitle full-width cards) must not resize the
-         flyout when switching tabs; pin the content width to the presenter max. -->
-    <Grid MinWidth="560">
-        <ScrollViewer
-            HorizontalScrollBarVisibility="Disabled"
-            HorizontalScrollMode="Disabled"
-            VerticalScrollBarVisibility="Auto">
-            <StackPanel
-                x:Name="ContentRoot"
-                Padding="8"
-                HorizontalAlignment="Stretch"
-                Spacing="{StaticResource MpvSpaceS}" />
-        </ScrollViewer>
+    <Grid
+        x:Name="ContentRoot"
+        RowSpacing="{StaticResource MpvSpaceS}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
     </Grid>
 </UserControl>

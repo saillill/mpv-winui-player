@@ -26,6 +26,7 @@ public partial class OptionTemplateSelector : DataTemplateSelector
     public DataTemplate LayoutTemplate { get; set; } = null!;
     public DataTemplate MultiListTemplate { get; set; } = null!;
     public DataTemplate ShaderListTemplate { get; set; } = null!;
+    public DataTemplate ComponentsTemplate { get; set; } = null!;
 
     /// <summary>
     /// While the inline customize mode is on, every row renders through the
@@ -100,6 +101,7 @@ public partial class OptionTemplateSelector : DataTemplateSelector
                 OptionType.Layout => LayoutTemplate,
                 OptionType.MultiList => MultiListTemplate,
                 OptionType.ShaderList => ShaderListTemplate,
+                OptionType.Components => ComponentsTemplate,
                 _ => base.SelectTemplateCore(item)
             };
         }

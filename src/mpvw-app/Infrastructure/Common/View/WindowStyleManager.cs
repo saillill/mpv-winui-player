@@ -1,6 +1,7 @@
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
+using Microsoft.UI.System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Infrastructure.Common;
@@ -27,6 +28,7 @@ public sealed class WindowStyleManager : IDisposable
     private readonly FrameworkElement _contentRoot;
     private readonly UISettings _uiSettings = new();
     private ElementTheme _theme;
+    private ThemeSettings? _themeSettings;
 
     public WindowStyleManager(Window window)
     {
@@ -36,6 +38,9 @@ public sealed class WindowStyleManager : IDisposable
 
     public void Setup()
     {
+        AccentColorManager.Register(_contentRoot);
+        _themeSettings = ThemeSettings.CreateForWindowId(_window.AppWindow.Id);
+        _themeSettings.Changed += OnSystemThemeChanged;
         _theme = GetThemeType();
 
         // The theme is APPLIED before anything is asked what colour it should be.
@@ -125,6 +130,7 @@ public sealed class WindowStyleManager : IDisposable
     /// </summary>
     public static ElementTheme ResolveTheme()
     {
+        if (ThemeResource.HighContrast) return ElementTheme.Default;
         return AppContext.AppSetting.ThemeType switch
         {
             ThemeKeys.ThemeType_Dark => ElementTheme.Dark,
@@ -173,6 +179,9 @@ public sealed class WindowStyleManager : IDisposable
 
     public void Cleanup()
     {
+        AccentColorManager.Unregister(_contentRoot);
+        if (_themeSettings is not null) _themeSettings.Changed -= OnSystemThemeChanged;
+        _themeSettings = null;
         _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
         _contentRoot.ActualThemeChanged -= OnActualThemeChanged;
     }
@@ -193,6 +202,13 @@ public sealed class WindowStyleManager : IDisposable
         UpdateTitleBarColors(_theme);
         ApplyResizeBackground();
     }
+
+    private void OnSystemThemeChanged(ThemeSettings sender, object args)
+        => _window.DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateTheme(GetThemeType());
+            AccentColorManager.Apply();
+        });
 
     private void OnColorValuesChanged(UISettings sender, object args)
     {

@@ -8,6 +8,8 @@ public sealed class SectionHeaderItem
 {
     public string Caption { get; set; } = string.Empty;
 
+    public Microsoft.UI.Xaml.Thickness HeaderMargin { get; set; }
+
     /// <summary>
     /// One line saying what the section is for, shown under the caption.
     ///

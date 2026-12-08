@@ -209,15 +209,25 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
         return list;
     }
 
+    private static async Task ApplyLocalShaderChainAsync(string value)
+    {
+        try { await AppContext.Components.ApplyLocalShadersAsync(value); }
+        catch (Exception ex) { AppContext.AppLogger.Warn(ex, "Local shader chain could not be applied"); }
+    }
+
     private void ApplyMpv(string key, object value)
     {
         // A hand-written mpv.conf line owns this option, so the file's value is
         // already in effect and sending ours would undo the user's edit. The
         // row is disabled in this state (ComputeEnabled), so this is the guard
         // for paths that bypass the UI, not the normal case.
-        var ownedByConfig = MpvConfOverrides.IsUserOwned(MpvSettings.ToMpvOptionName(key));
+        var ownedByConfig = IsOverriddenByConfigFile(key);
 
-        if (!ownedByConfig && MpvSettings.ToCommand(key, value) is { } cmd)
+        if (!ownedByConfig && key == nameof(AppSettings.GlslShaders))
+        {
+            _ = ApplyLocalShaderChainAsync((string)value);
+        }
+        else if (!ownedByConfig && MpvSettings.ToCommand(key, value) is { } cmd)
         {
             AppContext.SendMpvCommand(cmd);
         }
@@ -266,6 +276,7 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
     /// <summary>Re-evaluates yellow warnings and disabled states after any option changes.</summary>
     private void RefreshWarningsAndEnabled()
     {
+        _appearancePreview?.Refresh();
         var s = AppContext.AppSetting;
         var changed = false;
         foreach (var option in Settings)
@@ -294,7 +305,6 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
         if (changed)
         {
             OptionsControl.Refresh();
-            AdvancedOptionsControl.Refresh();
         }
     }
 
@@ -335,12 +345,14 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
     /// <summary>True when a hand-written mpv.conf line owns this row's option,
     /// so the window neither writes nor sends its own value.</summary>
     private static bool IsOverriddenByConfigFile(string optionKey) =>
-        MpvConfOverrides.IsUserOwned(MpvSettings.ToMpvOptionName(optionKey));
+        MpvConfOverrides.IsUserOwned(MpvSettings.ToMpvOptionName(optionKey))
+        || optionKey == nameof(AppSettings.GlslShaders) && MpvConfOverrides.IsUserOwned("glsl-shaders-append");
 
     private static bool ComputeVisible(Option option, AppSettings s)
     {
         return option.Key switch
         {
+            nameof(AppSettings.AccentColor) when s.AccentColorMode != "custom" => false,
             // PiP size only applies while the mini player is enabled.
             nameof(AppSettings.WindowPiPSize) when !s.WindowPiP => false,
             // Format-specific screenshot options only appear for the active format.
@@ -394,6 +406,7 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
             {
                 mainWindow.UpdateTheme();
             }
+            SettingsWindow.Instance?.UpdateTheme();
         });
     }
 

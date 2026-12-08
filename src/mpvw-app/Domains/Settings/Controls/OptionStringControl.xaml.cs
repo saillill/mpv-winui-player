@@ -100,7 +100,8 @@ public sealed partial class OptionStringControl : OptionControlBase
             return (false, mpv_winui.AppContext.AppLang.ValidationValueNotEmpty);
         }
 
-        return (true, null);
+        var error = Setting?.TextValidation?.Invoke(InputBox.Text);
+        return (error is null, error);
     }
 
     protected override void OnOptionStateChanged()
@@ -122,7 +123,6 @@ public sealed partial class OptionStringControl : OptionControlBase
         }
         ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
         Setting?.Setter?.Invoke(InputBox.Text);
-        Setting?.NotifyChanged();
         UpdatePathDisplay();
         return true;
     }

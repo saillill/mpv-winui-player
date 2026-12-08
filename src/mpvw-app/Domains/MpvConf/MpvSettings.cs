@@ -198,7 +198,9 @@ public static partial class MpvSettings
             nameof(AppSettings.DemuxerMaxBytes) => $"set demuxer-max-bytes {(int)value}MiB",
             nameof(AppSettings.DemuxerMaxBackBytes) => (value is int back && back > 0) ? $"set demuxer-max-back-bytes {back}MiB" : null,
             nameof(AppSettings.GpuShaderCache) => $"set gpu-shader-cache {(value is true ? "yes" : "no")}",
-            nameof(AppSettings.GlslShadersAppend) => string.IsNullOrWhiteSpace((string)value) ? null : $"set glsl-shaders-append {Q((string)value)}",
+            // This row is explicitly a startup-only extra list. The -append
+            // suffix is a config operation, not a runtime property.
+            nameof(AppSettings.GlslShadersAppend) => null,
             nameof(AppSettings.GlslShaders) => BuildShaderListCommand((string)value),
             nameof(AppSettings.GlslShaderOpts) => string.IsNullOrWhiteSpace((string)value) ? null : $"set glsl-shader-opts {Q((string)value)}",
             nameof(AppSettings.AudioChannels) => $"set audio-channels {(string)value}",
@@ -391,7 +393,7 @@ public static partial class MpvSettings
     /// mapped for apply-time: volume is passed at mpv Initialize and speed
     /// defaults to 1.0, so a settings reset never clobbers the live session.
     /// </summary>
-    public static List<string> BuildApplyAllCommands(IReadOnlySet<string>? keys = null)
+    public static List<string> BuildApplyAllCommands(IReadOnlySet<string>? keys = null, bool preserveStartupShaders = false)
     {
         var settings = AppContext.AppSetting;
         var props = typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance);
@@ -421,7 +423,8 @@ public static partial class MpvSettings
             // user's edit - the one thing the precedence model promises not to
             // do. Skipping is what makes "edited mpv.conf before launch" mean
             // "mpv.conf decides".
-            if (MpvConfOverrides.IsUserOwned(ToMpvOptionName(prop.Name)))
+            if (MpvConfOverrides.IsUserOwned(ToMpvOptionName(prop.Name))
+                || prop.Name == nameof(AppSettings.GlslShaders) && MpvConfOverrides.IsUserOwned("glsl-shaders-append"))
             {
                 continue;
             }
@@ -461,6 +464,14 @@ public static partial class MpvSettings
                 continue;
             }
             if (value is null)
+            {
+                continue;
+            }
+
+            // An untouched empty editor must not erase shaders read from
+            // mpv.conf at startup. Explicit edits (including reset) still clear.
+            if (preserveStartupShaders && prop.Name == nameof(AppSettings.GlslShaders)
+                && BuildShaderListCommand((string)value, clearWhenEmpty: false) is null)
             {
                 continue;
             }
@@ -506,6 +517,9 @@ public static partial class MpvSettings
             bool b => $"set {option} {(b ? "yes" : "no")}",
             int i => $"set {option} {i.ToString(CultureInfo.InvariantCulture)}",
             double d => $"set {option} {d.ToString("0.0#####", CultureInfo.InvariantCulture)}",
+            // Clearing the crop restores the container's default rectangle in the running player.
+            string { Length: 0 } when key == nameof(AppSettings.Mpv_video_crop)
+                => $"set {option} {Q(string.Empty)}",
             // An empty string means "leave it to mpv", so it must produce NO
             // command at all. This used to emit `set option ` with a trailing
             // space, which reads like "set it to empty" but is not: measured
@@ -604,6 +618,9 @@ public static partial class MpvSettings
     /// whether mpv.conf already names that option.
     /// </summary>
     public static string? ToMpvOptionName(string key) =>
+        // This richer local editor retains disabled entries outside mpv.conf,
+        // but must still respect ownership of the runtime list it controls.
+        key == nameof(AppSettings.GlslShaders) ? "glsl-shaders" :
         MpvOptionNames.TryGetValue(key, out var name)
             ? name
             // The generated rows live in their own dictionary so an mpv
@@ -637,7 +654,10 @@ public static partial class MpvSettings
     /// </summary>
     public static string? ToConfLine(string key, object? value)
     {
-        if (value is null)
+        // The shader editor retains disabled entries locally; the component chain is
+        // restored independently. Neither should be written as absolute package paths.
+        if (key == nameof(AppSettings.GlslShaders)) return null;
+        if (value is null || (key == nameof(AppSettings.Mpv_video_crop) && value is string { Length: 0 }))
         {
             return null;
         }
@@ -710,6 +730,8 @@ public static partial class MpvSettings
             // mpv.conf takes the integer as written; the option is a float with
             // a 100..1000 range and an integer is a legal value for it.
             nameof(AppSettings.VolumeMax) => "volume-max=" + (int)value,
+            nameof(AppSettings.GlslShadersAppend) => string.IsNullOrWhiteSpace((string)value)
+                ? null : $"glsl-shaders-append={Q((string)value)}",
             _ => null,
         };
     }
@@ -1081,6 +1103,8 @@ public static partial class MpvSettings
         nameof(AppSettings.GpuShaderCacheDir),
         nameof(AppSettings.DemuxerCacheDir),
         nameof(AppSettings.OverrideDisplayFps),
+        // Keep the extra list on its documented startup/config path.
+        nameof(AppSettings.GlslShadersAppend),
         // volume-max: no runtime command (see ToCommand), written by
         // ConfigOnlyConfLine instead. ConfigOnlyKeys is what keeps ApplyAll
         // from trying to send it, and what tells check-conf-lines that this
@@ -1449,12 +1473,16 @@ public static partial class MpvSettings
     /// set command: entries are ';'-separated and disabled entries (prefixed
     /// with '!') are excluded from the applied list.
     /// </summary>
-    private static string? BuildShaderListCommand(string value)
+    private static string? BuildShaderListCommand(string value, bool clearWhenEmpty = true)
     {
         var enabled = value
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(part => !part.StartsWith("!", StringComparison.Ordinal))
             .ToList();
-        return enabled.Count == 0 ? null : $"set glsl-shaders {Q(string.Join(';', enabled))}";
+        if (enabled.Count == 0)
+        {
+            return clearWhenEmpty ? "change-list glsl-shaders clr \"\"" : null;
+        }
+        return $"set glsl-shaders {Q(string.Join(';', enabled))}";
     }
 }

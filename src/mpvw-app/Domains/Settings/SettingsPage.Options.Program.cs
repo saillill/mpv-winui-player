@@ -31,6 +31,14 @@ public sealed partial class SettingsPage
 
         return
         [
+            new Option
+            {
+                Key = "ComponentCenter",
+                Label = lang.SectionComponents,
+                Description = lang.SectionDescComponents,
+                Category = program,
+                Type = OptionType.Components,
+            },
             // ===== Player appearance =====
             new Option
             {
@@ -93,6 +101,42 @@ public sealed partial class SettingsPage
                 }
             },
 
+            new Option
+            {
+                Key = nameof(AppContext.AppSetting.AccentColorMode),
+                Label = lang.SettingsAccentColorMode,
+                Category = program,
+                Type = OptionType.StringList,
+                AllowCustom = false,
+                Choices =
+                [
+                    new OptionChoice("system", lang.SettingsAccentSystem),
+                    new OptionChoice("custom", lang.SettingsAccentManual),
+                ],
+                Getter = () => AppContext.AppSetting.AccentColorMode,
+                Setter = v =>
+                {
+                    AppContext.AppSetting.AccentColorMode = (string)v;
+                    mpv_winui.Infrastructure.Common.View.AccentColorManager.Apply();
+                    RefreshWarningsAndEnabled();
+                },
+            },
+            new Option
+            {
+                Key = nameof(AppContext.AppSetting.AccentColor),
+                Label = lang.SettingsAccentColor,
+                Description = lang.SettingsHelpAccentColor,
+                Category = program,
+                Type = OptionType.Color,
+                Getter = () => AppContext.AppSetting.AccentColor,
+                Setter = v =>
+                {
+                    if (!mpv_winui.Infrastructure.Common.View.AccentColorManager.TryParse((string)v, out var color)) return;
+                    AppContext.AppSetting.AccentColor = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+                    mpv_winui.Infrastructure.Common.View.AccentColorManager.Apply();
+                    RefreshWarningsAndEnabled();
+                },
+            },
             new Option
             {
                 Key = nameof(AppContext.AppSetting.BackdropType),

@@ -1,6 +1,7 @@
 using mpv_winui.Infrastructure.Common.Media;
 
 using mpv_winui.Domains.Library;
+using mpv_winui.Domains.Library.Remote;
 using mpv_winui.Domains.Playback.Cards;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -188,6 +189,22 @@ namespace mpv_winui.Domains.Playback
             _openAlbum = default;
             _albumOpened = false;
             _openArtist = null;
+
+            // The network half: its cards, its cache and the scan in flight all
+            // belong to this page. A listing is a fact about a moment and is never
+            // written to disk, so a restart begins with no cards and every source
+            // "not scanned yet" until its own scan answers.
+            _remoteEntries.Clear();
+            _remoteRefresh?.Cancel();
+            _remoteSources = [];
+            _remoteFilter = RemoteFilter.All;
+            _remoteLoadProblem = null;
+
+            // A WebDAV playback relay is a listening loopback socket. It belongs to the
+            // page that started the playback, so tearing the library down closes it -
+            // a closed page must not leave a port behind whose token nobody holds any
+            // more.
+            RetireRelayAsync().FireAndForget(OnException);
         }
 
         private void ApplyLibraryStrings()
@@ -200,6 +217,7 @@ namespace mpv_winui.Domains.Playback
             ApplyCardStrings();
             ApplySelectionStrings();
             ApplyPlaylistPanelStrings();
+            ApplyRemoteSourceStrings();
         }
 
         /// <summary>
@@ -289,6 +307,11 @@ namespace mpv_winui.Domains.Playback
             QueueAddToText.Text = lang.LibraryQueueAddTo;
             AutomationProperties.SetName(QueueClearButton, lang.LibraryQueueClear);
             AutomationProperties.SetName(QueueAddToButton, lang.LibraryQueueAddTo);
+            ToolTipService.SetToolTip(QueueAddToButton, lang.LibraryQueueAddTo);
+            QueueAppendFilesText.Text = lang.LibrarySelectionQueue;
+            AutomationProperties.SetName(QueueAppendFilesButton, lang.LibrarySelectionQueue);
+            ToolTipService.SetToolTip(QueueAppendFilesButton, lang.LibrarySelectionQueue);
+            QueueAppendFilesIcon.Data = FluentIcons.Geometry(FluentIcons.Add);
 
             // The queue's right-hand action. Reported as 播放队列也应有右上角"添加文件"按钮 --
             // measured, the queue had only Clear (x=936) and Add to (x=1087), both against the
@@ -434,14 +457,25 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(VideoAddFolderButton, lang.LibraryAddFolder);
             VideoAddFolderIcon.Data = FluentIcons.Geometry(FluentIcons.FolderAdd);
 
-            HomeOpenFileButton.Visibility = isHome && string.IsNullOrWhiteSpace(_libraryFilter)
+            // The network-source commands and the source filter: same row, same two
+            // libraries, decided here because this is the one place that knows which
+            // section is up.
+            ApplyRemoteSourceChrome();
+
+            HomeOpenControls.Visibility = isHome && string.IsNullOrWhiteSpace(_libraryFilter)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             HomeOpenFileText.Text = lang.LibraryOpenFile;
             AutomationProperties.SetName(HomeOpenFileButton, lang.LibraryOpenFile);
             ToolTipService.SetToolTip(HomeOpenFileButton, lang.LibraryOpenFile);
-            HomeOpenFolderItem.Text = lang.FileOpenFolder;
-            HomeOpenUrlItem.Text = lang.FileOpenUrl;
+            AutomationProperties.SetName(HomeOpenMenuButton, lang.HomeOpenMenuLabel);
+            ToolTipService.SetToolTip(HomeOpenMenuButton, lang.HomeOpenMenuLabel);
+            DescriptiveMenuItem.Configure(HomeOpenFileItem, FluentIcons.File,
+                lang.LibraryOpenFile, lang.HomeOpenFileDescription);
+            DescriptiveMenuItem.Configure(HomeOpenFolderItem, FluentIcons.Folder,
+                lang.FileOpenFolder, lang.HomeOpenFolderDescription);
+            DescriptiveMenuItem.Configure(HomeOpenUrlItem, FluentIcons.Globe,
+                lang.FileOpenUrl, lang.HomeOpenUrlDescription);
         }
 
         /// <summary>
@@ -471,7 +505,11 @@ namespace mpv_winui.Domains.Playback
             // is empty" - it is "nothing matched". Same two texts as a search, because
             // from the user's side both are "I narrowed this and got nothing".
             var searching = !string.IsNullOrWhiteSpace(_libraryFilter)
-                || _musicGenre.Kind != MusicGenreKind.All;
+                || _musicGenre.Kind != MusicGenreKind.All
+                // A source filter that matched nothing is also "you narrowed this",
+                // not "your library is empty" - the same two texts, because from the
+                // reader's side both are the same situation.
+                || _remoteFilter != RemoteFilter.All;
 
             LibraryEmptyIcon.Data = FluentIcons.Geometry(_librarySection switch
             {
@@ -631,6 +669,8 @@ namespace mpv_winui.Domains.Playback
             if (_librarySection == LibrarySectionQueue)
             {
                 QueueView.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+                QueueClearButton.IsEnabled = hasItems;
+                QueueAddToButton.IsEnabled = hasItems;
                 QueueEmptyState.Visibility = emptyVisibility;
             }
         }
@@ -1177,11 +1217,11 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
-        private async Task<string?> ApplyTagEditAsync(SongTagEdit edit)
+        private async Task<string?> ApplyTagEditAsync(SongTagEdit edit, byte[]? cover = null)
         {
             var lang = AppContext.AppLang;
             var previousIdentity = SongLyricTrack.Open(edit.Path);
-            var result = await Task.Run(() => SongTagWriter.Write(edit));
+            var result = await Task.Run(() => SongTagWriter.Write(edit, cover));
             if (!result.Ok)
             {
                 return result.Failure switch
@@ -1197,6 +1237,7 @@ namespace mpv_winui.Domains.Playback
                 try
                 {
                     await SongLyrics.Value.TransferAfterTagEditAsync(previousIdentity, identity);
+                    await TransferOnlineSongChoicesAsync(previousIdentity, identity);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -1488,31 +1529,8 @@ namespace mpv_winui.Domains.Playback
 
             menu.Items.Add(new MenuFlyoutSeparator());
 
-            // Read the folder on every open. A menu built from a field filled when
-            // the playlists section was last visited lists nothing on a cold page -
-            // open the app, tick a card, press 添加到 - and would also offer lists
-            // that have since been deleted.
-            //
-            // A tuple rather than the store's NamedPlaylist: the menu reads only
-            // Name, and the full type would keep every path of every list alive for
-            // a flyout that uses none of them. It is a local for the same reason -
-            // nothing outside this method reads it.
-            var namedPlaylists = _playlistStore.List()
-                .Select(list => (list.Name, list.Count))
-                .ToList();
-
-            foreach (var playlist in namedPlaylists)
-            {
-                var item = new MenuFlyoutItem { Text = playlist.Name };
-                item.Click += (_, _) => AddSelectionToPlaylist(playlist.Name);
-                menu.Items.Add(item);
-            }
-
-            menu.Items.Add(new MenuFlyoutSeparator());
-
-            var create = new MenuFlyoutItem { Text = AppContext.AppLang.PlaylistCreate };
-            create.Click += SelectionAddToNewPlaylist_Click;
-            menu.Items.Add(create);
+            AddPlaylistDestinations(menu, AddSelectionToPlaylist,
+                () => CreatePlaylistFromSelectionAsync().FireAndForget(OnException));
         }
 
         /// <summary>
@@ -1556,19 +1574,6 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// 「添加到 → 新建播放列表…」: name a list, then put the ticked files in it.
-        ///
-        /// The dialog is the same one the section's empty state uses, with its own
-        /// words - the first draft of that dialog said 「新建播放列表…」 on the
-        /// rename path too, which is why the caption is now a parameter rather
-        /// than hard-coded.
-        /// </summary>
-        private void SelectionAddToNewPlaylist_Click(object sender, RoutedEventArgs e)
-        {
-            CreatePlaylistFromSelectionAsync().FireAndForget(OnException);
-        }
-
-        /// <summary>
         /// Names a new list and fills it with the ticked files.
         ///
         /// Refuses a name that is already taken, rather than merging: 「新建」 that
@@ -1582,32 +1587,10 @@ namespace mpv_winui.Domains.Playback
                 .Select(entry => entry.Path)
                 .ToList();
 
-            if (paths.Count == 0)
+            if (await CreatePlaylistFromPathsAsync(paths))
             {
-                return;
+                ClearSelectionTicks();
             }
-
-            var typed = await PromptForPlaylistNameAsync(
-                AppContext.AppLang.PlaylistCreate,
-                string.Empty,
-                candidate => _playlistStore.List().Any(
-                    list => string.Equals(list.Name, candidate, StringComparison.CurrentCultureIgnoreCase))
-                        ? AppContext.AppLang.PlaylistNameTaken
-                        : null);
-
-            if (typed is null)
-            {
-                return;
-            }
-
-            _playlistStore.Create(typed, paths);
-
-            BuildPlaylistRows();
-
-            // The selection has been spent - it became a list. Leaving every card
-            // ticked would let the next click put the same files in a second list
-            // by accident.
-            ClearSelectionTicks();
         }
 
         /// <summary>
@@ -1758,6 +1741,7 @@ namespace mpv_winui.Domains.Playback
             _libraryAll = entries;
             _libraryLoaded = true;
             ApplyLibraryFilter();
+            _ = RefreshRemoteLibraryAsync(generation);
 
             // Thumbnails after the cards, never before them: a grid that waits
             // for fifty disk reads before showing anything is slower to look at
@@ -1919,8 +1903,15 @@ namespace mpv_winui.Domains.Playback
         {
             IEnumerable<LibraryEntry> entries = _librarySection switch
             {
-                LibrarySectionMusic => _libraryAll.Where(e => MediaKinds.IsAudio(e.Path)),
-                LibrarySectionVideos => _libraryAll.Where(e => e.IsVideo),
+                // The source filter is applied to BOTH halves, so "one SMB source"
+                // really means that source's files and nothing else. Local is the
+                // other half of the same choice: "Local files" is the library as it
+                // was before any share existed, which is why it stays a first-class
+                // option rather than "all minus remote".
+                LibrarySectionMusic => LocalEntriesAfterSourceFilter(_libraryAll.Where(e => MediaKinds.IsAudio(e.Path)))
+                    .Concat(RemoteEntriesFor(RemoteMediaKinds.Music)),
+                LibrarySectionVideos => LocalEntriesAfterSourceFilter(_libraryAll.Where(e => e.IsVideo))
+                    .Concat(RemoteEntriesFor(RemoteMediaKinds.Video)),
                 LibrarySectionHome => _libraryAll,
                 // There is no playlist source yet. Saying so is better than
                 // inventing cards, which is what this section used to do.
@@ -2323,8 +2314,16 @@ namespace mpv_winui.Domains.Playback
                 "wasPlaying={0} withdrew={1} forceShow={2}",
                 _playbackActive, _withdrewToLibrary, _forceShowVideo));
 
+            // A WebDAV relay serves exactly one playback session. If this start is for
+            // a different file than the relay was created for, that session is over:
+            // close the socket and take its ephemeral URL out of mpv's recent list.
+            // Done before the dispatch below because the relay's own file must still be
+            // recognized as the relay's.
+            RetireRelayForStartedFile(_mediaPlayer.GetPropertyString("path"));
+
             DispatcherQueue.RunAsync(() =>
             {
+                CancelLyricTranscription();
                 _libraryIdleTimer.Stop();
                 PlayerControl.DismissQuickControls();
                 var wasPlaying = _playbackActive;
@@ -2379,6 +2378,8 @@ namespace mpv_winui.Domains.Playback
             {
                 if (args.IsIdle)
                 {
+                    CancelAutomaticMusicLookup();
+                    CancelLyricTranscription();
                     // Armed, not acted on: mpv reports idle during the tear-down
                     // between two files, and covering a running video with the
                     // library for 300ms on every track change is the bug this
@@ -2742,11 +2743,7 @@ namespace mpv_winui.Domains.Playback
 
             _albumTracks = [];
 
-            ArtistHost.Visibility = Visibility.Collapsed;
-
-            AlbumHost.Visibility = Visibility.Collapsed;
-
-            MotionBehaviors.Reset(AlbumHost);
+            HideLibraryDetail();
 
             // The rows of the list view go with them. They hold the entry objects the tick
             // lives on, and a container left populated outlives the page it described -
@@ -2760,6 +2757,10 @@ namespace mpv_winui.Domains.Playback
         {
             var wasVisible = _libraryVisible;
             _libraryVisible = visible;
+            if (visible && _playlistPanelOpen)
+            {
+                ClosePlaylistPanel(restoreFocus: false);
+            }
             RefreshStageSurfaces();
 
             // Every transition of the one flag that decides whether the picture or
@@ -2851,31 +2852,9 @@ namespace mpv_winui.Domains.Playback
 
             if (visible)
             {
-                // Restoring the place: the music page and the album/artist host are
-                // mutually exclusive surfaces over the library, and whichever one the
-                // user was reading comes back. Decided from the state, never from a flag
-                // beside the state - two records of one fact drift.
-                if (_openArtist is not null)
+                if (_albumOpened || _openArtist is not null)
                 {
-                    ArtistHost.Visibility = Visibility.Visible;
-
-                    LibraryHost.Visibility = Visibility.Collapsed;
-
-                    MotionBehaviors.Reset(AlbumHost);
-
-                    MotionBehaviors.FadeIn(AlbumHost);
-
-                    return;
-                }
-
-                if (_albumOpened)
-                {
-                    AlbumHost.Visibility = Visibility.Visible;
-
-                    LibraryHost.Visibility = Visibility.Collapsed;
-
-                    MotionBehaviors.FadeIn(AlbumHost);
-
+                    ShowLibraryDetail();
                     return;
                 }
 
@@ -2903,29 +2882,12 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
+            // Playback covers the detail while retaining its navigation state.
+            HideLibraryDetail();
+
             if (!wasVisible)
             {
                 LibraryHost.Visibility = Visibility.Collapsed;
-
-                // The browse overlays go with it, WITHOUT dropping the place.
-                //
-                // Reported: pressing play inside an artist did not reach the playing
-                // page - the pane went away and the bar started moving, over a page still
-                // showing the artist. Cause: AlbumHost is its own surface at ZIndex 3 and
-                // sits above both the library and the music page, so collapsing LibraryHost
-                // alone revealed the artist page instead of the picture.
-                //
-                // HideSurfacesOverLibrary is deliberately NOT used: it also clears
-                // _openArtist/_openAlbum/_albumTracks, which means "abandon where you were".
-                // Here the place has to survive, because the way back from the picture is a
-                // key that returns to what the user was reading.
-                if (ArtistHost.Visibility == Visibility.Visible
-                    || AlbumHost.Visibility == Visibility.Visible)
-                {
-                    ArtistHost.Visibility = Visibility.Collapsed;
-
-                    AlbumHost.Visibility = Visibility.Collapsed;
-                }
 
                 // Coming BACK to the picture has to put the music page back too, and nothing did.
                 // ShowMusicPageFor has exactly one caller -- the FileStarted handler -- so the

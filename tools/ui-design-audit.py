@@ -158,7 +158,8 @@ SETTINGS_NAV = [f"SettingsNav_{key}" for key in
 
 BOARDS["settings"]["assertions"] = (
     [("named_control", automation_id, None) for automation_id in SETTINGS_NAV]
-    + [("read_order", ("BreadcrumbSection", "ModifiedOnlySwitch"), None),
+    + [("read_order", ("BreadcrumbSection", "ScopeHint"), None),
+       ("absent", "ModifiedOnlySwitch", None),
        ("absent", "SettingsScopePicker", None), ("no_type_names", None, None)]
 )
 

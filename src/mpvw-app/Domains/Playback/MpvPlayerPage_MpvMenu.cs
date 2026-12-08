@@ -16,6 +16,8 @@ namespace mpv_winui.Domains.Playback
 
             AddOpenHeaderItems(flyout.Items);
 
+            AddDiscPlaybackItems(flyout.Items);
+
             if (items?.Count > 0)
             {
                 AddMenuDataItems(flyout.Items, items);
@@ -72,6 +74,25 @@ namespace mpv_winui.Domains.Playback
             var trackSub = new MenuFlyoutSubItem { Text = lang.MenuSectionTrack };
             AddItem(trackSub.Items, lang.MenuLoadSubtitle, "load-subtitle");
             target.Add(trackSub);
+        }
+
+        /// <summary>
+        /// The disc sections, rebuilt from live player state each time a menu is
+        /// shown so nothing can outlive the disc it describes.
+        ///
+        /// <para>Blu-ray only, and only while a disc is actually playing: for
+        /// anything else this adds nothing, which keeps a Matroska edition
+        /// meaning what it always meant.</para>
+        ///
+        /// <para>There is deliberately no "disc menu" entry. The installed core
+        /// does enter HDMV mode for <c>bd://menu</c>, but a title list plus
+        /// chapter list is not a disc menu and must not be presented as one; the
+        /// entry is enabled only when a disc with an actual on-screen menu has
+        /// been shown to be navigable, which no fixture available here does.</para>
+        /// </summary>
+        private void AddDiscPlaybackItems(IList<MenuFlyoutItemBase> target)
+        {
+            AddBluRayMenuItems(target);
         }
 
         private void AddItem(IList<MenuFlyoutItemBase> target, string text, string tag)

@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using mpv_winui.Domains.MpvConf;
 using mpv_winui.Domains.Settings.Controls;
@@ -12,20 +11,18 @@ namespace mpv_winui.Domains.Settings;
 
 public sealed partial class SettingsPage
 {
-    private bool _scopeReady;
-
     private IEnumerable<Option> ScopedSettings() => Settings;
 
     private string ScopeCategoryKey(Option option)
     {
         if (_layout.FindSection(option.SectionId ?? string.Empty) is { } custom)
         {
-            return custom.CategoryKey;
+            return SettingDescriptor.BrowseCategoryKey(custom.CategoryKey);
         }
 
-        if (option.Descriptor?.BasicCategory is { } basic)
+        if (option.Descriptor?.CategoryOverride is { } category)
         {
-            return basic;
+            return SettingDescriptor.BrowseCategoryKey(category);
         }
 
         var index = Categories.IndexOf(option.Category);
@@ -33,8 +30,8 @@ public sealed partial class SettingsPage
             string.Equals(SettingsSections.CategoryCaptionFor(candidate), option.Category, StringComparison.Ordinal));
         return key switch
         {
-            "input" or "osd" => "window",
-            "network" => "playback",
+            "program" or "window" or "input" => "desktop",
+            "screenshot" => "video",
             null => "tools",
             _ => key,
         };
@@ -51,7 +48,7 @@ public sealed partial class SettingsPage
 
         return key switch
         {
-            "program" => lang.SettingsBasicGeneral,
+            "desktop" => lang.SettingsDesktopCategory,
             "audio" => lang.SettingsBasicAudio,
             "video" => lang.SettingsBasicVideo,
             "subtitles" => lang.SettingsCategorySubtitles,
@@ -68,9 +65,9 @@ public sealed partial class SettingsPage
         }
 
         var represented = ScopedSettings().Select(ScopeCategoryKey).ToHashSet(StringComparer.Ordinal);
-        var order = _layout.CategoryOrder.Concat(SettingDescriptor.BasicCategories)
+        var order = _layout.CategoryOrder.Concat(SettingDescriptor.BrowseCategoryOrder)
             .Concat(_layout.CustomCategories.Select(category => category.Id));
-        return order.Distinct(StringComparer.Ordinal)
+        return order.Select(SettingDescriptor.BrowseCategoryKey).Distinct(StringComparer.Ordinal)
             .Where(key => represented.Contains(key) && !_layout.HiddenCategories.Contains(key))
             .Select(key => (key, ScopeCategoryCaption(key)));
     }
@@ -81,8 +78,8 @@ public sealed partial class SettingsPage
     private List<Option> CurrentCategoryRows() => ScopedSettings()
         .Where(option => ScopeCategoryKey(option) == CurrentCategoryKey)
         .GroupBy(BrowseSectionCaption)
-        .OrderBy(group => CurrentCategoryKey == "program" && _layout.SectionOrder.Count == 0
-            && group.Key == AppContext.AppLang.SectionLibraryFolders ? 0 : 1)
+        .OrderBy(group => CurrentCategoryKey == "desktop" && _layout.SectionOrder.Count == 0
+            ? DesktopSectionOrder(group.First()) : 1)
         .SelectMany(group => group).ToList();
 
     private string? BrowseSectionCaption(Option option)
@@ -96,7 +93,56 @@ public sealed partial class SettingsPage
         }
 
         var lang = AppContext.AppLang;
-        return option.Descriptor?.BasicCategory switch
+        if (option.Type == OptionType.Components) return lang.SectionComponents;
+        if (ScopeCategoryKey(option) == "subtitles" && option.SectionId == "SectionSubtitlePosition")
+            return lang.SectionSubtitlePosition;
+        if (option.SectionId == "SectionScreenshotLocation")
+        {
+            return lang.SettingsGroupScreenshotLocation;
+        }
+        if (option.SectionId == "SectionScreenshotQuality")
+        {
+            return lang.SettingsGroupScreenshotQuality;
+        }
+        if (ScopeCategoryKey(option) == "network")
+        {
+            return SettingsBrowsePages.GroupOverride("network", option.Key, option.SectionId) switch
+            {
+                "cache" => lang.SectionGenStreamCache,
+                "http" => lang.SectionNetworkHttp,
+                "connection" => lang.SectionNetworkCurl,
+                "stream" => lang.SectionGenStreamNetwork,
+                _ => option.Section,
+            };
+        }
+        // Checked before the advanced early-return below so the leaf keeps its own name.
+        if (ScopeCategoryKey(option) == "video"
+            && SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId)
+                == SettingsBrowsePages.VideoFiltersShadersGroup)
+        {
+            return lang.SettingsFiltersShadersSection;
+        }
+        if (IsAdvancedBrowseRow(option))
+        {
+            return option.Section;
+        }
+
+        if (ScopeCategoryKey(option) == "desktop")
+        {
+            if (option.Key is "CurrentLanguage" or "CheckForUpdates") return lang.SettingsApplicationSection;
+            if (SettingsBrowsePages.GroupOverride("desktop", option.Key, option.SectionId) == "appearance")
+                return lang.SectionPlayerAppearance;
+            if (option.Key == "InputIme") return lang.SectionGenInputBehavior;
+            return option.SectionId switch
+            {
+                "SectionLibraryFolders" => lang.SectionLibraryFolders,
+                "SectionPlayerAppearance" => lang.SectionPlayerAppearance,
+                "SectionProgramLanguageLog" => lang.SettingsApplicationSection,
+                _ => option.Section,
+            };
+        }
+
+        return option.Descriptor?.CategoryOverride switch
         {
             "program" when option.SectionId == "SectionLibraryFolders" => option.Section,
             "program" => lang.SettingsApplicationSection,
@@ -105,24 +151,66 @@ public sealed partial class SettingsPage
             "playback" when option.Key == "Speed" => lang.SectionPlayback,
             "playback" => lang.SettingsPlaybackOrderSection,
             "video" when option.Key == "Hwdec" => lang.SectionVideoDecode,
-            "video" when option.Key is "GlslShaders" or "GlslShadersAppend" => lang.SectionVideoFilters,
+            // The rows keep their own stable sections; the leaf itself is this browse group.
+            "video" when SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId)
+                == SettingsBrowsePages.VideoFiltersShadersGroup => lang.SettingsFiltersShadersSection,
+            "video" when option.Key == "Mpv_video_crop" => lang.SectionVideoGeometry,
             "video" => lang.SectionVideoImage,
             "audio" when option.Key is "AudioDelay" or "AudioPitchCorrection" or "Replaygain" => lang.SettingsAudioSyncSection,
             "audio" => lang.SectionAudioOutput,
-            "subtitles" when option.Key == "SubDelay" => lang.SettingsSubtitleSyncSection,
+            "subtitles" when option.Key is "SubDelay" or "Mpv_sub_speed" => lang.SettingsSubtitleSyncSection,
             "subtitles" when option.Key is "SubtitleLanguage" or "SubAuto" or "SubFilePaths" => lang.SectionSubtitleBehavior,
             "subtitles" => lang.SectionSubtitleStyle,
             "window" when option.Key == "ControlBarLayout" => lang.SettingsPlaybackControlsSection,
             "window" when option.Key is "AlwaysOnTop" or "WindowStartMaximized" or "WindowRememberSize" or "StartFullscreen" => lang.SectionWindowBehavior,
+            "window" when option.Key == "InputIme" => lang.SectionGenInputBehavior,
+            "osd" when option.Key == "TestOsdMessage" => lang.SectionOsdBehavior,
             "window" => lang.SectionPlayerAppearance,
-            "shortcuts" => BasicShortcutSection(option.Section),
-            "tools" when option.Key == "EnableDebugLog" => lang.SettingsDiagnosticsSection,
+            "shortcuts" => BrowseShortcutSection(option.Section),
+            "tools" when option.Key is "EnableDebugLog" or "TestMpvCommandLog" => lang.SettingsDiagnosticsSection,
             "tools" => lang.SectionProgramConfig,
             _ => option.Section,
         };
     }
 
-    private static string BasicShortcutSection(string? section)
+    private string? BrowseContentGroupCaption(Option option)
+    {
+        if (HasCustomBrowseSection(option)) return option.Section;
+        var lang = AppContext.AppLang;
+
+        // The 滤镜与着色器 leaf holds two content groups under one title, the
+        // way the network groups divide cache, HTTP and connection: the RTX
+        // rows under the NVIDIA section's caption and the shader chain under
+        // the shader section's. Both keep their own stable section id, so a
+        // stored layout still addresses them, and each row appears once.
+        if (CurrentCategoryKey == "video"
+            && SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId)
+                == SettingsBrowsePages.VideoFiltersShadersGroup)
+        {
+            return NvidiaEnhanceKeys.Contains(option.Key)
+                ? lang.SectionVideoFilters
+                : lang.SectionGpuShaders;
+        }
+
+        if (SettingsBrowsePages.GroupOverride(CurrentCategoryKey, option.Key, option.SectionId) == "appearance")
+        {
+            return option.Key is "ControlBarLayout" or "PlayerStyle"
+                ? lang.SettingsPlaybackControlsSection : lang.SettingsAppearanceGroup;
+        }
+        if (CurrentCategoryKey == "network")
+        {
+            return SettingsBrowsePages.GroupOverride("network", option.Key, option.SectionId) switch
+            {
+                "cache" => option.Key.StartsWith("Demuxer", StringComparison.Ordinal)
+                    || option.Key is "Mpv_demuxer_seekable_cache" or "Mpv_stream_buffer_size"
+                        ? lang.SectionDemuxerBuffering : lang.SectionCache,
+                _ => BrowseSectionCaption(option),
+            };
+        }
+        return option.Section;
+    }
+
+    private static string BrowseShortcutSection(string? section)
     {
         var lang = AppContext.AppLang;
         if (section == lang.ShortcutSectionPlayback || section == lang.ShortcutSectionNavigation
@@ -136,71 +224,33 @@ public sealed partial class SettingsPage
             : lang.ShortcutSectionTools;
     }
 
-    private IEnumerable<Option> ApplyModifiedFilter(IEnumerable<Option> rows)
-    {
-        if (ModifiedOnlySwitch.IsOn)
-        {
-            return rows.Where(option => option.IsVisible && IsModified(option));
-        }
-        return rows;
-    }
-
-    private static bool IsModified(Option option)
-    {
-        if (option.KeyCaptureEditable && option.KeyCaptureDefault is { } original)
-        {
-            return !string.Equals(option.Getter?.Invoke()?.ToString(), original, StringComparison.Ordinal);
-        }
-
-        return AppContext.AppSetting.IsModified(option.Key);
-    }
-
-    private void OnSettingCommitted(Option option)
-    {
-        if (ModifiedOnlySwitch.IsOn && !_customizeMode)
-        {
-            DispatcherQueue.TryEnqueue(UpdateOptions);
-        }
-    }
-
     private void ApplyScopeLabels()
     {
         var lang = AppContext.AppLang;
-        ModifiedOnlySwitch.OnContent = lang.SettingsModifiedOnly;
-        ModifiedOnlySwitch.OffContent = lang.SettingsModifiedOnly;
-        AutomationProperties.SetName(ModifiedOnlySwitch, lang.SettingsModifiedOnly);
-        ToolTipService.SetToolTip(ModifiedOnlySwitch, lang.SettingsModifiedOnly);
-        AdvancedSettingsExpander.Header = lang.SettingsAdvancedMpv;
         ResetButton.Content = lang.Reset;
         ToolTipService.SetToolTip(ResetButton, lang.ResetCurrentCategory);
-        ScopeHint.Text = lang.SettingsDefaultsScopeHint;
+
         SettingsEmpty.Text = lang.SettingsNoMatchingOptions;
     }
 
-    private Visibility AdvancedRowsVisibility(bool expanded) =>
-        expanded ? Visibility.Visible : Visibility.Collapsed;
+    internal void ShowPlaybackDefaults() => ShowBrowseLocation("playback");
 
-    private void ModifiedOnly_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_scopeReady)
-        {
-            UpdateOptions();
-        }
-    }
+    internal void ShowComponentCenter() => ShowBrowseLocation("tools", "ComponentCenter");
 
-    internal void ShowPlaybackDefaults()
+    private void ShowBrowseLocation(string category, string? section = null)
     {
-        _selectedSection = null;
         _searchDebounceTimer.Stop();
+        _pendingSearchQuery = string.Empty;
         if (SearchBox is { } search)
         {
             search.Text = string.Empty;
             search.IsSuggestionListOpen = false;
         }
 
-        ModifiedOnlySwitch.IsOn = false;
         CategoryNav.SelectedItem = CategoryNav.MenuItems.OfType<NavigationViewItem>()
-            .FirstOrDefault(item => Equals(item.Tag, "playback")) ?? CategoryNav.SelectedItem;
+            .FirstOrDefault(item => Equals(item.Tag, category)) ?? CategoryNav.SelectedItem;
+        _selectedSection = section;
+        _browsingAdvanced = false;
         UpdateOptions();
     }
 
@@ -227,9 +277,13 @@ public sealed partial class SettingsPage
             menu.Items.Add(item);
         }
 
-        if (_selectedSection is { } section)
+        if (SettingsBrowsePages.Find(BrowsePages(), _selectedSection) is { } page)
         {
-            Add($"{lang.Reset} {section}", rows.Where(o => o.Section == section), section);
+            Add($"{lang.Reset} {page.Caption}", rows.Where(o => page.Keys.Contains(o.Key)), page.Caption);
+        }
+        else if (_browsingAdvanced)
+        {
+            Add($"{lang.Reset} {lang.AdvancedSettings}", rows.Where(IsAdvancedBrowseRow), lang.AdvancedSettings);
         }
         else
         {
@@ -244,6 +298,10 @@ public sealed partial class SettingsPage
     private static bool CanResetOption(Option option) =>
         option.KeyCaptureEditable && option.KeyCaptureReset is not null
         || AppContext.AppSetting.IsStoredProperty(option.Key) && !IsOverriddenByConfigFile(option.Key);
+
+    private static bool HasChangedShortcut(Option option) =>
+        option.KeyCaptureEditable && option.KeyCaptureDefault is { } original
+        && !string.Equals(option.Getter?.Invoke()?.ToString(), original, StringComparison.Ordinal);
 
     private async System.Threading.Tasks.Task ResetOptionsAsync(List<Option> options, string label)
     {
@@ -267,7 +325,7 @@ public sealed partial class SettingsPage
             var resettable = options.Where(CanResetOption).ToList();
             var keys = resettable.Where(option => !option.KeyCaptureEditable)
                 .Select(option => option.Key).ToHashSet(StringComparer.Ordinal);
-            foreach (var shortcut in resettable.Where(option => option.KeyCaptureEditable && IsModified(option)))
+            foreach (var shortcut in resettable.Where(HasChangedShortcut))
             {
                 shortcut.KeyCaptureReset?.Invoke(shortcut);
             }
@@ -286,7 +344,7 @@ public sealed partial class SettingsPage
     private void ShowScopedOptions(List<Option> options)
     {
         OptionsControl.OptionList = options;
-        SettingsEmpty.Visibility = options.Any(o => o.IsVisible) || AdvancedSettingsExpander.Visibility == Visibility.Visible
+        SettingsEmpty.Visibility = options.Any(o => o.IsVisible)
             ? Visibility.Collapsed : Visibility.Visible;
     }
 }

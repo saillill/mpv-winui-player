@@ -89,7 +89,9 @@ UNMAPPED_OK = {
     # option for "the folders my libraries scan" - it is the app's own index, and
     # writing it into mpv.conf would mean nothing to mpv.
     "VideoLibraryFolders", "MusicLibraryFolders",
-    "ThemeType", "BackdropType",
+    # Music lookup uses app-side service preferences, independent of libmpv.
+    "MusicAutoLookup", "MusicMetadataSources", "MusicFingerprintTool",
+    "ThemeType", "BackdropType", "AccentColorMode", "AccentColor",
     "UiFont", "ThemeRecentColors", "ControlBarLayout", "ControlBarHiddenIcons",
     "ControlBarHiddenIconsClassic", "ControlBarHiddenIconsModernX",
     "CurrentLanguage", "WindowRememberSize", "WindowPositionAndSize", "WindowStartMaximized",

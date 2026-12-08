@@ -4,49 +4,23 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:mpv_winui.Domains.Settings.Controls"
+    xmlns:sc="using:CommunityToolkit.WinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid
-        VerticalAlignment="Center"
-        Background="Transparent">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <Grid
-            Grid.Row="0"
-            Background="Transparent"
-            Tapped="OnHeaderTapped">
-            <StackPanel
-                HorizontalAlignment="Right"
-                Orientation="Horizontal"
-                VerticalAlignment="Center"
-                Spacing="{StaticResource MpvSpaceS}">
-                <Border
-                    x:Name="ColorSwatch"
-                    Width="32"
-                    Height="32"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Center"
-                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    AutomationProperties.Name="ColorSwatch" />
-                <FontIcon
-                    x:Name="ExpandIcon"
-                    FontSize="12"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Glyph="&#xE70D;" />
-            </StackPanel>
-        </Grid>
-        <StackPanel
-            x:Name="ExpandedPanel"
-            Grid.Row="1"
-            Margin="0,12,0,0"
-            Spacing="{StaticResource MpvSpaceS}"
-            Visibility="Collapsed">
+    <sc:SettingsExpander x:Name="ColorExpander" HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch" IsExpanded="False">
+        <sc:SettingsExpander.Resources>
+            <x:Double x:Key="SettingsCardMinHeight">64</x:Double>
+        </sc:SettingsExpander.Resources>
+        <sc:SettingsExpander.Content>
+            <Border x:Name="ColorSwatch" Width="32" Height="32" CornerRadius="4"
+                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" />
+        </sc:SettingsExpander.Content>
+        <sc:SettingsExpander.Items>
+            <sc:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="{StaticResource MpvSpaceS}" HorizontalAlignment="Left">
             <TextBlock
                 x:Name="RecentLabel"
                 FontWeight="SemiBold"
@@ -69,6 +43,8 @@
                 HorizontalAlignment="Right"
                 Click="OnCustomClick"
                 Content="Custom color" />
-        </StackPanel>
-    </Grid>
+                </StackPanel>
+            </sc:SettingsCard>
+        </sc:SettingsExpander.Items>
+    </sc:SettingsExpander>
 </local:OptionControlBase>

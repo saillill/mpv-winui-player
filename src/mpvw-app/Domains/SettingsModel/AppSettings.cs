@@ -30,19 +30,13 @@ namespace mpv_winui.Domains.SettingsModel
         /// <summary>Flushes pending in-memory settings to the backend (used on app exit).</summary>
         public void Flush() => _settingsCache?.Flush();
 
-        private AppSettings(IDataSetting values) => _dataSetting = values;
-
-        private static readonly AppSettings Defaults = new(new DefaultValues());
-        private static readonly Dictionary<string, PropertyInfo> StoredProperties = typeof(AppSettings)
+        private static readonly HashSet<string> StoredProperties = typeof(AppSettings)
             .GetProperties(BindingFlags.Instance | BindingFlags.Public)
             .Where(property => property.CanRead && property.CanWrite)
-            .ToDictionary(property => property.Name, StringComparer.Ordinal);
+            .Select(property => property.Name)
+            .ToHashSet(StringComparer.Ordinal);
 
-        internal bool IsStoredProperty(string key) => StoredProperties.ContainsKey(key);
-
-        internal bool IsModified(string key) =>
-            StoredProperties.TryGetValue(key, out var property)
-            && !Equals(property.GetValue(this), property.GetValue(Defaults));
+        internal bool IsStoredProperty(string key) => StoredProperties.Contains(key);
 
         internal void ImportSettings(IReadOnlyDictionary<string, object> values)
         {
@@ -54,16 +48,6 @@ namespace mpv_winui.Domains.SettingsModel
                 }
             }
             Flush();
-        }
-
-        private sealed class DefaultValues : IDataSetting
-        {
-            public T GetValue<T>(string key, T defaultValue) => defaultValue;
-            public bool SetValue<T>(string key, T value) => false;
-            public void ResetAll() { }
-            public void ResetKeys(IEnumerable<string> keys) { }
-            public IReadOnlyDictionary<string, object> ExportAll() => new Dictionary<string, object>();
-            public void ImportAll(IReadOnlyDictionary<string, object> values) { }
         }
 
         /// <summary>
@@ -277,6 +261,18 @@ namespace mpv_winui.Domains.SettingsModel
         {
             get => _dataSetting.GetValue(nameof(ThemeType), ThemeType_Auto);
             set => _dataSetting.SetValue(nameof(ThemeType), value);
+        }
+
+        public string AccentColorMode
+        {
+            get => _dataSetting.GetValue(nameof(AccentColorMode), "system");
+            set => _dataSetting.SetValue(nameof(AccentColorMode), value);
+        }
+
+        public string AccentColor
+        {
+            get => _dataSetting.GetValue(nameof(AccentColor), "#0078D4");
+            set => _dataSetting.SetValue(nameof(AccentColor), value);
         }
 
         public const string BackdropType_Acrylic = ThemeKeys.BackdropType_Acrylic;

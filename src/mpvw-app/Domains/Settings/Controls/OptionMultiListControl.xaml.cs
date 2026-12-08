@@ -167,6 +167,5 @@ public sealed partial class OptionMultiListControl : OptionControlBase
 
         var separator = Setting?.ListSeparator ?? ';';
         Setting?.Setter?.Invoke(string.Join(separator, values));
-        Setting?.NotifyChanged();
     }
 }

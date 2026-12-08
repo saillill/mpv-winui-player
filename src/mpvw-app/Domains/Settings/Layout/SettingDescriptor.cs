@@ -5,36 +5,35 @@ namespace mpv_winui.Domains.Settings.Layout;
 
 internal enum SettingDestination
 {
-    CommonCard,
-    AdvancedCard,
-    CurrentPlayback,
+    SettingsPage,
     ConfigurationFile,
     Compatibility,
 }
 
-internal sealed record SettingDescriptor(string Key, string? BasicCategory, string? MpvName)
+internal sealed record SettingDescriptor(string Key, string? CategoryOverride, string? MpvName)
 {
-    internal bool IsBasic => Destination == SettingDestination.CommonCard;
+    internal SettingDestination Destination => Key switch
+    {
+        "TestSignal" => SettingDestination.Compatibility,
+        _ when Key.StartsWith("Mpv_", StringComparison.Ordinal) && CategoryOverride is null
+            => SettingDestination.ConfigurationFile,
+        _ => SettingDestination.SettingsPage,
+    };
 
-    internal SettingDestination Destination => BasicCategory is not null
-        ? SettingDestination.CommonCard
-        : Key.StartsWith("Mpv_", StringComparison.Ordinal)
-            ? SettingDestination.ConfigurationFile
-            : Key == "TestSignal"
-                ? SettingDestination.Compatibility
-                : SettingDestination.AdvancedCard;
+    internal bool IsGraphical => Destination == SettingDestination.SettingsPage;
 
-    internal bool IsGraphical => Destination is SettingDestination.CommonCard or SettingDestination.AdvancedCard;
+    internal static readonly string[] BrowseCategoryOrder =
+        ["desktop", "playback", "video", "audio", "subtitles", "osd", "network", "shortcuts", "tools"];
 
-    internal static readonly string[] BasicCategories =
-        ["program", "playback", "video", "audio", "subtitles", "window", "shortcuts", "tools"];
+    // Keep persisted source category IDs intact; merge only the browse projection.
+    internal static string BrowseCategoryKey(string key) => key is "program" or "window" or "input" ? "desktop" : key;
 
     internal static SettingDescriptor Describe(string key, string? mpvName) =>
         new(key, key.StartsWith("Shortcut:", StringComparison.Ordinal)
             ? "shortcuts"
-            : BasicKeys.GetValueOrDefault(key), mpvName);
+            : CategoryOverrides.GetValueOrDefault(key), mpvName);
 
-    private static readonly Dictionary<string, string> BasicKeys = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> CategoryOverrides = new(StringComparer.Ordinal)
     {
         ["CurrentLanguage"] = "program",
         ["CheckForUpdates"] = "program",
@@ -70,12 +69,14 @@ internal sealed record SettingDescriptor(string Key, string? BasicCategory, stri
         ["SubColor"] = "subtitles",
         ["SubPos"] = "subtitles",
         ["SubDelay"] = "subtitles",
-        ["OsdLevel"] = "window",
-        ["OsdDuration"] = "window",
-        ["OsdFontSize"] = "window",
+        ["OsdLevel"] = "osd",
+        ["OsdDuration"] = "osd",
+        ["OsdFontSize"] = "osd",
         ["ThemeType"] = "window",
         ["BackdropType"] = "window",
         ["UiFont"] = "window",
+        ["AccentColorMode"] = "window",
+        ["AccentColor"] = "window",
         ["ControlBarLayout"] = "window",
         ["PlayerStyle"] = "window",
         ["AlwaysOnTop"] = "window",
@@ -84,10 +85,15 @@ internal sealed record SettingDescriptor(string Key, string? BasicCategory, stri
         ["WindowStartMaximized"] = "window",
         ["FileAssociationCheckList"] = "program",
         ["ActionUnassociateFiles"] = "program",
+        ["ComponentCenter"] = "tools",
         ["ActionOpenMpvConf"] = "tools",
         ["ActionImportConfig"] = "tools",
         ["ActionExportConfig"] = "tools",
         ["EnableDebugLog"] = "tools",
+        ["InputIpcServer"] = "tools",
+        ["TestMpvCommandLog"] = "tools",
+        ["InputIme"] = "window",
+        ["TestOsdMessage"] = "osd",
         ["StartFullscreen"] = "window",
         ["SubFilePaths"] = "subtitles",
         ["SubOutlineColor"] = "subtitles",
@@ -95,5 +101,18 @@ internal sealed record SettingDescriptor(string Key, string? BasicCategory, stri
         ["GlslShaders"] = "video",
         ["GlslShadersAppend"] = "video",
         ["PictureGamma"] = "video",
+        ["Mpv_video_crop"] = "video",
+        ["Mpv_sub_border_style"] = "subtitles",
+        ["Mpv_sub_speed"] = "subtitles",
+        ["Mpv_cookies"] = "network",
+        ["Mpv_curl_enabled"] = "network",
+        ["Mpv_curl_http_version"] = "network",
+        ["Mpv_hls_bitrate"] = "network",
+        ["Mpv_rtsp_transport"] = "network",
+        ["Mpv_stream_buffer_size"] = "network",
+        ["Mpv_tls_ca_file"] = "network",
+        ["Mpv_tls_cert_file"] = "network",
+        ["Mpv_tls_key_file"] = "network",
+        ["Mpv_demuxer_seekable_cache"] = "network",
     };
 }

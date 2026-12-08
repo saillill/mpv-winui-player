@@ -1702,9 +1702,11 @@ public sealed partial class SettingsPage
                 Category = catSync,
                 Section = secSync,
                 Description = lang.SchemaDesc_Mpv_autosync,
-                Type = OptionType.Boolean,
-                Getter = () => AppContext.AppSetting.Mpv_autosync,
-                Setter = v => ApplyMpv(nameof(AppContext.AppSetting.Mpv_autosync), AppContext.AppSetting.Mpv_autosync = (bool)v!),
+                Type = OptionType.Integer,
+                Min = 0,
+                Max = 10000,
+                Getter = () => (double)AppContext.AppSetting.Mpv_autosync,
+                Setter = v => ApplyMpv(nameof(AppContext.AppSetting.Mpv_autosync), AppContext.AppSetting.Mpv_autosync = Convert.ToInt32(v)),
             });
             list.Add(new Option
             {
@@ -4704,6 +4706,8 @@ public sealed partial class SettingsPage
                 Section = secSubtitlesSource,
                 Description = lang.SchemaDesc_Mpv_sub_speed,
                 Type = OptionType.Double,
+                Min = 0.1,
+                Max = 10.0,
                 Getter = () => AppContext.AppSetting.Mpv_sub_speed,
                 Setter = v => ApplyMpv(nameof(AppContext.AppSetting.Mpv_sub_speed), AppContext.AppSetting.Mpv_sub_speed = (double)v!),
             });
@@ -5547,6 +5551,10 @@ public sealed partial class SettingsPage
                 return new OptionText(lang.SettingsAbLoopB, lang.SettingsHelpAbLoopB);
             case nameof(AppContext.AppSetting.AbLoopCount):
                 return new OptionText(lang.SettingsAbLoopCount, lang.SettingsHelpAbLoopCount);
+            case nameof(AppContext.AppSetting.AccentColor):
+                return new OptionText(lang.SettingsAccentColor, lang.SettingsHelpAccentColor);
+            case nameof(AppContext.AppSetting.AccentColorMode):
+                return new OptionText(lang.SettingsAccentColorMode, null);
             case nameof(AppContext.AppSetting.AdLavcDownmix):
                 return new OptionText(lang.SettingsAdLavcDownmix, lang.SettingsHelpAdLavcDownmix);
             case nameof(AppContext.AppSetting.AlwaysOnTop):

@@ -24,6 +24,33 @@ namespace mpv_winui
 
         /// <summary>由播放页在 mpv 初始化后挂接，用于把设置即时下发到 mpv。</summary>
         public static Action<string>? RunMpvCommand { get; set; }
+        public static Func<IReadOnlyList<string>>? GetMpvShaderPaths { get; set; }
+        public static Func<IReadOnlyList<string>, Task<bool>>? SetMpvShaderPaths { get; set; }
+        public static Func<string, string?>? GetMpvProperty { get; set; }
+        public static Domains.Components.ComponentRuntime Components { get; } = new();
+
+        private static readonly Lazy<Domains.Library.Online.MusicLookupService> OnlineMusic = new(() =>
+        {
+            var client = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+            }) { Timeout = TimeSpan.FromSeconds(9) };
+            var version = typeof(AppContext).Assembly.GetName().Version?.ToString(3) ?? "1.0";
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(
+                $"mpvw/{version} (https://github.com/saillill/mpv-winui-player)");
+            return new Domains.Library.Online.MusicLookupService(client,
+                AppData.Current.ResolveLocalData("music-lookup"), Platform.AppModel.MusicServiceCredentials.ReadLastFmKey);
+        });
+
+        internal static Domains.Library.Online.MusicLookupService MusicLookup => OnlineMusic.Value;
+
+        private static readonly Lazy<Domains.Library.Online.MusicRecognitionService> Recognition = new(() =>
+            new Domains.Library.Online.MusicRecognitionService(new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler
+            {
+                AllowAutoRedirect = false,
+            })));
+
+        internal static Domains.Library.Online.MusicRecognitionService MusicRecognition => Recognition.Value;
 
         /// <summary>由播放页挂接，日志级别切换时同步 mpv 的 log 请求级别。</summary>
         public static Action<string>? SetMpvLogLevel { get; set; }

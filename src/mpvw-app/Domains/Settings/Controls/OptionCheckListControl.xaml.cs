@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using mpv_winui.Infrastructure.Common.View;
-using mpv_winui.Infrastructure.Motion;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +9,6 @@ namespace mpv_winui.Domains.Settings.Controls;
 
 public sealed partial class OptionCheckListControl : OptionControlBase
 {
-    private bool _expanded;
 
     public OptionCheckListControl()
     {
@@ -24,6 +22,11 @@ public sealed partial class OptionCheckListControl : OptionControlBase
             return;
         }
 
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CardExpander, newValue.Label);
+        ToolTipService.SetToolTip(CardExpander, newValue.Label);
+        HeaderIcon.Glyph = newValue.Key is "VideoLibraryFolders" or "MusicLibraryFolders" ? "\uE8B7" : "\uE8E5";
+        CardExpander.Header = newValue.Label;
+        CardExpander.Description = newValue.CardDescription ?? string.Empty;
         ApplyButton.Content = newValue.CheckApplyLabel ?? mpv_winui.AppContext.AppLang.Apply;
         ApplyButton.Visibility = newValue.CheckApplyHandler is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateStatus();
@@ -36,33 +39,9 @@ public sealed partial class OptionCheckListControl : OptionControlBase
         ApplyEnabledState();
     }
 
-    /// <summary>
-    /// Reflects the row's enabled state on the parts the user can interact with.
-    ///
-    /// <para>This control was the only option row that never applied
-    /// <c>IsEnabled</c> to anything: every other control disables its own input,
-    /// so a disabled row of theirs looks disabled. This card stayed fully
-    /// painted while <see cref="OnCardTapped"/> silently returned on the same
-    /// flag, which is the worst of both -- a card that swallows every click and
-    /// never says why. The guard and the appearance now come from one
-    /// place.</para>
-    /// </summary>
     private void ApplyEnabledState()
     {
-        var enabled = Setting?.IsEnabled ?? true;
-
-        // The boxes rather than their containers: CheckItemsControl is a
-        // StackPanel, and a Panel has no IsEnabled for children to inherit, so
-        // disabling it would have silently done nothing.
-        foreach (var box in _boxes)
-        {
-            box.IsEnabled = enabled;
-        }
-
-        ApplyButton.IsEnabled = enabled;
-        // The chevron is the card's only affordance, so dimming it is what says
-        // "this does not open" before the click is wasted.
-        ExpandIcon.Opacity = enabled ? 1.0 : 0.4;
+        CardExpander.IsEnabled = Setting?.IsEnabled ?? true;
     }
 
     /// <summary>The boxes currently on screen, so their enabled state can be set
@@ -86,58 +65,6 @@ public sealed partial class OptionCheckListControl : OptionControlBase
             : Visibility.Visible;
     }
 
-    /// <summary>The whole card toggles the panel, matching the layout cards.</summary>
-    private void OnCardTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
-    {
-        if (Setting?.IsEnabled == false)
-        {
-            return;
-        }
-
-        // Clicks inside the expanded panel (checkboxes, Apply) must not
-        // collapse the card again.
-        if (e.OriginalSource is Microsoft.UI.Xaml.DependencyObject source
-            && IsDescendantOf(source, ExpandedPanel))
-        {
-            return;
-        }
-
-        _expanded = !_expanded;
-        ExpandIcon.Glyph = _expanded ? "\uE70E" : "\uE70D";
-
-        if (_expanded)
-        {
-            ExpandedPanel.Visibility = Visibility.Visible;
-            MotionBehaviors.RowReveal(ExpandedPanel);
-        }
-        else
-        {
-            // Collapse only once the exit has played, so the panel does not
-            // disappear from under a running animation.
-            MotionBehaviors.RowCollapse(ExpandedPanel, completed: () =>
-            {
-                if (!_expanded)
-                {
-                    ExpandedPanel.Visibility = Visibility.Collapsed;
-                    MotionBehaviors.Reset(ExpandedPanel);
-                }
-            });
-        }
-    }
-
-    private static bool IsDescendantOf(Microsoft.UI.Xaml.DependencyObject? node, Microsoft.UI.Xaml.DependencyObject? ancestor)
-    {
-        while (node is not null)
-        {
-            if (ReferenceEquals(node, ancestor))
-            {
-                return true;
-            }
-            node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node);
-        }
-        return false;
-    }
-
     private void BuildCheckList()
     {
         CheckItemsControl.Children.Clear();
@@ -145,6 +72,11 @@ public sealed partial class OptionCheckListControl : OptionControlBase
         var items = Setting?.CheckItemsProvider?.Invoke()
             ?? Setting?.CheckItems
             ?? [];
+        if (Setting?.Key is "VideoLibraryFolders" or "MusicLibraryFolders")
+        {
+            BuildFolderList(items);
+            return;
+        }
         if (items.Count == 0)
         {
             return;
@@ -191,6 +123,41 @@ public sealed partial class OptionCheckListControl : OptionControlBase
             box.Unchecked += OnItemChecked;
             groupWrap.Items.Add(box);
             _boxes.Add(box);
+        }
+    }
+
+    private void BuildFolderList(IList<OptionCheckItem> items)
+    {
+        if (items.Count == 0)
+        {
+            CheckItemsControl.Children.Add(new TextBlock
+            {
+                Text = AppContext.AppLang.SettingsLibraryFoldersNone,
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        foreach (var item in items)
+        {
+            var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 4, 0, 4) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(new TextBlock { Text = item.Label, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            var remove = new Button
+            {
+                Content = new FontIcon { Glyph = "\uE711", FontSize = 14 },
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var name = $"{AppContext.AppLang.SettingsRemoveFolder}: {item.Label}";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, name);
+            ToolTipService.SetToolTip(remove, AppContext.AppLang.SettingsRemoveFolder);
+            Grid.SetColumn(remove, 1);
+            remove.Click += (_, _) =>
+            {
+                Setting?.CheckChanged?.Invoke(Setting, item.Value, false, item.Target);
+                BuildCheckList();
+            };
+            row.Children.Add(remove);
+            CheckItemsControl.Children.Add(row);
         }
     }
 

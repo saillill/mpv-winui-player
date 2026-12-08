@@ -214,6 +214,7 @@ namespace winrt::mpv_winrt::implementation
 
     MpvPlayer::~MpvPlayer()
     {
+        std::lock_guard shaderLock(m_shaderMutex);
         if (m_mpv)
         {
             StopEventThread();
@@ -240,6 +241,7 @@ namespace winrt::mpv_winrt::implementation
     void MpvPlayer::Destroy()
     {
         StopEventThread();
+        std::lock_guard shaderLock(m_shaderMutex);
         if (m_mpv)
         {
             mpv_terminate_destroy(m_mpv);
@@ -2710,6 +2712,57 @@ namespace winrt::mpv_winrt::implementation
     winrt::hstring MpvPlayer::GetVersion()
     {
         return GetHStringProperty("mpv-version");
+    }
+
+    winrt::Windows::Foundation::Collections::IVector<winrt::hstring> MpvPlayer::GetShaderPaths()
+    {
+        std::lock_guard shaderLock(m_shaderMutex);
+        auto result = winrt::single_threaded_vector<winrt::hstring>();
+        mpv_node node{};
+        if (!m_mpv || mpv_get_property(m_mpv, "glsl-shaders", MPV_FORMAT_NODE, &node) < 0)
+            throw hresult_error(E_FAIL, L"Could not read the current shader list");
+        if (node.format != MPV_FORMAT_NODE_ARRAY || !node.u.list)
+        {
+            mpv_free_node_contents(&node);
+            throw hresult_error(E_FAIL, L"Invalid shader list returned by mpv");
+        }
+        if (node.format == MPV_FORMAT_NODE_ARRAY && node.u.list)
+            for (int i = 0; i < node.u.list->num; ++i)
+            {
+                const auto& entry = node.u.list->values[i];
+                if (entry.format == MPV_FORMAT_STRING && entry.u.string)
+                    result.Append(winrt::to_hstring(entry.u.string));
+            }
+        mpv_free_node_contents(&node);
+        return result;
+    }
+
+    bool MpvPlayer::SetShaderPaths(winrt::Windows::Foundation::Collections::IVector<winrt::hstring> const& paths)
+    {
+        std::lock_guard shaderLock(m_shaderMutex);
+        if (!m_mpv || !paths) return false;
+        std::vector<std::string> strings;
+        strings.reserve(paths.Size());
+        for (const auto& path : paths)
+        {
+            auto text = winrt::to_string(path);
+            if (text.empty() || text.find_first_of("\r\n") != std::string::npos
+                || text.find('\0') != std::string::npos) return false;
+            strings.push_back(std::move(text));
+        }
+        std::vector<mpv_node> values(strings.size());
+        for (size_t i = 0; i < strings.size(); ++i)
+        {
+            values[i].format = MPV_FORMAT_STRING;
+            values[i].u.string = strings[i].data();
+        }
+        mpv_node_list list{};
+        list.num = static_cast<int>(values.size());
+        list.values = values.data();
+        mpv_node node{};
+        node.format = MPV_FORMAT_NODE_ARRAY;
+        node.u.list = &list;
+        return mpv_set_property(m_mpv, "glsl-shaders", MPV_FORMAT_NODE, &node) >= 0;
     }
 
     winrt::hstring MpvPlayer::GetPropertyString(winrt::hstring const& name)

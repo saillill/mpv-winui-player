@@ -151,6 +151,7 @@ public sealed partial class SettingsPage
     /// </summary>
     private string GlyphForCategoryKey(string key)
     {
+        if (key == "desktop") return "\uE7F8";
         var builtIn = Array.IndexOf(CategoryKeys, key);
         if (builtIn >= 0 && builtIn < CategoryGlyphs.Length)
         {

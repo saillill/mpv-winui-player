@@ -26,7 +26,8 @@ namespace mpv_winui.Domains.Playback
         public readonly bool IsCurrent => item is not null && (item.IsCurrent || item.IsPlaying);
         public readonly string Title => item?.Title ?? string.Empty;
         public readonly string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? Filename : Title;
-        public override readonly string ToString() => DisplayTitle;
+        public override readonly string ToString() =>
+            IsCurrent ? $"{AppContext.AppLang.ShellNowPlaying}: {DisplayTitle}" : DisplayTitle;
         public readonly string Path => item?.Filename ?? savedPath ?? string.Empty;
         public readonly string Filename => System.IO.Path.GetFileName(Path);
 
@@ -218,6 +219,7 @@ namespace mpv_winui.Domains.Playback
         private static bool PlaylistItemChanged(PlaylistItem a, PlaylistItem b)
         {
             return a.Id != b.Id
+                || a.Index != b.Index
                 || a.IsCurrent != b.IsCurrent
                 || a.Title != b.Title
                 || a.Path != b.Path
@@ -325,9 +327,9 @@ namespace mpv_winui.Domains.Playback
         {
             try
             {
-                if (e.ClickedItem is PlaylistItem playlistItem)
+                if (e.ClickedItem is PlaylistItem item)
                 {
-                    _mediaPlayer.PlaylistPlayIndex(playlistItem.Index);
+                    PlayQueueItem(item);
                 }
             }
             catch (Exception ex)
@@ -400,9 +402,34 @@ namespace mpv_winui.Domains.Playback
             RefreshPlaylistAsync();
         }
 
-        private void QueueAddTo_Click(object sender, RoutedEventArgs e)
+        private void QueueAppendFiles_Click(object sender, RoutedEventArgs e)
         {
             AddToQueueAsync().FireAndForget(OnException);
+        }
+
+        private string[] ReadQueuePaths() => _mediaPlayer.GetPlaylist()
+            .Select(item => item.Filename)
+            .Where(path => !string.IsNullOrEmpty(path))
+            .ToArray();
+
+        private void QueueAddTo_Opening(object? sender, object e)
+        {
+            if (sender is not MenuFlyout menu)
+            {
+                return;
+            }
+
+            menu.Items.Clear();
+            AddPlaylistDestinations(menu,
+                name =>
+                {
+                    var paths = ReadQueuePaths();
+                    if (paths.Length > 0)
+                    {
+                        _playlistStore.Append(name, paths);
+                    }
+                },
+                () => CreatePlaylistFromPathsAsync(ReadQueuePaths()).FireAndForget(OnException));
         }
 
         /// <summary>
@@ -481,10 +508,24 @@ namespace mpv_winui.Domains.Playback
 
             if (Resources["PlaylistContextMenu"] is MenuFlyout flyout)
             {
+                var lang = AppContext.AppLang;
                 foreach (var flyoutItem in flyout.Items)
                 {
                     if (flyoutItem is MenuFlyoutItem menuItem && menuItem.Tag is string tag)
                     {
+                        menuItem.Text = tag switch
+                        {
+                            "play" => lang.PlaylistPlay,
+                            "move-up" => lang.PlaylistMoveUp,
+                            "move-down" => lang.PlaylistMoveDown,
+                            "move-top" => lang.PlaylistMoveTop,
+                            "move-bottom" => lang.PlaylistMoveBottom,
+                            "remove" => lang.PlaylistRemove,
+                            "copy-title" => lang.PlaylistCopyTitle,
+                            "copy-path" => lang.PlaylistCopyPath,
+                            "open-location" => lang.PlaylistOpenLocation,
+                            _ => menuItem.Text,
+                        };
                         menuItem.IsEnabled = tag switch
                         {
                             "move-up" or "move-top" => index > 0,
@@ -509,6 +550,15 @@ namespace mpv_winui.Domains.Playback
         /// <summary>The row the queue's context menu was opened on.</summary>
         private PlaylistItem _contextMenuItem;
 
+        private void PlayQueueItem(PlaylistItem item)
+        {
+            var entry = _mediaPlayer.GetPlaylist().FirstOrDefault(entry => entry.Id == item.Id);
+            if (entry is not null)
+            {
+                _mediaPlayer.PlaylistPlayIndex(entry.Index);
+            }
+        }
+
         private void PlaylistMenu_Click(object sender, RoutedEventArgs e)
         {
             if (sender is MenuFlyoutItem { Tag: string action })
@@ -516,25 +566,34 @@ namespace mpv_winui.Domains.Playback
                 var item = _contextMenuItem;
                 try
                 {
+                    // The queue may have changed while the flyout was open.
+                    var queue = _mediaPlayer.GetPlaylist();
+                    var entry = queue.FirstOrDefault(entry => entry.Id == item.Id);
+                    if (entry is null)
+                    {
+                        return;
+                    }
+
+                    var index = entry.Index;
                     switch (action)
                     {
                         case "play":
-                            _mediaPlayer.PlaylistPlayIndex(item.Index);
+                            _mediaPlayer.PlaylistPlayIndex(index);
                             break;
                         case "move-up":
-                            MovePlaylistItem(item.Index, item.Index - 1);
+                            MovePlaylistItem(index, Math.Max(0, index - 1));
                             break;
                         case "move-down":
-                            MovePlaylistItem(item.Index, item.Index + 1);
+                            MovePlaylistItem(index, Math.Min(queue.Count - 1, index + 1));
                             break;
                         case "move-top":
-                            MovePlaylistItem(item.Index, 0);
+                            MovePlaylistItem(index, 0);
                             break;
                         case "move-bottom":
-                            MovePlaylistItem(item.Index, PlaylistItems.Count - 1);
+                            MovePlaylistItem(index, queue.Count - 1);
                             break;
                         case "remove":
-                            _mediaPlayer.PlaylistRemove(item.Index);
+                            _mediaPlayer.PlaylistRemove(index);
                             RefreshPlaylistAsync();
                             break;
                         case "copy-title":
@@ -557,12 +616,8 @@ namespace mpv_winui.Domains.Playback
 
         private void MovePlaylistItem(int from, int visualTo)
         {
-            // mpv's playlist-move(i, j) removes entry i first, then inserts it
-            // at j-1 when i < j (verified over the IPC pipe). To place the item
-            // at a visual row index we must compensate: when moving downward,
-            // ask for one position past the visual target.
-            int mpvTarget = visualTo + (from < visualTo ? 1 : 0);
-            _mediaPlayer.PlaylistMove(from, mpvTarget);
+            // PlaylistMove in the native component converts the visual index for mpv.
+            _mediaPlayer.PlaylistMove(from, visualTo);
             RefreshPlaylistAsync();
         }
 
@@ -654,8 +709,6 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            // MovePlaylistItem applies mpv's downward-shift compensation; the
-            // visual row index is passed as-is.
             MovePlaylistItem(from, to);
         }
     }

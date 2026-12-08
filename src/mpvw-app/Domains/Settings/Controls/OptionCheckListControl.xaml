@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:mpv_winui.Domains.Settings.Controls"
+    xmlns:sc="using:CommunityToolkit.WinUI.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -19,27 +20,19 @@
         </ItemsPanelTemplate>
     </UserControl.Resources>
 
-    <Grid
-        VerticalAlignment="Center"
-        Background="Transparent"
-        Tapped="OnCardTapped">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <FontIcon
-            x:Name="ExpandIcon"
-            Grid.Row="0"
-            Margin="12,0,0,0"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Center"
-            FontSize="12"
-            Glyph="&#xE70D;" />
+    <sc:SettingsExpander x:Name="CardExpander" HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch" IsExpanded="False">
+        <sc:SettingsExpander.Resources>
+            <x:Double x:Key="SettingsCardMinHeight">64</x:Double>
+        </sc:SettingsExpander.Resources>
+        <sc:SettingsExpander.HeaderIcon>
+            <FontIcon x:Name="HeaderIcon" FontSize="{StaticResource MpvSectionCardIconSize}" />
+        </sc:SettingsExpander.HeaderIcon>
+        <sc:SettingsExpander.Items>
+            <sc:SettingsCard ContentAlignment="Vertical" HorizontalContentAlignment="Stretch">
         <Grid
             x:Name="ExpandedPanel"
-            Grid.Row="1"
-            Margin="0,12,0,0"
-            Visibility="Collapsed">
+            Margin="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -73,5 +66,7 @@
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
         </Grid>
-    </Grid>
+            </sc:SettingsCard>
+        </sc:SettingsExpander.Items>
+    </sc:SettingsExpander>
 </local:OptionControlBase>

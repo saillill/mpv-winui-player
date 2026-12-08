@@ -158,7 +158,14 @@ internal static class MpvFilterChain
         return bytes == 0;
     }
 
-    public static IEnumerable<string> Split(string value)
+    /// <summary>
+    /// Splits a filter string on <paramref name="separator"/> at the top level
+    /// only: a <c>%N%</c>-quoted lavfi graph and a quoted string are skipped
+    /// whole, so neither can be mistaken for a separator. The default split is
+    /// the comma between filters; <c>:</c> splits one filter's parameters with
+    /// the same quoting rules.
+    /// </summary>
+    public static IEnumerable<string> Split(string value, char separator = ',')
     {
         var depth = 0;
         var start = 0;
@@ -201,7 +208,7 @@ internal static class MpvFilterChain
                 continue;
             }
 
-            if (c == ',' && depth == 0)
+            if (c == separator && depth == 0)
             {
                 yield return value[start..i];
                 start = i + 1;

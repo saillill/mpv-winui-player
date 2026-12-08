@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using mpv_winrt;
 using mpv_winui.Domains.Playback.BuiltInPreview;
 using mpv_winui.Infrastructure.Common.Utils;
 using System;
@@ -258,7 +259,15 @@ namespace mpv_winui.Domains.Playback
                 {
                     return;
                 }
-                discPath = _mediaPlayer.GetDiscPath(discType.Value);
+
+                // A Blu-ray's device is a per-file option, so mpv has already
+                // restored the outer value and GetDiscPath cannot answer. The
+                // recorded path is the only source that still knows where this
+                // disc came from; without it the preview shows nothing for a
+                // disc that is playing perfectly well.
+                discPath = discType == DiscType.Bd && _bluRayDevicePath is { Length: > 0 } recorded
+                    ? recorded
+                    : _mediaPlayer.GetDiscPath(discType.Value);
             }
             else
             {

@@ -72,9 +72,8 @@ def applang_props():
     still AppLang: a check that only read AppLang.cs would call every
     generated section undeclared.
     """
-    text = APPLANG.read_text(encoding="utf-8-sig")
-    for gen in sorted(APPLANG.parent.glob("AppLang*.Gen.cs")):
-        text += "\n" + gen.read_text(encoding="utf-8-sig")
+    text = "\n".join(part.read_text(encoding="utf-8-sig")
+                     for part in sorted(APPLANG.parent.glob("AppLang*.cs")))
     names = re.findall(r'public string ([A-Za-z0-9_]+) \{ get; set; \}', text)
     sections = {n for n in names
                 if n.startswith("Section") and not n.startswith("SectionDesc")}

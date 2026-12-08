@@ -617,17 +617,21 @@ namespace mpv_winui.Domains.Playback
             IReadOnlyList<LyricLine> lines,
             LyricSourceKind source,
             string? origin,
-            bool hasWordTimings)
+            bool hasWordTimings,
+            string? embeddedOrOnlineText = null)
         {
             Lines = lines;
             Source = source;
             Origin = origin;
             HasWordTimings = hasWordTimings;
+            EmbeddedOrOnlineText = embeddedOrOnlineText;
         }
 
         public IReadOnlyList<LyricLine> Lines { get; }
 
         public LyricSourceKind Source { get; }
+
+        internal string? EmbeddedOrOnlineText { get; }
 
         /// <summary>Path or URL the sheet was read from; null when there was none.</summary>
         public string? Origin { get; }

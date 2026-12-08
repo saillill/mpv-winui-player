@@ -3,14 +3,18 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using mpv_winui.Infrastructure.Common.Utils;
 
 namespace mpv_winui.Domains.Playback;
 
-internal sealed record SongLyricTrack(string Path, string Key)
+internal sealed record SongLyricTrack(string Path, string Key, DateTime LastWriteUtc)
 {
     public string Sidecar => System.IO.Path.ChangeExtension(Path, ".lrc");
+
+    public bool IsUnchanged() => Open(Path) is { } current
+        && current.Key == Key && current.LastWriteUtc == LastWriteUtc;
 
     public static SongLyricTrack? Open(string? path)
     {
@@ -30,7 +34,7 @@ internal sealed record SongLyricTrack(string Path, string Key)
             var normalized = OperatingSystem.IsWindows() ? file.FullName.ToUpperInvariant() : file.FullName;
             var signature = $"{normalized}\0{file.Length.ToString(CultureInfo.InvariantCulture)}";
             var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signature)));
-            return new SongLyricTrack(file.FullName, key);
+            return new SongLyricTrack(file.FullName, key, file.LastWriteTimeUtc);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -60,11 +64,17 @@ internal sealed class SongLyricStore(string directory)
         Path.Combine(directory, song.Key + extension);
 
     internal string ImportedFile(SongLyricTrack song) => StateFile(song, ".lrc");
+    internal string TranscriptionFile(SongLyricTrack song) =>
+        StateFile(song, $".{song.LastWriteUtc.Ticks:X16}.transcription.lrc");
 
     private string SelectionFile(SongLyricTrack song) => StateFile(song, ".source");
 
     public string? PreferredFile(SongLyricTrack song)
     {
+        var transcription = TranscriptionFile(song);
+        if (File.Exists(transcription))
+            return transcription;
+
         var file = ReadOptional(SelectionFile(song)) switch
         {
             "import" => ImportedFile(song),
@@ -89,6 +99,7 @@ internal sealed class SongLyricStore(string directory)
         CheckIdentity(song);
         await AtomicFile.WriteAllTextAsync(ImportedFile(song), text).ConfigureAwait(false);
         await AtomicFile.WriteAllTextAsync(SelectionFile(song), "import").ConfigureAwait(false);
+        RestorePreTranscriptionSource(song);
     }
 
     public async Task SaveSidecarAsync(SongLyricTrack song, string text, bool overwrite)
@@ -103,25 +114,86 @@ internal sealed class SongLyricStore(string directory)
             await AtomicFile.CreateAllTextAsync(song.Sidecar, text).ConfigureAwait(false);
         }
         await AtomicFile.WriteAllTextAsync(SelectionFile(song), "sidecar").ConfigureAwait(false);
+        RestorePreTranscriptionSource(song);
+    }
+
+    public void RestorePreTranscriptionSource(SongLyricTrack song)
+    {
+        var file = TranscriptionFile(song);
+        if (File.Exists(file))
+            File.Delete(file);
+    }
+
+    public Task UseTranscriptionAsync(SongLyricTrack song, string text, CancellationToken token)
+    {
+        var cachedFile = TranscriptionFile(song);
+        return PublishTranscriptionAsync(song, cachedFile, text,
+            staged => File.Move(staged, cachedFile, overwrite: true), token);
+    }
+
+    public async Task SaveTranscriptionSidecarAsync(
+        SongLyricTrack song, string text, FileInfo? existingSidecar, CancellationToken token)
+    {
+        var sidecar = song.Sidecar;
+        await PublishTranscriptionAsync(song, sidecar, text, staged =>
+        {
+            if (existingSidecar is null)
+            {
+                File.Move(staged, sidecar);
+                return;
+            }
+
+            var current = new FileInfo(sidecar);
+            if (!current.Exists || current.Length != existingSidecar.Length
+                || current.LastWriteTimeUtc != existingSidecar.LastWriteTimeUtc)
+                throw new IOException("The lyric file changed before replacement.");
+
+            File.Replace(staged, sidecar, sidecar + "." + Guid.NewGuid().ToString("N") + ".bak");
+        }, token).ConfigureAwait(false);
+        await AtomicFile.WriteAllTextAsync(SelectionFile(song), "sidecar").ConfigureAwait(false);
+        RestorePreTranscriptionSource(song);
+    }
+
+    private static async Task PublishTranscriptionAsync(
+        SongLyricTrack song, string destination, string text, Action<string> publish, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var staged = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await AtomicFile.CreateAllTextAsync(staged, text).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (!song.IsUnchanged())
+                throw new IOException("The song changed during lyrics transcription.");
+            publish(staged);
+        }
+        finally
+        {
+            if (File.Exists(staged))
+                File.Delete(staged);
+        }
     }
 
     public async Task TransferAfterTagEditAsync(SongLyricTrack previous, SongLyricTrack current)
     {
-        if (previous.Key == current.Key || !string.Equals(previous.Path, current.Path, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(previous.Path, current.Path, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        foreach (var extension in new[] { ".offset", ".lrc", ".source" })
+        if (previous.Key != current.Key)
         {
-            var oldPath = StateFile(previous, extension);
-            var newPath = StateFile(current, extension);
-            if (File.Exists(oldPath) && !File.Exists(newPath))
-            {
-                await AtomicFile.CreateAllTextAsync(newPath, await File.ReadAllTextAsync(oldPath).ConfigureAwait(false))
-                    .ConfigureAwait(false);
-            }
+            foreach (var extension in new[] { ".offset", ".lrc", ".source" })
+                await CopyStateIfAbsentAsync(StateFile(previous, extension), StateFile(current, extension)).ConfigureAwait(false);
         }
+        await CopyStateIfAbsentAsync(TranscriptionFile(previous), TranscriptionFile(current)).ConfigureAwait(false);
+    }
+
+    private static async Task CopyStateIfAbsentAsync(string oldPath, string newPath)
+    {
+        if (File.Exists(oldPath) && !File.Exists(newPath))
+            await AtomicFile.CreateAllTextAsync(newPath, await File.ReadAllTextAsync(oldPath).ConfigureAwait(false))
+                .ConfigureAwait(false);
     }
 
     private static void CheckIdentity(SongLyricTrack song)

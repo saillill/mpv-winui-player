@@ -76,3 +76,44 @@ for licence accounting only.
 | Package | Version | License | Used for |
 |---|---|---|---|
 | `CommunityToolkit.WinUI.Controls.SettingsControls` | 8.3.260402-preview2 | MIT | `SettingsCard`, the settings page's row container |
+
+
+## WinUI Gallery landscape preview photographs
+
+`Assets/SettingsPreview/cliff.jpg` and `Assets/SettingsPreview/rainier.jpg` are from Microsoft WinUI Gallery, copyright Microsoft Corporation, under the MIT license. Source: https://github.com/microsoft/WinUI-Gallery/tree/main/WinUIGallery/Assets/SampleMedia. The license is distributed as `Assets/SettingsPreview/LICENSE-WinUI-Gallery.txt`.
+
+## Optional shader components (downloaded separately)
+
+The component catalog contains metadata and official download links only. These
+assets are not bundled with mpvw or redistributed by the component repository.
+Installation keeps the original upstream files and their license headers.
+
+- Anime4K GLSL v4.0.1, bloc97 and contributors: MIT. Official release:
+  https://github.com/bloc97/Anime4K/releases/tag/v4.0.1
+- FSRCNNX GLSL 1.1, igv: the actual release shaders declare LGPL-3.0-or-later
+  (2017-2021 igv), despite the repository root's separate MIT license. Official
+  release: https://github.com/igv/FSRCNN-TensorFlow/releases/tag/1.1
+
+## Optional local lyric transcription components
+
+The component catalog links to the original upstream assets. The app downloads
+these assets on request and keeps them in the local component store.
+
+- whisper.cpp v1.8.3 Windows x64 CPU runtime, Georgi Gerganov and contributors,
+  MIT. Release: https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.3
+- FFmpeg 8.1.2 Essentials Windows x64 build from Gyan, GPL-3.0-or-later as
+  declared by the executable. The app invokes it as a separate process.
+  Release: https://github.com/GyanD/codexffmpeg/releases/tag/8.1.2
+- Whisper Base and Small Q5_1 model files, original Whisper model weights by
+  OpenAI under MIT, distributed in GGML format by the whisper.cpp project.
+  Model repository: https://huggingface.co/ggerganov/whisper.cpp
+
+## Optional webpage resolver
+
+- yt-dlp 2026.11.23 Windows x64 executable, yt-dlp contributors. Upstream
+  source is released under the Unlicense. The PyInstaller release executable
+  contains GPL-3.0-or-later code and is licensed under GPL-3.0-or-later.
+  mpvw runs the original upstream executable as an optional separate process
+  after downloading and verifying it on request.
+  [Official release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23) ·
+  [Upstream licensing](https://github.com/yt-dlp/yt-dlp#licensing)

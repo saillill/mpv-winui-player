@@ -207,6 +207,7 @@ namespace mpv_winui.Domains.Playback
             if (!IsCurrentSong(path))
             {
                 _musicEditedTags = null;
+                CancelAutomaticMusicLookup();
             }
 
             _musicPageIsAudio = isAudio;
@@ -227,9 +228,9 @@ namespace mpv_winui.Domains.Playback
                 StopLyricClock();
 
                 // The three tool keys and the menu bar belong to the video page again.
-                MainMenuBar.Visibility = Visibility.Visible;
+                MainMenuBar.Visibility = _libraryVisible ? Visibility.Collapsed : Visibility.Visible;
 
-                UpdatePlaybackTools(true);
+                UpdatePlaybackTools(!_libraryVisible);
 
                 CloseAudioMini();
                 PlayerControl.AudioTrackCount = 0;
@@ -240,12 +241,10 @@ namespace mpv_winui.Domains.Playback
                 return;
             }
 
-            MusicHost.Visibility = Visibility.Visible;
+            _musicPageVisible = !_libraryVisible;
+            MusicHost.Visibility = _musicPageVisible ? Visibility.Visible : Visibility.Collapsed;
 
-            _musicPageVisible = true;
-
-            // ... and they are hidden while it is up.
-            UpdatePlaybackTools(true);
+            UpdatePlaybackTools(!_libraryVisible);
 
             // The bar keeps its whole control set: PiP and full screen act on the
             // window, not on a picture, so a song leaves them meaningful. What
@@ -253,7 +252,10 @@ namespace mpv_winui.Domains.Playback
             // buttons the bar draws.
             PlayerControl.IsAudioOnly = true;
 
-            LibraryHost.Visibility = Visibility.Collapsed;
+            if (_musicPageVisible)
+            {
+                LibraryHost.Visibility = Visibility.Collapsed;
+            }
 
             // Kept because the artwork has to be asked for BY PATH.
             //
@@ -386,6 +388,7 @@ namespace mpv_winui.Domains.Playback
             // searches use it: LRCLIB matches on album as well as on artist and
             // track, and an empty album name measurably widens the candidate list.
             _musicAlbum = album;
+            _musicOnlineQuery = new(title, artist, album, _mediaPlayer?.Duration() ?? 0);
 
             UpdateArtwork();
         }
@@ -590,7 +593,18 @@ namespace mpv_winui.Domains.Playback
                     : _mediaPlayer.TryGetCoverArt(out stream);
 
 
-                if (!got || stream is null)
+                if (_musicPath is { Length: > 0 } path)
+                {
+                    stream = await ResolveSongArtworkAsync(path, revision, got ? stream : null);
+
+                    if (revision != _artworkSwap)
+                    {
+                        stream?.Dispose();
+                        return;
+                    }
+                }
+
+                if (stream is null)
                 {
                     // Re-solve the words for the page that is actually behind them.
                     //

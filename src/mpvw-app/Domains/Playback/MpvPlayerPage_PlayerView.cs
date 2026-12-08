@@ -9,6 +9,49 @@ namespace mpv_winui.Domains.Playback
     public sealed partial class MpvPlayerPage
     {
         private Action<ViewSize>? _sizeChangedAction;
+        private bool _peekVideoRequested;
+        private bool _peekVideoAttached;
+        private bool _peekVideoSubscribed;
+
+        internal void UpdatePeekVideoTarget(bool show, bool force = false)
+        {
+            _peekVideoRequested = show;
+            if (!_isPlayerInitialized || AppContext.AppSetting.WindowPiP)
+            {
+                PlayerControl.SetPeekVideoLive(false);
+                return;
+            }
+            var live = show && _playbackActive && !CurrentMediaIsAudio;
+            var panel = PlayerControl.PeekVideoPanel;
+            if (!_peekVideoSubscribed)
+            {
+                panel.SizeChanged += PeekVideo_SizeChanged;
+                panel.CompositionScaleChanged += PeekVideo_CompositionScaleChanged;
+                _peekVideoSubscribed = true;
+            }
+            PlayerControl.SetPeekVideoLive(live);
+            if (!force && _peekVideoAttached == live) return;
+            _peekVideoAttached = live;
+            _mediaPlayer.AttachSwapChain(live ? panel : PlayerView);
+            if (live) UpdatePeekVideoSize();
+            else
+            {
+                UpdateMainViewSize();
+                _mediaPlayer.UpdateSwapChainScale(PlayerView.CompositionScaleX, PlayerView.CompositionScaleY);
+            }
+        }
+
+        private void PeekVideo_SizeChanged(object sender, SizeChangedEventArgs e) => UpdatePeekVideoSize();
+        private void PeekVideo_CompositionScaleChanged(Microsoft.UI.Xaml.Controls.SwapChainPanel sender, object args) => UpdatePeekVideoSize();
+        private void UpdatePeekVideoSize()
+        {
+            if (!_peekVideoAttached || AppContext.AppSetting.WindowPiP || !_isPlayerInitialized) return;
+            var panel = PlayerControl.PeekVideoPanel;
+            var width = (uint)Math.Max(1, Math.Ceiling(Math.Max(128, panel.ActualWidth) * panel.CompositionScaleX));
+            var height = (uint)Math.Max(1, Math.Ceiling(Math.Max(72, panel.ActualHeight) * panel.CompositionScaleY));
+            _mediaPlayer.UpdateSize(width, height);
+            _mediaPlayer.UpdateSwapChainScale(panel.CompositionScaleX, panel.CompositionScaleY);
+        }
         private void SetupPlayerView()
         {
             var size = new ViewSize(PlayerView.ActualWidth, PlayerView.ActualHeight, PlayerView.CompositionScaleX, PlayerView.CompositionScaleY);
@@ -30,6 +73,12 @@ namespace mpv_winui.Domains.Playback
 
         private void TeardownPlayerView()
         {
+            if (_peekVideoSubscribed)
+            {
+                PlayerControl.PeekVideoPanel.SizeChanged -= PeekVideo_SizeChanged;
+                PlayerControl.PeekVideoPanel.CompositionScaleChanged -= PeekVideo_CompositionScaleChanged;
+                _peekVideoSubscribed = false;
+            }
             _sizeChangedAction = null;
             PlayerView.SizeChanged -= PlayerView_SizeChanged;
             PlayerView.CompositionScaleChanged -= PlayerView_CompositionScaleChanged;
@@ -79,7 +128,8 @@ namespace mpv_winui.Domains.Playback
             MainWindow.VideoPanelPhysicalWidth = width;
             MainWindow.VideoPanelPhysicalHeight = height;
 
-            _mediaPlayer?.UpdateSize(width, height);
+            if (!_peekVideoAttached && !AppContext.AppSetting.WindowPiP)
+                _mediaPlayer?.UpdateSize(width, height);
 
             // INFO only in the degenerate case, and that case is the point.
             //
@@ -105,7 +155,8 @@ namespace mpv_winui.Domains.Playback
                 _lastCompositionScaleX = sender.CompositionScaleX;
                 _lastCompositionScaleY = sender.CompositionScaleY;
 
-                _mediaPlayer?.UpdateSwapChainScale(sender.CompositionScaleX, sender.CompositionScaleY);
+                if (!_peekVideoAttached && !AppContext.AppSetting.WindowPiP)
+                    _mediaPlayer?.UpdateSwapChainScale(sender.CompositionScaleX, sender.CompositionScaleY);
 
                 var size = new ViewSize(sender.ActualWidth, sender.ActualHeight, sender.CompositionScaleX, sender.CompositionScaleY);
                 _sizeChangedAction?.Invoke(size);

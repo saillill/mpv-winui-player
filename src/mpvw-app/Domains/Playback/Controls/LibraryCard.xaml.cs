@@ -144,6 +144,7 @@ namespace mpv_winui.Domains.Playback.Controls
         /// the previous file's "the pointer is here".
         /// </summary>
         private bool _pointerInside;
+        private bool _insetActionHover;
 
         /// <summary>Raised when the card body is clicked.</summary>
         public event EventHandler? CardTapped;
@@ -200,7 +201,7 @@ namespace mpv_winui.Domains.Playback.Controls
         /// item it now points at has had its Thumbnail filled, so reading only
         /// the entry loses a picture that is already decoded.
         /// </summary>
-        public void SetEntry(LibraryEntry? entry, ImageSource? cover)
+        public void SetEntry(LibraryEntry? entry, ImageSource? cover, bool insetActionHover = false)
         {
             if (Entry is { } previous)
             {
@@ -208,6 +209,13 @@ namespace mpv_winui.Domains.Playback.Controls
             }
 
             Entry = entry;
+
+            if (_insetActionHover != insetActionHover)
+            {
+                _insetActionHover = insetActionHover;
+                ApplyActionHoverGeometry(PlayButton, PlayButtonHover, insetActionHover);
+                ApplyActionHoverGeometry(MoreButton, MoreButtonHover, insetActionHover);
+            }
 
             // The overlay is code-driven state the template cannot reset by
             // itself: a card prepared while the pointer is elsewhere must not
@@ -222,6 +230,8 @@ namespace mpv_winui.Domains.Playback.Controls
                 TitleText.Text = string.Empty;
                 SubtitleText.Text = string.Empty;
                 SubtitleText.Visibility = Visibility.Collapsed;
+                SourceBadge.Visibility = Visibility.Collapsed;
+                SourceBadgeText.Text = string.Empty;
                 return;
             }
 
@@ -231,11 +241,50 @@ namespace mpv_winui.Domains.Playback.Controls
 
             ApplyCovers(entry, cover);
             ApplyCaptions(entry);
+            ApplySourceBadge(entry);
             ApplyNowPlaying(entry);
             ApplySelection(entry);
             ApplyAccessibleNames();
 
             entry.PropertyChanged += OnEntryPropertyChanged;
+        }
+
+        /// <summary>
+        /// Draws the network-source badge, or hides it for a local file.
+        ///
+        /// <para><b>On the tile, not under it.</b> A third caption line would change
+        /// the card's height, and every cell in the grid is sized from
+        /// <c>CardMetrics.CaptionBandHeight</c> - one badge is not worth a second
+        /// geometry. It also reads correctly where it is: the tile is the file's own
+        /// picture, and the badge is a label ON that picture.</para>
+        ///
+        /// <para><b>Hidden for the other identities.</b> A folder card and an artist
+        /// tile are not files on a share, whatever the source was: a folder entry is
+        /// synthetic and carries no source, and an artist tile stands for a person.
+        /// Written here rather than in markup so a card recycled from a network file
+        /// onto a tile arrives without the previous file's badge.</para>
+        ///
+        /// <para>The name is trimmed to the card's width by the TextBlock rather than
+        /// by this method: the badge keeps the full name for its automation text, so
+        /// a screen reader announces the whole share even when the pixels cannot show
+        /// it.</para>
+        /// </summary>
+        private void ApplySourceBadge(LibraryEntry entry)
+        {
+            var show = !_isArtist && !_isFolder && entry.IsRemoteSource;
+
+            SourceBadge.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            SourceBadgeText.Text = show ? entry.SourceName : string.Empty;
+
+            if (!show)
+            {
+                return;
+            }
+
+            // The badge is a picture label, not a control: the name is announced as
+            // part of the card's own description rather than as a second node, which
+            // is why it is set on the tile Border and not given an automation id.
+            AutomationProperties.SetName(MediaBorder, entry.SourceName);
         }
 
         /// <summary>
@@ -412,7 +461,15 @@ namespace mpv_winui.Domains.Playback.Controls
             // ("Crossfire HD 2025.09.17 - 16.09.03.01"). Only a tag pass can fill
             // TagTitle, and that pass visits music alone, so a video can never
             // reach this branch and keeps its file name.
-            var fileName = FileNameOf(entry.Path);
+            //
+            // A REMOTE entry is the second exception, and it is not cosmetic. Its
+            // "path" is an identity rather than a file on this machine - a Jellyfin
+            // card's is jellyfin:<sourceId>/<itemId> - so splitting it as a path
+            // yields the item id and the card would be captioned
+            // "4514ec850e5ad0c47b58444e17b6346c" where the server's own "TV" belongs.
+            // Measured, on the deployed build. The entry's Title is the name to show
+            // whenever there is no file name to show, which is exactly the remote case.
+            var fileName = entry.IsNetworkPath ? string.Empty : FileNameOf(entry.Path);
 
             TitleText.Text = !string.IsNullOrWhiteSpace(entry.TagTitle)
                 ? entry.TagTitle
@@ -487,6 +544,16 @@ namespace mpv_winui.Domains.Playback.Controls
         private static string FileNameOf(string path)
         {
             if (string.IsNullOrWhiteSpace(path))
+            {
+                return string.Empty;
+            }
+
+            // A remote entry's "path" is an identity, not a file on this machine, so
+            // splitting it as one produces a fragment that looks like a name and is not.
+            // Refused here rather than only at the call site, because every caption this
+            // method could feed would otherwise be wrong in the same way - and a caller
+            // that reached for it later would have no way to know.
+            if (LibraryEntry.IsNetworkPathShape(path))
             {
                 return string.Empty;
             }
@@ -678,6 +745,20 @@ namespace mpv_winui.Domains.Playback.Controls
         private static void ShowHover(Border veil, bool show)
         {
             veil.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static void ApplyActionHoverGeometry(Button button, Border veil, bool inset)
+        {
+            // The home cards tint the inside of the disc. Derive the veil
+            // from the disc so its centre and the button's hit area stay fixed.
+            var edge = inset ? button.BorderThickness.Left : 0;
+            var margin = button.Margin;
+            veil.Margin = new Thickness(margin.Left + edge, margin.Top + edge,
+                margin.Right + edge, margin.Bottom + edge);
+            veil.Width = button.Width - 2 * edge;
+            veil.Height = button.Height - 2 * edge;
+            veil.CornerRadius = new CornerRadius(button.CornerRadius.TopLeft - edge);
+            veil.BorderThickness = inset ? default : button.BorderThickness;
         }
 
         /// <summary>

@@ -67,6 +67,10 @@ WELL_KNOWN_FRAMEWORK = {
 # HighContrast dictionary: every brush there is defined AS one of these, and without this
 # the checker reported five of them as "not defined anywhere in the app".
 SYSTEM_THEME_COLOURS = {
+    # WinUI's native accent ramp is supplied by the framework, like SystemColor*.
+    "SystemAccentColor", "SystemAccentColorLight1", "SystemAccentColorLight2",
+    "SystemAccentColorLight3", "SystemAccentColorDark1", "SystemAccentColorDark2",
+    "SystemAccentColorDark3",
     "SystemColorWindowColor",
     "SystemColorWindowTextColor",
     "SystemColorButtonFaceColor",

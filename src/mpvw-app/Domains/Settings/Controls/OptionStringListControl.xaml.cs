@@ -169,7 +169,6 @@ public sealed partial class OptionStringListControl : OptionControlBase
         {
             CustomInput.Visibility = Visibility.Collapsed;
             Setting?.Setter?.Invoke(val);
-            Setting?.NotifyChanged();
         }
     }
 
@@ -196,6 +195,5 @@ public sealed partial class OptionStringListControl : OptionControlBase
 
         _lastCustom = text;
         Setting?.Setter?.Invoke(text);
-        Setting?.NotifyChanged();
     }
 }

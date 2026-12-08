@@ -528,9 +528,12 @@ public sealed partial class OptionListControl : UserControl
                 }
                 else if (showHeaders && !repeatsCategory)
                 {
+                    var margin = (Thickness)Application.Current.Resources["MpvSettingsSectionHeadingMargin"];
                     items.Add(new SectionHeaderItem
                     {
                         Caption = section,
+                        HeaderMargin = items.Count == 0
+                            ? new Thickness(margin.Left, 0, margin.Right, margin.Bottom) : margin,
                         SectionId = option.SectionId,
                         Description = ShowSectionDescriptions ? SettingsSections.MetaFor(section).Description : string.Empty,
                     });

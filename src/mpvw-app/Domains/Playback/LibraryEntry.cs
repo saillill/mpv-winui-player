@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using mpv_winui.Domains.Library;
 using Microsoft.UI.Xaml.Media;
+using mpv_winui.Domains.Library.Remote;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Infrastructure.Common.View;
 using System;
@@ -25,6 +26,67 @@ namespace mpv_winui.Domains.Playback
     {
         /// <summary>Absolute path, and the identity of the card.</summary>
         public string Path { get; init; } = string.Empty;
+
+        /// <summary>
+        /// The network source this entry came from, or empty for a local file.
+        ///
+        /// <para>Data, like every other caption: the card prints it from here so a
+        /// data template never reaches for a global. Empty is the answer for every
+        /// local file, and the card draws no badge for it - "Local" is not a source
+        /// a person needs labelling, it is what the library was before shares
+        /// existed.</para>
+        ///
+        /// <para>Carried across the rebuild methods below for the same reason
+        /// <see cref="Year"/> is: they construct a NEW object, so a field they forget
+        /// is emptied rather than kept.</para>
+        /// </summary>
+        public string SourceName { get; init; } = string.Empty;
+
+        /// <summary>True when this card came from a network source.</summary>
+        public bool IsRemoteSource => !string.IsNullOrEmpty(SourceName);
+
+        /// <summary>
+        /// True when this entry's file lives somewhere that is not the local disk, and
+        /// the passes that read the file itself must skip it.
+        ///
+        /// <para>Three passes ask this - thumbnails, music tags and video lengths - and
+        /// every one of them would open the file per card with no cap and no
+        /// cancellation, which is the uncapped I/O this feature must not do over a
+        /// network. Computed from the path rather than from
+        /// <see cref="SourceName"/> so it also holds for an entry built by the local
+        /// scan of a share's UNC path, which is a thing a person can do by binding
+        /// <c>\\nas\media</c> as a library folder.</para>
+        ///
+        /// <para><b>An HTTP URL counts.</b> A WebDAV entry's path is an absolute URL,
+        /// and opening one per card is the same unbounded burst over a slower protocol
+        /// with a credential attached to every request. The URL test is on the scheme
+        /// prefix so it cannot be fooled by a local path that happens to contain
+        /// <c>http</c>.</para>
+        /// </summary>
+        public bool IsNetworkPath =>
+            Path.StartsWith(@"\\", StringComparison.Ordinal)
+            || Path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || Path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || JellyfinIdentity.IsJellyfinPath(Path)
+            || EmbyIdentity.IsEmbyPath(Path)
+            || PlexIdentity.IsPlexPath(Path);
+
+        /// <summary>
+        /// The same test as <see cref="IsNetworkPath"/>, for a bare string.
+        ///
+        /// <para>Exists because the caption rules are decided from a path in places that do
+        /// not hold an entry - the card's own <c>FileNameOf</c> is one - and asking the same
+        /// question two ways is how the two answers drift. A path is a path on this machine
+        /// only when it is none of these five shapes.</para>
+        /// </summary>
+        internal static bool IsNetworkPathShape(string? path) =>
+            !string.IsNullOrEmpty(path)
+            && (path.StartsWith(@"\\", StringComparison.Ordinal)
+                || path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                || JellyfinIdentity.IsJellyfinPath(path)
+                || EmbyIdentity.IsEmbyPath(path)
+                || PlexIdentity.IsPlexPath(path));
 
         /// <summary>
         /// The entry's own name: the media title mpv recorded, or the file name
@@ -121,6 +183,40 @@ namespace mpv_winui.Domains.Playback
         /// opens a directory listing when clicked.</para>
         /// </summary>
         public bool IsFolderEntry { get; init; }
+
+        /// <summary>
+        /// True for the synthetic card that leaves a WebDAV collection and returns to
+        /// the one above it.
+        ///
+        /// <para>It is also <see cref="IsFolderEntry"/>, so every existing folder rule
+        /// still applies to how it is drawn. What it adds is the fact that it has no
+        /// path: a card that looks like a folder but names no target must not reach the
+        /// branches that open a path, and this is how those branches tell.</para>
+        /// </summary>
+        public bool RemoteUp { get; init; }
+
+        /// <summary>
+        /// True for the synthetic card that asks a Jellyfin source for the NEXT page of the
+        /// level it is showing.
+        ///
+        /// <para>Also <see cref="IsFolderEntry"/>, so it is drawn like a folder and every
+        /// existing folder rule applies. What it adds is that it names no path and no target:
+        /// a click has to become "one more page request", and <see cref="RemoteMore"/> is how
+        /// the click handler tells that from "open this folder".</para>
+        /// </summary>
+        public bool RemoteMore { get; init; }
+
+        /// <summary>
+        /// The network source this entry came from, or <see cref="Guid.Empty"/> for a
+        /// local file.
+        ///
+        /// <para><b>Why the id and not the name.</b> Two sources may be called the
+        /// same thing - the manager only refuses two sources with the same ROOT, not
+        /// the same name - and a card that routed its click by display name would
+        /// sometimes open the other one. The id is what the cache, the filter and the
+        /// credential store are keyed by, so it is what a click needs.</para>
+        /// </summary>
+        public Guid RemoteSourceId { get; set; } = Guid.Empty;
 
         /// <summary>
         /// How many tracks its album holds, once the tags have been read.
@@ -313,6 +409,7 @@ namespace mpv_winui.Domains.Playback
                 AlbumTitle = AlbumTitle,
                 AlbumArtistText = AlbumArtistText,
                 Genre = Genre,
+                SourceName = SourceName,
 
                 // Carried explicitly, like every other field here. This method builds a
                 // NEW object, so a field it forgets is silently EMPTIED rather than kept -
@@ -369,6 +466,7 @@ namespace mpv_winui.Domains.Playback
                 AddedAt = AddedAt,
                 Duration = duration,
                 TrackCount = TrackCount,
+                SourceName = SourceName,
             };
 
             copy._thumbnail = _thumbnail;
@@ -424,6 +522,7 @@ namespace mpv_winui.Domains.Playback
                 AddedAt = AddedAt,
                 Duration = Duration,
                 TrackCount = TrackCount,
+                SourceName = SourceName,
             };
 
             copy._thumbnail = _thumbnail;
@@ -497,6 +596,410 @@ namespace mpv_winui.Domains.Playback
         }
 
         internal static LibraryEntry? FromFile(string path) => FromHistory(path, mediaTitle: null, time: null);
+
+        /// <summary>
+        /// A file found by scanning a network source.
+        ///
+        /// <para>Same shape as a folder-scan entry, plus the source's display name,
+        /// with the two file-system reads turned off: a share that has just answered
+        /// still answers slowly for a thousand stat calls, and
+        /// <see cref="LibraryEntry.IsMissing"/> here would mark every file missing the
+        /// moment the share is unreachable - which is exactly the state the cache is
+        /// built to survive. Reachability is the source's status, shown once, not a
+        /// per-card guess.</para>
+        ///
+        /// <para><paramref name="sourceId"/> is carried so a click can find the source
+        /// that owns the card without matching on its name - two sources may share a
+        /// name, and the credential a WebDAV playback needs is keyed by the id.</para>
+        /// </summary>
+        internal static LibraryEntry? FromRemoteFile(string path, string sourceName, Guid sourceId = default)
+        {
+            var entry = FromHistory(path, mediaTitle: null, time: null, readFileSystem: false, sourceName: sourceName);
+
+            if (entry is null)
+            {
+                return null;
+            }
+
+            return new LibraryEntry
+            {
+                Path = entry.Path,
+                Title = entry.Title,
+                Subtitle = entry.Subtitle,
+                IsVideo = entry.IsVideo,
+                Time = entry.Time,
+                IsMissing = entry.IsMissing,
+                MediaIconPath = entry.MediaIconPath,
+                AlbumTitle = entry.AlbumTitle,
+                AlbumArtistText = entry.AlbumArtistText,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+            };
+        }
+
+        /// <summary>
+        /// A WebDAV collection among a source's children: a card that opens the next
+        /// level instead of playing.
+        ///
+        /// <para><b>Why it is not <see cref="FromFolder"/>.</b> That one carries a count
+        /// of videos the LOCAL scan already knows, and a folder tree the page derives
+        /// from the paths it holds. A collection over WebDAV has neither: its contents
+        /// have not been requested, and the page shows it as a place whose children
+        /// arrive when it is opened. Claiming a count here would be a number invented
+        /// before the request that could answer it.</para>
+        ///
+        /// <para>The path is the collection's absolute URL, trailing slash included,
+        /// so a click can be routed back to the source that owns it without a second
+        /// lookup and without ambiguity with a local folder of the same name.</para>
+        /// </summary>
+        internal static LibraryEntry? FromRemoteFolder(string path, string sourceName, Guid sourceId = default)
+        {
+            var folder = FromFolder(path, DisplayFolderName(path), videoCount: 0);
+
+            // Both are init-only, so they are set in one more initialiser rather than
+            // assigned afterwards. FromFolder builds the card; this stamps where it came
+            // from.
+            return new LibraryEntry
+            {
+                Path = folder.Path,
+                Title = folder.Title,
+                Subtitle = folder.Subtitle,
+                IsFolderEntry = folder.IsFolderEntry,
+                TrackCount = folder.TrackCount,
+                MediaIconPath = folder.MediaIconPath,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+            };
+        }
+
+        /// <summary>
+        /// The last path segment of a collection URL, percent-decoded for display.
+        ///
+        /// <para>Decoded here and only here: the entry's PATH keeps its escapes all the
+        /// way to the request, because re-encoding a decoded name is how a file whose
+        /// name contains <c>%</c> or <c>#</c> stops being reachable.</para>
+        /// </summary>
+        private static string DisplayFolderName(string path)
+        {
+            var trimmed = path.TrimEnd('/');
+            var slash = trimmed.LastIndexOf('/');
+
+            var segment = slash >= 0 ? trimmed[(slash + 1)..] : trimmed;
+
+            // A collection at the server's root has no segment of its own; the host is
+            // the most truthful name it has.
+            if (segment.Length == 0)
+                segment = trimmed;
+
+            try
+            {
+                return Uri.UnescapeDataString(segment);
+            }
+            catch (UriFormatException)
+            {
+                return segment;
+            }
+        }
+
+        /// <summary>
+        /// The card that goes back up one collection.
+        ///
+        /// <para>A separate factory rather than a flag on
+        /// <see cref="FromRemoteFolder"/> because its Path is not a request target: it
+        /// is the empty string, and every caller that treats a path as one has to be
+        /// able to tell the difference. <see cref="RemoteUp"/> is that difference, and
+        /// it is read before any of the branches that would otherwise try to open the
+        /// path.</para>
+        /// </summary>
+        internal static LibraryEntry FromRemoteUp(string sourceName, Guid sourceId = default) =>
+            new()
+            {
+                // No path: this card is an action, not a file. Every caller that would
+                // treat a path as a request target checks RemoteUp first.
+                Path = string.Empty,
+                Title = AppContext.AppLang.RemoteLibraryFolderUp,
+                Subtitle = sourceName,
+                IsFolderEntry = true,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+                MediaIconPath = FluentIcons.Folder,
+                RemoteUp = true,
+            };
+
+        /// <summary>
+        /// A card for one Jellyfin item: a library view, a folder, a film, an episode or a
+        /// track.
+        ///
+        /// <para><b>The path is an item identity, not a file path.</b> It is
+        /// <c>jellyfin:&lt;sourceId&gt;/&lt;itemId&gt;</c> (see <see cref="JellyfinIdentity"/>),
+        /// which is what makes it possible for every existing path-shaped decision to be
+        /// right: <see cref="IsNetworkPath"/> recognises it so the three per-card file reads
+        /// skip it, the search filter can match on it, and the recent list cannot mistake it
+        /// for a file on this machine. The server's own file path is deliberately NOT used -
+        /// it is a path on another computer, and it would make a local scan try to stat it.
+        /// </para>
+        ///
+        /// <para><b>The caption is the server's own name.</b> A Jellyfin library entry
+        /// already carries the title the server resolved from the file name and its
+        /// metadata, which is better than this app could do by reading an extension off a
+        /// string that has none.</para>
+        ///
+        /// <para><b>An episode says which one it is.</b> The series name and the number ride
+        /// in the subtitle and the tag title, because a list of "Episode 1..10" from ten
+        /// different series would otherwise be unreadable.</para>
+        /// </summary>
+        internal static LibraryEntry? FromJellyfinItem(
+            Guid sourceId,
+            string sourceName,
+            string itemId,
+            string name,
+            bool isFolder,
+            JellyfinMediaKind kind,
+            TimeSpan? duration,
+            string collectionType,
+            string seriesName,
+            int? indexNumber)
+        {
+            string path;
+
+            try
+            {
+                path = JellyfinIdentity.Format(sourceId, itemId);
+            }
+            catch (ArgumentException)
+            {
+                // A malformed id from a response body: no card rather than a card that
+                // cannot be routed.
+                return null;
+            }
+
+            // The kind the card claims decides its icon and which tab it groups under. A
+            // folder claims neither: it has not said what is inside it until it is opened.
+            return BuildRemoteItemCard(
+                path,
+                sourceId,
+                sourceName,
+                name,
+                itemId,
+                isFolder,
+                isAudio: kind == JellyfinMediaKind.Audio,
+                isVideo: kind == JellyfinMediaKind.Video,
+                duration,
+                collectionType,
+                seriesName,
+                indexNumber);
+        }
+
+        /// <summary>
+        /// The card that continues a Jellyfin level: one page is a page, not the level.
+        ///
+        /// <para>Like the "up" card it is an action rather than a file: its path is empty and
+        /// <see cref="RemoteMore"/> is what tells a click to ask for the next page instead of
+        /// trying to open anything. It carries the source and the parent so the request needs
+        /// nothing from the grid.</para>
+        /// </summary>
+        internal static LibraryEntry FromJellyfinMore(string sourceName, Guid sourceId) =>
+            new()
+            {
+                Path = string.Empty,
+                Title = AppContext.AppLang.RemoteLibraryJellyfinMore,
+                Subtitle = sourceName,
+                IsFolderEntry = true,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+                MediaIconPath = FluentIcons.List,
+                RemoteMore = true,
+            };
+
+        /// <summary>
+        /// A card for one Emby item, built by exactly the rules the Jellyfin card uses.
+        ///
+        /// <para><b>Why this is a second factory and not a shared one with a scheme
+        /// parameter.</b> The caption rules, the episode line and the icon choice are the ones
+        /// <see cref="FromJellyfinItem"/> documents, and a shared helper would have to take the
+        /// scheme, the kind enum and the collection caption as arguments - three parameters
+        /// that exist only to be different, in a method whose whole body is one record
+        /// initialiser. Two small factories that call one private builder keep the scheme
+        /// decision at the type level (a card cannot be built with the wrong one) while the
+        /// caption logic stays stated once. The private builder is where a change belongs.</para>
+        /// </summary>
+        internal static LibraryEntry? FromEmbyItem(
+            Guid sourceId,
+            string sourceName,
+            string itemId,
+            string name,
+            bool isFolder,
+            EmbyMediaKind kind,
+            TimeSpan? duration,
+            string collectionType,
+            string seriesName,
+            int? indexNumber)
+        {
+            string path;
+
+            try
+            {
+                path = EmbyIdentity.Format(sourceId, itemId);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+
+            var isAudio = kind == EmbyMediaKind.Audio;
+            var isVideo = kind == EmbyMediaKind.Video;
+
+            return BuildRemoteItemCard(
+                path,
+                sourceId,
+                sourceName,
+                name,
+                itemId,
+                isFolder,
+                isAudio,
+                isVideo,
+                duration,
+                collectionType,
+                seriesName,
+                indexNumber);
+        }
+
+        /// <summary>
+        /// The card that continues an Emby level: one page is a page, not the level.
+        /// </summary>
+        internal static LibraryEntry FromEmbyMore(string sourceName, Guid sourceId) =>
+            new()
+            {
+                Path = string.Empty,
+                Title = AppContext.AppLang.RemoteLibraryJellyfinMore,
+                Subtitle = sourceName,
+                IsFolderEntry = true,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+                MediaIconPath = FluentIcons.List,
+                RemoteMore = true,
+            };
+
+        /// <summary>
+        /// A card for one Plex level: a library section, or an item below one.
+        ///
+        /// <para><b>Why this takes a finished path rather than the server ids.</b> A Plex level is
+        /// one of two id shapes (a section key or a ratingKey), and the letter that tells them
+        /// apart is carried by the identity (see <see cref="PlexIdentity"/>). Building the path
+        /// here would mean this factory had to know which shape it was handed; taking the path
+        /// instead keeps that decision in <c>PlexLevel</c>, which is the type that owns it, and
+        /// keeps every caption rule in the one private builder below.</para>
+        ///
+        /// <para><b>The caption is the server's own name.</b> A Plex library entry already carries
+        /// the title the server resolved from the file name and its metadata, which is better than
+        /// this app could do by reading an extension off a string that has none.</para>
+        /// </summary>
+        internal static LibraryEntry? FromPlexLevel(
+            Guid sourceId,
+            string sourceName,
+            string path,
+            string name,
+            bool isFolder,
+            bool isAudio,
+            bool isVideo,
+            TimeSpan? duration,
+            string seriesName,
+            int? indexNumber)
+        {
+            // The path arrives already validated by the identity formatter, but it is re-checked
+            // because a card that cannot be routed is worse than no card: an empty one here would
+            // be drawn and would do nothing when clicked.
+            if (!PlexIdentity.TryParse(path, out var owner, out var id, out _) || owner != sourceId)
+                return null;
+
+            return BuildRemoteItemCard(
+                path,
+                sourceId,
+                sourceName,
+                name,
+                id,
+                isFolder,
+                isAudio,
+                isVideo,
+                duration,
+                collectionType: string.Empty,
+                seriesName,
+                indexNumber);
+        }
+
+        /// <summary>
+        /// The card that continues a Plex level: one page is a page, not the level.
+        /// </summary>
+        internal static LibraryEntry FromPlexMore(string sourceName, Guid sourceId) =>
+            new()
+            {
+                Path = string.Empty,
+                Title = AppContext.AppLang.RemoteLibraryJellyfinMore,
+                Subtitle = sourceName,
+                IsFolderEntry = true,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+                MediaIconPath = FluentIcons.List,
+                RemoteMore = true,
+            };
+
+        /// <summary>
+        /// One media-server item as a card: the caption, kind and icon rules both protocols
+        /// share, stated once.
+        ///
+        /// <para><b>The caption is the server's own name</b>, because a media-server card's
+        /// path is an identity with no file name in it. <b>An episode says which one it is</b>:
+        /// the series name and the number ride in the subtitle and the tag title, because a
+        /// list of "Episode 1..10" from ten different series would otherwise be unreadable.
+        /// <b>A folder claims neither library</b>: it has not said what is inside it until it
+        /// is opened, which is the exception the two libraries already make for every other
+        /// collection.</para>
+        /// </summary>
+        private static LibraryEntry BuildRemoteItemCard(
+            string path,
+            Guid sourceId,
+            string sourceName,
+            string name,
+            string itemId,
+            bool isFolder,
+            bool isAudio,
+            bool isVideo,
+            TimeSpan? duration,
+            string collectionType,
+            string seriesName,
+            int? indexNumber)
+        {
+            var subtitle = !string.IsNullOrEmpty(seriesName)
+                ? seriesName
+                : isFolder
+                    ? AppContext.AppLang.RemoteLibraryJellyfinLibraryKind(collectionType)
+                    : sourceName;
+
+            var title = !string.IsNullOrEmpty(name) ? name : itemId;
+
+            var tagTitle = indexNumber is { } number && number > 0
+                ? $"{number:00} · {title}"
+                : string.Empty;
+
+            return new LibraryEntry
+            {
+                Path = path,
+                Title = title,
+                TagTitle = tagTitle,
+                Subtitle = subtitle,
+                IsVideo = isVideo,
+                IsFolderEntry = isFolder,
+                SourceName = sourceName,
+                RemoteSourceId = sourceId,
+                Duration = duration,
+                MediaIconPath = isFolder ? FluentIcons.Folder
+                    : isVideo ? FluentIcons.Filmstrip
+                    : isAudio ? FluentIcons.Music
+                    : FluentIcons.List,
+                AlbumTitle = AppContext.AppLang.LibraryUnknownAlbum,
+                AlbumArtistText = AppContext.AppLang.LibraryUnknownArtist,
+            };
+        }
 
         /// <summary>
         /// One entry with its album, artist and length filled in.
@@ -573,7 +1076,7 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
-        internal static LibraryEntry? FromHistory(string path, string? mediaTitle, DateTimeOffset? time = null)
+        internal static LibraryEntry? FromHistory(string path, string? mediaTitle, DateTimeOffset? time = null, bool readFileSystem = true, string sourceName = "")
         {
             if (string.IsNullOrWhiteSpace(path))
             {
@@ -610,8 +1113,8 @@ namespace mpv_winui.Domains.Playback
                 Subtitle = folder,
                 IsVideo = isVideo,
                 Time = time,
-                AddedAt = CreatedAt(path),
-                IsMissing = !File.Exists(path),
+                AddedAt = readFileSystem ? CreatedAt(path) : null,
+                IsMissing = readFileSystem && !File.Exists(path),
                 // An extension this app does not recognise still gets a card -
                 // it came out of the player's own history, so it is something
                 // that really played - but it cannot claim to be video or audio,
@@ -629,6 +1132,7 @@ namespace mpv_winui.Domains.Playback
                 // both with the real tags when the pass runs.
                 AlbumTitle = global::mpv_winui.AppContext.AppLang.LibraryUnknownAlbum,
                 AlbumArtistText = global::mpv_winui.AppContext.AppLang.LibraryUnknownArtist,
+                SourceName = sourceName,
             };
         }
     }
