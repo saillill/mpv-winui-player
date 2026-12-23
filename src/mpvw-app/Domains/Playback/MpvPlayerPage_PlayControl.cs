@@ -19,6 +19,10 @@ namespace mpv_winui.Domains.Playback
             PlayerControl.MediaPlayer = _mediaPlayer;
             PlayerControl.ScreenshotMenu = CreateScreenshotMenu;
             PlayerControl.ToggleMediaStatistics = ToggleMediaStatistics;
+            PlayerControl.BeforeQuickPanelOpen = () =>
+            {
+                if (_playlistPanelOpen) ClosePlaylistPanel(restoreFocus: false);
+            };
             PlayerControl.SongLyricOffsetField = CreateMusicLyricOffsetField;
             PlayerControl.AudioMiniRequested -= PlayerControl_AudioMiniRequested;
             PlayerControl.AudioMiniRequested += PlayerControl_AudioMiniRequested;
@@ -27,6 +31,7 @@ namespace mpv_winui.Domains.Playback
             PlayerControl.MusicLyricsChanged -= PlayerControl_MusicLyricsChanged;
             PlayerControl.MusicLyricsChanged += PlayerControl_MusicLyricsChanged;
             PlayerView.PointerPressed += PlayerView_PointerPressed2;
+            PlayerView.PointerMoved += PlayerView_PointerMovedOverlayActivity;
         }
 
         private void CleanupPlayControl()
@@ -36,10 +41,13 @@ namespace mpv_winui.Domains.Playback
             PlayerControl.MusicLyricsChanged -= PlayerControl_MusicLyricsChanged;
             CloseAudioMini();
             PlayerView.PointerPressed -= PlayerView_PointerPressed2;
+            PlayerView.PointerMoved -= PlayerView_PointerMovedOverlayActivity;
             PlayerControl.ShowVideoTools = false;
             PlayerControl.ScreenshotMenu = null;
             PlayerControl.ToggleMediaStatistics = null;
             PlayerControl.MediaPlayer = null;
+            PlayerControl.BeforeQuickPanelOpen = null;
+            if (_playlistPanelOpen) ClosePlaylistPanel(restoreFocus: false);
             PlayerControl.SongLyricOffsetField = null;
         }
 
@@ -70,6 +78,11 @@ namespace mpv_winui.Domains.Playback
 
             RefreshAudioMiniHeader(CurrentArtwork);
             _audioMiniWindow.ShowMini(player);
+
+            // The mini window has its own taskbar button, so it gets its own
+            // hover preview - the same three buttons on the same player.
+            UpdateAudioMiniTaskbarThumbnails();
+
             PlayerControl.SetAudioMiniOpen(true);
         }
 
@@ -106,6 +119,7 @@ namespace mpv_winui.Domains.Playback
             }
 
             _audioMiniWindow.ReturnedToMain -= AudioMiniWindow_ReturnedToMain;
+            DisposeAudioMiniTaskbarThumbnails();
             _audioMiniWindow.CloseForTeardown();
             _audioMiniWindow = null;
             PlayerControl?.SetAudioMiniOpen(false);
@@ -115,6 +129,20 @@ namespace mpv_winui.Domains.Playback
         {
             var kind = e.GetCurrentPoint(PlayerView).Properties.PointerUpdateKind;
             HandlePlayControl(kind);
+        }
+
+        /// <summary>
+        /// The video panel sits beside the overlay shell in the window's layout,
+        /// so pointer moves over the picture do not bubble through
+        /// PlayerControl.RootGrid. Forward them explicitly; the shell ignores
+        /// this outside overlay mode and applies the wake threshold itself.
+        /// </summary>
+        private void PlayerView_PointerMovedOverlayActivity(object sender, PointerRoutedEventArgs e)
+        {
+            if (PlayerControl is { } bar)
+            {
+                bar.NotifyOverlayPointerActivity(e.GetCurrentPoint(bar).Position);
+            }
         }
 
         private void HandlePlayControl(PointerUpdateKind kind)

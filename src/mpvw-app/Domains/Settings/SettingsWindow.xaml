@@ -1,9 +1,14 @@
-﻿<basewin:BaseWindow
+<basewin:BaseWindow
     x:Class="mpv_winui.Domains.Settings.SettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:basewin="using:mpv_winui.Infrastructure.Common.View">
-    <Grid x:Name="RootGrid">
+    <!-- KeyboardAcceleratorPlacementMode="Hidden": without it WinUI shows the
+         accelerator's own gesture tooltip for whatever the accelerator is
+         attached to, which is this whole-window grid — so an "Alt+向左键" tip
+         followed the pointer across every page. The back button carries its own
+         localized tooltip instead. -->
+    <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="BackAccelerator_Invoked" />
         </Grid.KeyboardAccelerators>
@@ -40,7 +45,7 @@
                     <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{ThemeResource ControlStrokeColorSecondary}" />
                     <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="MpvSearchUnderlineBrush" />
                     <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
-                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1,1,1,2</Thickness>
+                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
                     <Style x:Key="SettingsSearchTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
                         <Setter Property="MinHeight" Value="32" />
                         <Setter Property="Padding" Value="36,7,12,3" />

@@ -100,6 +100,7 @@ UNMAPPED_OK = {
     "DisplayPeak",
     "ControlBarCustomOrderClassic", "ControlBarCustomOrderModernX",
     "ControlBarZonesClassic", "ControlBarZonesModernX",
+    "ControlBarProfiles",  # Display-only preferences edited inside ControlBarLayout.
     "WindowPiPShowTopButtons", "WindowPiPShowControls",
     "WindowPiPOpacity", "WindowPiPAspectRatioLock", "WindowPiPAnchor",
     "WindowAspectRatioLock",

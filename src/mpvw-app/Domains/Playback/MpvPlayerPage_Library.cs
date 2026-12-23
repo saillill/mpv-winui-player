@@ -214,7 +214,6 @@ namespace mpv_winui.Domains.Playback
             ApplyQueueStrings();
             ApplyVideoStrings();
             ApplyGenreStrings();
-            ApplyCardStrings();
             ApplySelectionStrings();
             ApplyPlaylistPanelStrings();
             ApplyRemoteSourceStrings();
@@ -2325,6 +2324,7 @@ namespace mpv_winui.Domains.Playback
             {
                 CancelLyricTranscription();
                 _libraryIdleTimer.Stop();
+                PlayerControl.EndPanelFile();
                 PlayerControl.DismissQuickControls();
                 var wasPlaying = _playbackActive;
                 _playbackActive = true;
@@ -2621,7 +2621,7 @@ namespace mpv_winui.Domains.Playback
             // be the exact defect this repo keeps a checker for.
             if (_librarySection == LibrarySectionPlaylists)
             {
-                CreateEmptyPlaylistAsync().FireAndForget(OnException);
+                ShowPlaylistForm(LibraryOpenFileButton);
             }
             else if (_librarySection is LibrarySectionMusic or LibrarySectionVideos)
             {

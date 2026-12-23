@@ -10,12 +10,12 @@ internal static class SettingsPreviewPolicy
         bool Has(params string[] candidates) => candidates.Any(names.Contains);
         return category switch
         {
-            "desktop" when Has("ThemeType", "BackdropType", "UiFont") => "desktop",
-            "desktop" when Has("ControlBarLayout", "PlayerStyle") => "controls",
+            "desktop" or "appearance" when Has("ThemeType", "BackdropType", "UiFont") => "desktop",
+            "desktop" or "appearance" when Has("ControlBarLayout", "PlayerStyle") => "controls",
             "subtitles" when Has("SubPos", "SubAlignX", "SubAlignY", "SubMarginX", "SubMarginY", "SubMarginYOffset") => "subtitle-position",
             "subtitles" when Has("SubFont", "SubFontSize", "SubColor", "SubOutlineSize", "SubOutlineColor", "SubBold", "SubItalic", "SubScale") => "subtitle-style",
-            "osd" when Has("OsdAlignX", "OsdAlignY", "OsdMarginX", "OsdMarginY", "OsdMarginYOffset") => "osd-position",
-            "osd" when Has("OsdFont", "OsdFontSize", "OsdColor", "OsdOutlineColor", "OsdOutlineSize", "OsdScale", "OsdBold", "OsdItalic") => "osd-style",
+            "osd" or "shortcuts-actions" or "appearance" when Has("OsdAlignX", "OsdAlignY", "OsdMarginX", "OsdMarginY", "OsdMarginYOffset") => "osd-position",
+            "osd" or "shortcuts-actions" or "appearance" when Has("OsdFont", "OsdFontSize", "OsdColor", "OsdOutlineColor", "OsdOutlineSize", "OsdScale", "OsdBold", "OsdItalic") => "osd-style",
             _ => null,
         };
     }

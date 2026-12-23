@@ -389,7 +389,23 @@ public static class SettingsLayoutStore
     {
         try
         {
-            var path = FilePath;
+            return LoadFrom(FilePath);
+        }
+        catch
+        {
+            return new SettingsLayout();
+        }
+    }
+
+    /// <summary>
+    /// Reads one explicit layout path. Kept separate from <see cref="Load"/>
+    /// so regression tests exercise real file I/O in a temp directory without
+    /// reaching the user's config folder.
+    /// </summary>
+    internal static SettingsLayout LoadFrom(string path)
+    {
+        try
+        {
             if (!File.Exists(path))
             {
                 return new SettingsLayout();
@@ -425,7 +441,44 @@ public static class SettingsLayoutStore
     {
         try
         {
-            var path = FilePath;
+            _ = TrySave(layout, FilePath, out _);
+        }
+        catch
+        {
+            // The legacy entry point keeps its no-throw contract.
+        }
+    }
+
+    internal static bool TrySave(SettingsLayout layout, out string? error)
+    {
+        try
+        {
+            return TrySave(layout, FilePath, out error);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the layout and reports whether it is now on disk. The layout is
+    /// the same JSON schema as before; the caller gets the failure instead of
+    /// having it silently swallowed while the UI exits.
+    /// </summary>
+    internal static bool TrySave(SettingsLayout layout, string path, out string? error)
+    {
+        error = null;
+        try
+        {
+            ArgumentNullException.ThrowIfNull(layout);
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                error = "The layout path is empty.";
+                return false;
+            }
+
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir))
             {
@@ -440,17 +493,22 @@ public static class SettingsLayoutStore
                 {
                     File.Delete(path);
                 }
-                return;
+                return true;
             }
 
             layout.Version = SettingsLayout.CurrentVersion;
             AtomicFile.WriteAllText(
                 path,
                 JsonSerializer.Serialize(layout, SettingsLayoutPrettyJsonContext.Default.SettingsLayout));
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // Customization is a convenience; never break the settings page.
+            // Customization must never take the settings page down. The entry
+            // points that need a verdict inspect the return value and keep the
+            // draft alive for a retry.
+            error = ex.Message;
+            return false;
         }
     }
 }

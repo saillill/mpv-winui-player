@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using mpv_winui.Domains.MpvConf;
+using mpv_winui.Infrastructure.Controls;
 using mpv_winui.Infrastructure.Common.View;
 using System;
 using System.Linq;
@@ -132,11 +133,17 @@ public sealed partial class QuickControlPanel
         return box;
     }
 
-    private Border PanelEqualizerGroup()
+    private StackPanel PanelEqualizerGroup() =>
+        PanelGroupWithCard(AppContext.AppLang.PanelEqualizer, PanelEqualizerCard());
+
+    private Border PanelEqualizerCard()
     {
         var configOwned = MpvConfOverrides.IsUserOwned("af");
         var presetLabel = FieldLabel(AppContext.AppLang.PanelPreset, configOwned);
-        return PanelGroup(PanelSection(presetLabel, PanelEqPresetSelector(configOwned)), PanelEqBandGrid());
+        var rows = new StackPanel { Spacing = PopupMetric("MpvSpaceCompact") };
+        rows.Children.Add(PanelSection(presetLabel, PanelEqPresetSelector(configOwned)));
+        rows.Children.Add(PanelEqBandGrid());
+        return PanelOptionCard(rows);
     }
 
     private ComboBox PanelEqPresetSelector(bool configOwned)
@@ -251,22 +258,65 @@ public sealed partial class QuickControlPanel
         }
     }
 
-    private static Border PanelGroup(params UIElement[] controls)
+    private static StackPanel PanelGroup(params UIElement[] controls) =>
+        PanelGroup(string.Empty, controls);
+
+    private static StackPanel PanelGroup(string title, params UIElement[] controls)
     {
         var rows = new StackPanel { Spacing = PopupMetric("MpvSpaceCompact") };
         foreach (var control in controls)
         {
             rows.Children.Add(control);
         }
-        return PanelOptionCard(rows);
+
+        return PanelGroupWithCard(title, PanelOptionCard(rows));
+    }
+
+    private static StackPanel PanelGroupWithCard(string title, UIElement card)
+    {
+        var group = new StackPanel { Spacing = PopupMetric("MpvSpaceXs") };
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            group.Children.Add(new TextBlock
+            {
+                Text = title,
+                Style = (Style)Application.Current.Resources["MpvSectionHeaderStyle"],
+                Margin = new Thickness(4, 8, 4, 4),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+        group.Children.Add(card);
+        return group;
+    }
+
+    /// <summary>Disclosure for the rows that are useful but not needed for a first glance.</summary>
+    private static Expander PanelExpander(string title, UIElement content)
+    {
+        var expander = new Expander
+        {
+            Header = new TextBlock
+            {
+                Text = title,
+                Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap,
+            },
+            Content = content,
+            IsExpanded = false,
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        AutomationProperties.SetName(expander, title);
+        return expander;
     }
 
     private static Border PanelOptionCard(UIElement content) => new()
     {
         // Narrow horizontal cards: tighter vertical padding keeps single-row
         // controls (slider + value + reset) snug without clipping the slider.
-        MinHeight = PopupMetric("MpvPopupRowMinHeight"),
-        Padding = (Thickness)Application.Current.Resources["MpvPopupContentPadding"],
+        MinHeight = Math.Max(40, PopupMetric("MpvPopupRowMinHeight")),
+        Padding = new Thickness(12, 8, 12, 8),
         Style = (Style)Application.Current.Resources["MpvCardStyle"],
         Child = content,
     };
@@ -276,21 +326,9 @@ public sealed partial class QuickControlPanel
     {
         var button = new Button
         {
-            Content = new StackPanel
+            Content = new FontIcon
             {
-                Orientation = Orientation.Horizontal,
-                Spacing = PopupMetric("MpvSpaceCompact"),
-                Children =
-                {
-                    new FontIcon { Glyph = glyph, FontSize = PopupMetric("MpvPopupIconSize"), FontFamily = PanelIconFont },
-                    new TextBlock
-                    {
-                        Text = FieldLabel(isKnown ? label : $"{label} · {UnknownLabel}", configOwned),
-                        FontSize = PopupMetric("MpvPopupLabelFontSize"),
-                        TextWrapping = TextWrapping.Wrap,
-                        VerticalAlignment = VerticalAlignment.Center,
-                    },
-                },
+                Glyph = glyph, FontSize = PopupMetric("MpvPopupIconSize"), FontFamily = PanelIconFont,
             },
             MinHeight = 40,
             MinWidth = 88,
@@ -416,7 +454,7 @@ public sealed partial class QuickControlPanel
             VerticalAlignment = VerticalAlignment.Center,
         };
         // Keep a common editor edge while allowing longer translated labels to wrap.
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 132 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 0 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         grid.Children.Add(new TextBlock
         {
@@ -435,14 +473,14 @@ public sealed partial class QuickControlPanel
     /// value | reset. The neutral value is explicit because zero is not the
     /// neutral value for speed or subtitle position.
     /// </summary>
-    private static Grid PanelSliderRow(
+    private static StackPanel PanelSliderRow(
         string label,
         ControlDescriptor<double> field,
         double min,
         double max,
         double step)
     {
-        var slider = new Slider
+        var slider = new WheelSafeSlider
         {
             Minimum = min,
             Maximum = max,
@@ -457,8 +495,9 @@ public sealed partial class QuickControlPanel
         var value = new TextBlock
         {
             FontSize = PopupMetric("MpvPopupCaptionFontSize"),
-            MinWidth = 32,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            MinWidth = 40,
+            TextAlignment = TextAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
@@ -504,21 +543,43 @@ public sealed partial class QuickControlPanel
         };
         reset.Click += (_, _) => WriteAndRefresh(field.ResetCommand);
 
-        var sliderArea = new Grid
+        return PanelSliderLayout(FieldLabel(label, configOwned), slider, value, reset);
+    }
+
+    /// <summary>Windows-Settings-like continuous row: label/value/reset above, slider full width below.</summary>
+    internal static StackPanel PanelSliderLayout(
+        string labelText, FrameworkElement slider, FrameworkElement value, Button reset)
+    {
+        var header = new Grid
         {
-            ColumnSpacing = PopupMetric("MpvSpaceS"),
+            ColumnSpacing = PopupMetric("MpvSpaceXs"),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Center,
         };
-        sliderArea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        sliderArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        sliderArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        sliderArea.Children.Add(slider);
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(new TextBlock
+        {
+            Text = labelText,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = PopupMetric("MpvPopupLabelFontSize"),
+        });
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        value.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(value, 1);
-        sliderArea.Children.Add(value);
+        header.Children.Add(value);
         Grid.SetColumn(reset, 2);
-        sliderArea.Children.Add(reset);
-        return PanelSection(FieldLabel(label, configOwned), sliderArea);
+        header.Children.Add(reset);
+        var body = new StackPanel
+        {
+            Spacing = PopupMetric("MpvSpaceXxs"),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        body.Children.Add(header);
+        slider.HorizontalAlignment = HorizontalAlignment.Stretch;
+        body.Children.Add(slider);
+        return body;
     }
 
     private static Button PanelResetButton(string fieldLabel, bool configOwned = false)

@@ -65,7 +65,14 @@
         ColumnSpacing="{StaticResource MpvSpaceS}"
         RowSpacing="{StaticResource MpvSpaceS}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <!-- Auto with a 48 minimum, not a fixed 48. The legacy command bar
+                 wants exactly 48, but the scene header is taller: its ComboBox
+                 carries a Header, so header plus control is ~52. A fixed row
+                 clipped the picker's own text — the caption inside the closed
+                 box lost its lower third — and the row is shared by both modes,
+                 so the minimum keeps the legacy bar's height while letting the
+                 scene header be as tall as its content. -->
+            <RowDefinition Height="Auto" MinHeight="48" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -81,6 +88,7 @@
         </Grid.ColumnDefinitions>
 
         <CommandBar
+            x:Name="ConfCommands"
             Grid.Row="0"
             Grid.Column="1"
             Margin="8,0"
@@ -118,6 +126,7 @@
         </CommandBar>
 
         <CommandBar
+            x:Name="ConfAddRoot"
             Grid.Row="0"
             Grid.Column="0"
             Margin="8,0"
@@ -135,6 +144,91 @@
                 </AppBarButton.Icon>
             </AppBarButton>
         </CommandBar>
+
+        <!-- Scene mode: the four-scene picker and its own command bar. Whole
+             block is collapsed in the legacy (menu.conf / mpv menu) modes, which
+             is what the ModeStates visual state group switches. -->
+        <Grid
+            x:Name="SceneHeader"
+            Grid.Row="0"
+            Grid.Column="0"
+            Grid.ColumnSpan="2"
+            Margin="8,0"
+            ColumnSpacing="{StaticResource MpvSpaceS}"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox
+                x:Name="ScenePicker"
+                MinWidth="180"
+                VerticalAlignment="Center"
+                SelectionChanged="ScenePicker_SelectionChanged" />
+
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="SceneTitleText"
+                    FontWeight="SemiBold"
+                    TextTrimming="CharacterEllipsis" />
+                <TextBlock
+                    x:Name="SceneStatusText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <CommandBar
+                Grid.Column="2"
+                DefaultLabelPosition="Right"
+                IsDynamicOverflowEnabled="False">
+                <AppBarButton
+                    x:Name="AddFeatureButton"
+                    Click="AddFeatureButton_Click"
+                    Style="{StaticResource SquareAppBarButtonStyle}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE710;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    x:Name="AddCommandButton"
+                    Click="AddCommandButton_Click"
+                    Style="{StaticResource SquareAppBarButtonStyle}">
+                    <AppBarButton.Icon>
+                        <SymbolIcon Symbol="Keyboard" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarSeparator />
+                <AppBarButton
+                    x:Name="SceneSaveButton"
+                    Click="SceneSaveButton_Click"
+                    Style="{StaticResource SquareAppBarButtonStyle}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE74E;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    x:Name="SceneReloadButton"
+                    Click="SceneReloadButton_Click"
+                    Style="{StaticResource SquareAppBarButtonStyle}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE72C;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    x:Name="RestoreDefaultButton"
+                    Click="RestoreDefaultButton_Click"
+                    Style="{StaticResource SquareAppBarButtonStyle}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE777;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar>
+        </Grid>
 
         <TreeView
             x:Name="MenuTree"
@@ -165,6 +259,39 @@
             </TreeView.ItemTemplate>
         </TreeView>
 
+        <!-- The scene tree. Same control and the same drag/reorder wiring as the
+             mpv menu tree above, over a different node type: the scene file has
+             fields the conf editor does not (component id, live block, boolean
+             hidden). Rows carry a strikethrough-free "hidden" marker as text so a
+             reader can see it without relying on opacity alone. -->
+        <TreeView
+            x:Name="SceneTree"
+            Grid.Row="1"
+            Grid.RowSpan="3"
+            Grid.Column="0"
+            Margin="8,0,0,0"
+            AllowDrop="True"
+            CanDragItems="True"
+            DragItemsStarting="SceneTree_DragItemsStarting"
+            DragOver="SceneTree_DragOver"
+            Drop="SceneTree_Drop"
+            ItemsSource="{x:Bind SceneNodes, Mode=OneWay}"
+            SelectionChanged="SceneTree_SelectionChanged"
+            Visibility="Collapsed">
+            <TreeView.ItemTemplate>
+                <DataTemplate x:DataType="local:SceneItemNode">
+                    <TreeViewItem
+                        Height="32"
+                        ItemsSource="{x:Bind Children, Mode=OneWay}">
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{x:Bind DisplayText, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis" />
+                    </TreeViewItem>
+                </DataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+
         <BreadcrumbBar
             x:Name="Breadcrumb"
             Grid.Row="1"
@@ -172,6 +299,7 @@
             ItemsSource="{x:Bind BreadcrumbItems, Mode=OneWay}" />
 
         <StackPanel
+            x:Name="KindPicker"
             Grid.Row="2"
             Grid.Column="1"
             Orientation="Horizontal"
@@ -194,6 +322,7 @@
         </StackPanel>
 
         <ScrollViewer
+            x:Name="ConfEditorScroller"
             Grid.Row="3"
             Grid.Column="1"
             Padding="0,0,12,0">
@@ -250,12 +379,114 @@
             </StackPanel>
         </ScrollViewer>
 
+        <!-- The scene editor. Same slot and same card rows as the editor above;
+             the ModeStates group decides which of the two a window shows. -->
+        <!-- The scroller this visual state drives is the one that sits in the
+             grid, so it is the scroller that carries the name: a setter can only
+             reach an element in the state's own namescope, and a name one level
+             down belongs to nothing the group can switch. It also starts
+             collapsed for the reason the conf editor above does - ModeLegacy is
+             the state both modes return to, and it does not name this row. -->
+        <ScrollViewer
+            x:Name="SceneEditorScroller"
+            Grid.Row="3"
+            Grid.Column="1"
+            Padding="0,0,12,0"
+            Visibility="Collapsed">
+            <StackPanel Spacing="{StaticResource MpvSpaceS}">
+
+                    <Border Style="{StaticResource EditorRowStyle}">
+                        <StackPanel Spacing="{StaticResource MpvSpaceS}">
+                            <TextBox
+                                x:Name="LabelKeyBox"
+                                LostFocus="SceneEditorBox_LostFocus" />
+                            <ComboBox
+                                x:Name="LabelKeyPicker"
+                                HorizontalAlignment="Stretch"
+                                IsEditable="True"
+                                PlaceholderText="AppLang"
+                                SelectionChanged="LabelKeyPicker_SelectionChanged" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource EditorRowStyle}">
+                        <TextBox
+                            x:Name="LabelBox"
+                            Header="Label"
+                            LostFocus="SceneEditorBox_LostFocus" />
+                    </Border>
+
+                    <Border x:Name="ActionRow" Style="{StaticResource EditorRowStyle}">
+                        <TextBox
+                            x:Name="ActionBox"
+                            LostFocus="SceneEditorBox_LostFocus" />
+                    </Border>
+
+                    <Border x:Name="CommandEditorRow" Style="{StaticResource EditorRowStyle}">
+                        <TextBox
+                            x:Name="CommandEditorBox"
+                            AcceptsReturn="False"
+                            LostFocus="SceneEditorBox_LostFocus" />
+                    </Border>
+
+                    <Border Style="{StaticResource EditorRowStyle}">
+                        <TextBox
+                            x:Name="IdBox"
+                            LostFocus="SceneEditorBox_LostFocus" />
+                    </Border>
+
+                    <Border x:Name="IconRow" Style="{StaticResource EditorRowStyle}">
+                        <TextBox
+                            x:Name="IconBox"
+                            LostFocus="SceneEditorBox_LostFocus" />
+                    </Border>
+
+                    <Border x:Name="HideRow" Style="{StaticResource EditorRowStyle}">
+                        <ToggleSwitch
+                            x:Name="HideToggle"
+                            Toggled="HideToggle_Toggled" />
+                    </Border>
+
+                    <Border Style="{StaticResource EditorRowStyle}">
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource MpvSpaceS}">
+                            <Button
+                                x:Name="MoveUpButton"
+                                Click="MoveSceneItemUp_Click">
+                                <FontIcon Glyph="&#xE70E;" />
+                            </Button>
+                            <Button
+                                x:Name="MoveDownButton"
+                                Click="MoveSceneItemDown_Click">
+                                <FontIcon Glyph="&#xE70D;" />
+                            </Button>
+                            <Button
+                                x:Name="AddSubmenuButton"
+                                Click="AddSubmenuButton_Click">
+                                <FontIcon Glyph="&#xE8F4;" />
+                            </Button>
+                            <Button
+                                x:Name="AddSeparatorButton"
+                                Click="AddSeparatorButton_Click"
+                                Content="—" />
+                            <Button
+                                x:Name="DeleteSceneItemButton"
+                                Click="DeleteSceneItemButton_Click">
+                                <FontIcon Glyph="&#xE74D;" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+        </ScrollViewer>
+
         <Grid
             Grid.Row="4"
             Grid.Column="0"
             Grid.ColumnSpan="2"
             Margin="8,0"
-            Padding="4"
+            Padding="{StaticResource MpvSpaceXsThickness}"
             CornerRadius="4">
             <MenuBar
                 x:Name="PreviewBar"
@@ -339,6 +570,96 @@
                     <VisualState.Setters>
                         <Setter Target="PreviewBar.Visibility" Value="Collapsed" />
                         <Setter Target="PreviewMenuButton.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+
+            <!-- Which of the two editors this window is. One page, two modes:
+                 the conf editors and the scene editor share the window and the
+                 layout, and only one of each pair is ever on screen. -->
+            <VisualStateGroup x:Name="ModeStates">
+                <VisualState x:Name="ModeLegacy">
+                    <VisualState.Setters>
+                        <Setter Target="SceneHeader.Visibility" Value="Collapsed" />
+                        <Setter Target="SceneTree.Visibility" Value="Collapsed" />
+                        <Setter Target="SceneEditorScroller.Visibility" Value="Collapsed" />
+                        <Setter Target="ConfEditorScroller.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="ModeScene">
+                    <VisualState.Setters>
+                        <Setter Target="SceneHeader.Visibility" Value="Visible" />
+                        <Setter Target="SceneTree.Visibility" Value="Visible" />
+                        <Setter Target="SceneEditorScroller.Visibility" Value="Visible" />
+                        <!-- Both editors occupy the same grid slot, so the one
+                             that is not in use has to be named by BOTH states:
+                             a setter left only in ModeLegacy stays applied when
+                             ModeScene runs, which is how the conf rows ended up
+                             sitting on top of the scene rows. -->
+                        <Setter Target="ConfEditorScroller.Visibility" Value="Collapsed" />
+                        <!-- The conf editor's own chrome, put away: a scene
+                             window has no "add root" and no conf preview. -->
+                        <Setter Target="ConfCommands.Visibility" Value="Collapsed" />
+                        <Setter Target="ConfAddRoot.Visibility" Value="Collapsed" />
+                        <Setter Target="MenuTree.Visibility" Value="Collapsed" />
+                        <Setter Target="Breadcrumb.Visibility" Value="Collapsed" />
+                        <Setter Target="KindPicker.Visibility" Value="Collapsed" />
+                        <Setter Target="PreviewBar.Visibility" Value="Collapsed" />
+                        <Setter Target="PreviewMenuButton.Visibility" Value="Collapsed" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+            <!-- Which scene-editor rows apply. Mirrors the conf editor's
+                 EditorStates group one level down: a separator has no caption,
+                 a submenu has a caption but no command, a component switch has a
+                 component id and no command, a live block has neither. -->
+            <VisualStateGroup x:Name="SceneEditorStates">
+                <VisualState x:Name="SceneEditorNone">
+                    <VisualState.Setters>
+                        <Setter Target="HideRow.Visibility" Value="Collapsed" />
+                        <Setter Target="ActionRow.Visibility" Value="Collapsed" />
+                        <Setter Target="CommandEditorRow.Visibility" Value="Collapsed" />
+                        <Setter Target="IconRow.Visibility" Value="Collapsed" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="SceneEditorCommand">
+                    <VisualState.Setters>
+                        <Setter Target="HideRow.Visibility" Value="Visible" />
+                        <Setter Target="ActionRow.Visibility" Value="Visible" />
+                        <Setter Target="CommandEditorRow.Visibility" Value="Visible" />
+                        <Setter Target="IconRow.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="SceneEditorSubmenu">
+                    <VisualState.Setters>
+                        <Setter Target="HideRow.Visibility" Value="Visible" />
+                        <Setter Target="ActionRow.Visibility" Value="Collapsed" />
+                        <Setter Target="CommandEditorRow.Visibility" Value="Collapsed" />
+                        <Setter Target="IconRow.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="SceneEditorSwitch">
+                    <VisualState.Setters>
+                        <Setter Target="HideRow.Visibility" Value="Visible" />
+                        <Setter Target="ActionRow.Visibility" Value="Collapsed" />
+                        <Setter Target="CommandEditorRow.Visibility" Value="Collapsed" />
+                        <Setter Target="IconRow.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="SceneEditorDynamic">
+                    <VisualState.Setters>
+                        <Setter Target="HideRow.Visibility" Value="Visible" />
+                        <Setter Target="ActionRow.Visibility" Value="Collapsed" />
+                        <Setter Target="CommandEditorRow.Visibility" Value="Collapsed" />
+                        <Setter Target="IconRow.Visibility" Value="Collapsed" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="SceneEditorSeparator">
+                    <VisualState.Setters>
+                        <Setter Target="HideRow.Visibility" Value="Collapsed" />
+                        <Setter Target="ActionRow.Visibility" Value="Collapsed" />
+                        <Setter Target="CommandEditorRow.Visibility" Value="Collapsed" />
+                        <Setter Target="IconRow.Visibility" Value="Collapsed" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

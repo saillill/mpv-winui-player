@@ -32,6 +32,7 @@ namespace mpv_winui.Domains.Playback
         private readonly NamedPlaylistStore _playlistStore = new();
         private string? _namedPlaylistDetail;
         private Button? _namedPlaylistTrigger;
+        private readonly Dictionary<string, Button> _playlistRowButtons = new(StringComparer.OrdinalIgnoreCase);
 
         private void AddPlaylistDestinations(MenuFlyout menu, Action<string> append, Action create)
         {
@@ -92,8 +93,19 @@ namespace mpv_winui.Domains.Playback
         private void BuildPlaylistRows()
         {
             PlaylistsHost.Children.Clear();
-
+            _playlistRowButtons.Clear();
             var lists = _playlistStore.List();
+            if (lists.Count > 0)
+            {
+                var add = new Button
+                {
+                    Content = AppContext.AppLang.PlaylistCreate,
+                    Margin = new Thickness(0, 0, 0, 8),
+                };
+                AutomationProperties.SetAutomationId(add, "PlaylistNewButton");
+                add.Click += (_, _) => ShowPlaylistForm(add);
+                PlaylistsHost.Children.Add(add);
+            }
 
             foreach (var list in lists)
             {
@@ -146,6 +158,7 @@ namespace mpv_winui.Domains.Playback
             AutomationProperties.SetName(open, list.Name);
             AutomationProperties.SetAutomationId(open, $"PlaylistOpen_{list.Name}");
             ToolTipService.SetToolTip(open, lang.Open);
+            _playlistRowButtons[list.Name] = open;
             open.Click += (_, _) => OpenNamedPlaylistDetails(list.Name, open);
             Grid.SetColumn(open, 1);
             row.Children.Add(open);
@@ -195,7 +208,15 @@ namespace mpv_winui.Domains.Playback
             playItem.Click += (_, _) => PlayNamedPlaylist(list.Name);
 
             var renameItem = new MenuFlyoutItem { Text = lang.PlaylistRename };
-            renameItem.Click += (_, _) => RenameNamedPlaylistAsync(list.Name).FireAndForget(OnException);
+            renameItem.Click += (_, _) =>
+            {
+                void OpenAfterMenu(object? sender, object args)
+                {
+                    menu.Closed -= OpenAfterMenu;
+                    if (more.IsLoaded) ShowPlaylistForm(more, list.Name);
+                }
+                menu.Closed += OpenAfterMenu;
+            };
 
             var deleteItem = new MenuFlyoutItem { Text = lang.PlaylistDelete };
             deleteItem.Click += (_, _) => DeleteNamedPlaylistAsync(list.Name).FireAndForget(OnException);
@@ -232,6 +253,7 @@ namespace mpv_winui.Domains.Playback
             _namedPlaylistDetail = name;
             _namedPlaylistTrigger = trigger;
             SavedPlaylistTitle.Text = name;
+            SavedPlaylistClear.Content = lang.Cancel;
             SavedPlaylistView.ItemsSource = paths.Select(path => new PlaylistItem(null, path)).ToArray();
             AutomationProperties.SetName(SavedPlaylistView, name);
             var backLabel = lang.LibraryPlaylists;
@@ -259,8 +281,54 @@ namespace mpv_winui.Domains.Playback
         {
             if (_namedPlaylistDetail is { } name)
             {
-                PlayNamedPlaylist(name);
+                PlaySavedSelection(name, append: false);
             }
+        }
+
+        private void SavedPlaylistSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var count = SavedPlaylistView.SelectedItems.Count;
+            SavedPlaylistTitle.Text = count == 0 ? _namedPlaylistDetail ?? string.Empty
+                : string.Format(AppContext.AppLang.LibrarySelectionCount, count);
+            SavedPlaylistClear.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void SavedPlaylistClear_Click(object sender, RoutedEventArgs e)
+        {
+            SavedPlaylistView.SelectedItems.Clear();
+            SavedPlaylistView.Focus(FocusState.Programmatic);
+        }
+
+        private void PlaySavedSelection(string name, bool append)
+        {
+            if (SavedPlaylistView.SelectedItems.Count == 0)
+            {
+                LoadNamedPlaylist(name, append);
+                return;
+            }
+            if (_playlistStore.FilePath(name) is not { } file) return;
+            var directory = Path.GetDirectoryName(file)!;
+            // Index ranges preserve order and distinguish duplicate paths in imported lists.
+            var paths = new List<string>();
+            try
+            {
+                foreach (var range in SavedPlaylistView.SelectedRanges)
+                {
+                    for (var i = range.FirstIndex; i <= range.LastIndex; i++)
+                    {
+                        var item = (PlaylistItem)SavedPlaylistView.Items[i];
+                        paths.Add(Uri.TryCreate(item.Path, UriKind.Absolute, out _)
+                            ? item.Path : Path.GetFullPath(item.Path, directory));
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+            {
+                OnException(ex);
+                return;
+            }
+            if (paths.Count == 0) return;
+            PlayFiles(paths, append ? OpenMode.Append : OpenMode.Replace).FireAndForget(OnException);
         }
 
         private void ClearNamedPlaylistDetails()
@@ -278,7 +346,7 @@ namespace mpv_winui.Domains.Playback
         {
             if (_namedPlaylistDetail is { } name)
             {
-                LoadNamedPlaylist(name, append: true);
+                PlaySavedSelection(name, append: true);
             }
         }
 
@@ -336,51 +404,6 @@ namespace mpv_winui.Domains.Playback
             }
 
             RefreshPlaylistAsync();
-        }
-
-        /// <summary>
-        /// Renames a list, refusing a name that would land on another list.
-        ///
-        /// The store already refuses and only logs, so the refusal is checked
-        /// here first: a menu item that silently does nothing reads as a bug, and
-        /// the user has no way to tell "that name is taken" from "the app is
-        /// broken".
-        /// </summary>
-        private async Task RenameNamedPlaylistAsync(string from)
-        {
-            var typed = await PromptForPlaylistNameAsync(
-                AppContext.AppLang.PlaylistRename,
-                from,
-                candidate =>
-                {
-                    if (string.Equals(candidate, from, StringComparison.Ordinal))
-                    {
-                        return null;
-                    }
-
-                    // A list does not collide with itself. Without the exclusion,
-                    // renaming "autumn" to "Autumn" was refused as a duplicate -
-                    // the name being fixed was the one it was compared against -
-                    // so the one rename a user is most likely to want (fixing the
-                    // capitals) was the one rename the dialog would not allow.
-                    // The store already permits it: RenameThatOnlyChangesCaseIsAllowed
-                    // asserts exactly that, and until now the UI could never reach it.
-                    var taken = _playlistStore.List()
-                        .Any(list =>
-                            !string.Equals(list.Name, from, StringComparison.Ordinal)
-                            && string.Equals(list.Name, candidate, StringComparison.CurrentCultureIgnoreCase));
-
-                    return taken ? AppContext.AppLang.PlaylistNameTaken : null;
-                });
-
-            if (typed is null || string.Equals(typed, from, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            _playlistStore.Rename(from, typed);
-
-            BuildPlaylistRows();
         }
 
         /// <summary>

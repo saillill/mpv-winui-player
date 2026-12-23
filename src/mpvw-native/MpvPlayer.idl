@@ -1,4 +1,4 @@
-﻿// Value types live in Types\, event argument types in Events\; the runtime
+// Value types live in Types\, event argument types in Events\; the runtime
 // classes (MpvPlayer / MpvPreviewer) stay at the project root. MIDL resolves
 // these relative to this file, and the generated .g.h / .winmd are emitted by
 // name into the intermediate directory, so the grouping is source-only.
@@ -75,6 +75,24 @@ namespace mpv_winrt
 		void UpdateSwapChainScale(Single scaleX, Single scaleY);
 		void UpdateDisplayColorInfo(DisplayColorKind colorKind);
 		void UpdateDisplayRefreshRate(Int32 refreshRate);
+
+		// One frame of the picture as mpv has drawn it, tightly packed BGRA,
+		// top-down, video resolution. `includeSubtitles` asks for mpv's own
+		// subtitle layer inside the frame; the app's UI is never part of it.
+		// The bytes go through an IBuffer the caller owns (a WriteableBitmap's
+		// pixel buffer, normally), so a display refresh costs no copy.
+		// targetWidth/targetHeight are the size the caller wants the picture at;
+		// a larger frame is reduced to it inside mpv's own process, a smaller one
+		// is returned as it is, and HDR output is refused rather than handed over
+		// as if it were SDR. width/height report what was actually copied.
+		Boolean TryGrabPicture(Windows.Storage.Streams.IBuffer destination, Boolean includeSubtitles, UInt32 targetWidth, UInt32 targetHeight, out UInt32 width, out UInt32 height, out String error);
+		Boolean TryGrabHdrPicture(Windows.Storage.Streams.IBuffer destination, Boolean includeSubtitles, UInt32 targetWidth, UInt32 targetHeight, out UInt32 width, out UInt32 height, out String error);
+
+		// A dedicated HDR composition swap chain for the DLSS 5 overlay. The
+		// regular Image is BGRA8/SDR and cannot display a PQ BT.2020 frame.
+		Boolean AttachDlss5HdrPreview(Microsoft.UI.Xaml.Controls.SwapChainPanel panel, UInt32 width, UInt32 height);
+		Boolean PresentDlss5HdrFrame(Windows.Storage.Streams.IBuffer frame, UInt32 width, UInt32 height);
+		void DetachDlss5HdrPreview();
 
 		void Play();
 		void Pause();

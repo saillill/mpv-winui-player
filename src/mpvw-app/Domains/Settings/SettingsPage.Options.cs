@@ -113,6 +113,7 @@ public sealed partial class SettingsPage
         var sVideoDecode = AppContext.AppLang.SectionVideoDecode;
         var sVideoImage = AppContext.AppLang.SectionVideoImage;
         var sVideoFilters = AppContext.AppLang.SectionVideoFilters;
+        var sInterpolation = AppContext.AppLang.SectionInterpolation;
         var sAudioOutput = AppContext.AppLang.SectionAudioOutput;
         var sAudioVolume = AppContext.AppLang.SectionAudioVolume;
         var sAudioExternal = AppContext.AppLang.SectionAudioExternal;
@@ -157,6 +158,7 @@ public sealed partial class SettingsPage
 
         options.AddRange(BuildAdvancedOptions());
         options.AddRange(BuildNvidiaOptions());
+        options.AddRange(BuildInterpolationOptions());
         options.AddRange(BuildPathFoldersOptions());
         options.AddRange(BuildRestoredGeneratedOptions());
 
@@ -390,6 +392,10 @@ public sealed partial class SettingsPage
             // The status line leads the card: it answers "is this doing
             // anything" before the two switches ask "do you want it".
             ["NvidiaEnhanceStatus"] = 46,
+            // DLSS 5 above both: it is the row that answers whether this machine
+            // could run it at all, and today the answer is no for reasons the
+            // two switches below cannot express.
+            ["NvidiaDlss5Status"] = 45,
             [nameof(AppSettings.AudioDevice)] = 50,
             [nameof(AppSettings.AudioExclusive)] = 51,
             [nameof(AppSettings.AudioChannels)] = 52,
@@ -688,6 +694,7 @@ public sealed partial class SettingsPage
             [sVideoDecode] = 1,
             [sVideoImage] = 2,
             [sVideoFilters] = 3,
+            [sInterpolation] = 3,
             [sVideoSync] = 4,
             [sGpuScaling] = 5,
             [sGpuBackground] = 6,
@@ -819,6 +826,36 @@ public sealed partial class SettingsPage
             // property, so it is registered by its literal key exactly like the
             // action rows in Program.
             ["NvidiaEnhanceStatus"] = sVideoFilters,
+            // Same for the DLSS 5 line, which reports rather than configures.
+            ["NvidiaDlss5Status"] = sVideoFilters,
+            // The DLSS 5 card's action rows. They are literal keys too: none of
+            // them is an AppSettings property.
+            ["ActionDlss5PickRuntime"] = sVideoFilters,
+            ["ActionDlss5Reprobe"] = sVideoFilters,
+            ["ActionDlss5Strength"] = sVideoFilters,
+            ["ActionDlss5Rate"] = sVideoFilters,
+            ["ActionDlss5Preview"] = sVideoFilters,
+            ["ActionDlss5CharacterMask"] = sVideoFilters,
+            ["ActionDlss5Skin"] = sVideoFilters,
+            ["ActionDlss5Compare"] = sVideoFilters,
+            ["ActionDlss5RenoDxReset"] = sVideoFilters,
+            ["ActionDlss5RenoDxTone"] = sVideoFilters,
+            ["ActionDlss5RenoDxStructure"] = sVideoFilters,
+            ["ActionDlss5RenoDxDetail"] = sVideoFilters,
+            ["ActionDlss5RenoDxColour"] = sVideoFilters,
+            ["ActionDlss5RenoDxStability"] = sVideoFilters,
+            ["ActionDlss5RenoDxPasses"] = sVideoFilters,
+            ["ActionDlss5RenoDxResolution"] = sVideoFilters,
+            // The interpolation card. It groups under its own caption inside
+            // the 滤镜与着色器 leaf (see SettingsPage.Scope), but shares the
+            // NVIDIA section id so a stored layout keeps addressing it.
+            ["InterpStatus"] = sInterpolation,
+            ["ActionInterpEnable"] = sInterpolation,
+            ["ActionInterpRuntime"] = sInterpolation,
+            ["ActionInterpCore"] = sInterpolation,
+            ["ActionInterpUseCore"] = sInterpolation,
+            ["InterpModel"] = sInterpolation,
+            ["ActionInterpReprobe"] = sInterpolation,
             [nameof(AppSettings.Scale)] = sGpuScaling,
             [nameof(AppSettings.DScale)] = sGpuScaling,
             [nameof(AppSettings.Cscale)] = sGpuScaling,

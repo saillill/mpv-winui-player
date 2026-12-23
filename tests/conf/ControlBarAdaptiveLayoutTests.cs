@@ -217,10 +217,9 @@ public class ControlBarAdaptiveLayoutTests
     [Test]
     public void EverySuppressibleEntryCanActuallyBeHiddenByTheTier()
     {
-        // An entry that honours the user-hide preference is only reachable
-        // through the tier. If the tier never hides it, the menu can never
-        // offer it and the entry is dead weight -- which is how PiP, tracks,
-        // panel and full screen came to be removed from the table.
+        // An entry that honours the user-hide preference must be hideable by
+        // some real adaptive path (a legacy tier for audio, or the video P0
+        // width solver), otherwise the menu can never offer it.
         foreach (var (id, respectsUserHide) in ControlBarAdaptiveLayout.OverflowEntries)
         {
             if (!respectsUserHide)
@@ -229,9 +228,10 @@ public class ControlBarAdaptiveLayoutTests
             }
 
             Assert.That(
-                ControlBarAdaptiveLayout.HiddenFromTier.ContainsKey(id),
+                ControlBarAdaptiveLayout.HiddenFromTier.ContainsKey(id)
+                    || ControlBarAdaptiveLayout.VideoDemotionOrder.Contains(id, StringComparer.OrdinalIgnoreCase),
                 Is.True,
-                $"{id} respects the user hide and is never hidden by the tier, "
+                $"{id} respects the user hide and is never width-hidden, "
                 + "so nothing can ever put it in the menu");
         }
     }
@@ -245,7 +245,8 @@ public class ControlBarAdaptiveLayoutTests
         var expected = new[]
         {
             "skip-back", "skip-forward", "random", "rate", "aspect",
-            "previous", "next", "fullwindow", ControlBarButtonPolicy.MusicLyricsId,
+            "previous", "next", "fullwindow", "tracks", "panel", "pip", "fullscreen",
+            "equalizer", "delay", "ab-loop", "music-queue", ControlBarButtonPolicy.MusicLyricsId,
         };
 
         Assert.That(

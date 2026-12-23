@@ -34,27 +34,29 @@ namespace mpv_winui.Domains.Settings
         public static string DragTip(object? content) =>
             content is TreeViewNodeContent node ? node.Edit.DragHandleTip : string.Empty;
 
-        /// <summary>Tooltip for the inline pencil.</summary>
-        public static string EditTip(object? content) =>
-            content is TreeViewNodeContent node ? node.Edit.EditTip : string.Empty;
+        /// <summary>Accessible name and tooltip of the node's trailing ⋯ button.</summary>
+        public static string MoreNameFor(object? content) =>
+            content is TreeViewNodeContent node ? node.Edit.MoreAutomationName : string.Empty;
 
-        /// <summary>
-        /// Whether the node gets an inline pencil. Only a folder the user made
-        /// is renamed from here; a built-in section and a category keep their
-        /// edit entry inside the context menu, so the tree does not grow a
-        /// button on every row.
-        /// </summary>
-        public static Visibility EditVisibility(object? content) =>
-            content is TreeViewNodeContent { IsSection: true, IsCustom: true }
+        /// <summary>Whether the node shows the "Hidden" badge.</summary>
+        public static Visibility HiddenVisibility(object? content) =>
+            content is TreeViewNodeContent { IsHidden: true }
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
+        /// <summary>Text of the "Hidden" badge; empty when the node is visible.</summary>
+        public static string HiddenBadgeText(object? content) =>
+            content is TreeViewNodeContent { IsHidden: true }
+                ? AppContext.AppLang.CustomizeHiddenBadge
+                : string.Empty;
+
         /// <summary>
-        /// Dimming for a hidden folder's node. A hidden folder stays listed (so
-        /// it can be brought back) and is faded instead of badged, so "set
-        /// aside" is legible at a glance next to the folders that are on.
+        /// Dimming for a hidden folder's glyph and label. A hidden folder stays
+        /// listed (so it can be brought back) and its text recedes, while the
+        /// "Hidden" badge names the state and the row's selection highlight,
+        /// drag handle and ⋯ button keep their normal contrast.
         /// </summary>
         public static double OpacityFor(object? content) =>
-            content is TreeViewNodeContent { IsHidden: true } ? 0.45 : 1.0;
+            content is TreeViewNodeContent { IsHidden: true } ? 0.6 : 1.0;
     }
 }

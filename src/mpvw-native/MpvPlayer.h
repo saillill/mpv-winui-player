@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Windows.Foundation.Collections.h>
 
@@ -71,6 +72,29 @@ namespace winrt::mpv_winrt::implementation
         void UpdateSize(uint32_t width, uint32_t height);
         void UpdateDisplayColorInfo(winrt::mpv_winrt::DisplayColorKind colorKind);
         void UpdateDisplayRefreshRate(int32_t refreshRate);
+
+        // One presented frame, in process. `screenshot-raw` through
+        // mpv_command_node keeps the frame in memory: going through a file plus
+        // PNG would encode and decode 8 MB per frame at playback rate.
+        bool TryGrabPicture(winrt::Windows::Storage::Streams::IBuffer const& destination,
+                            bool includeSubtitles, uint32_t targetWidth, uint32_t targetHeight,
+                            uint32_t& width, uint32_t& height, winrt::hstring& error);
+
+        // The same presented frame in its native HDR10 R10G10B10A2 domain.
+        // It reads mpv's composition swap chain rather than screenshot-raw,
+        // which is documented as 8-bit. HLG is refused with a reason.
+        bool TryGrabHdrPicture(winrt::Windows::Storage::Streams::IBuffer const& destination,
+                               bool includeSubtitles, uint32_t targetWidth, uint32_t targetHeight,
+                               uint32_t& width, uint32_t& height, winrt::hstring& error);
+
+        // HDR preview presentation: a dedicated composition swap chain on the
+        // page's SwapChainPanel, so the Image/WriteableBitmap SDR path is not
+        // reused for a PQ frame.
+        bool AttachDlss5HdrPreview(winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel const& panel,
+                                   uint32_t width, uint32_t height);
+        bool PresentDlss5HdrFrame(winrt::Windows::Storage::Streams::IBuffer const& frame,
+                                  uint32_t width, uint32_t height);
+        void DetachDlss5HdrPreview();
         void LoadFile(hstring const& url, double position);
 
         void Play();
@@ -281,6 +305,38 @@ namespace winrt::mpv_winrt::implementation
         winrt::com_ptr<IAudioMeterInformation> m_outputMeter;
         uint64_t m_nextMeterLookup{0};
         std::atomic<IDXGISwapChain*> m_swapChain{nullptr};
+        // Implementation-only state, deliberately not projected by the IDL.
+        public:
+        struct HdrPreviewState
+        {
+            winrt::com_ptr<ID3D11Device> device;
+            winrt::com_ptr<ID3D11DeviceContext> context;
+            winrt::com_ptr<IDXGISwapChain1> swapChain;
+            winrt::com_ptr<ID3D11Texture2D> source;
+            winrt::com_ptr<ID3D11ShaderResourceView> sourceView;
+            winrt::com_ptr<ID3D11Texture2D> blitTexture;
+            winrt::com_ptr<ID3D11Texture2D> readbackTexture;
+            winrt::com_ptr<ID3D11Texture2D> probeTexture;
+            std::vector<BYTE> cpuTarget;
+            winrt::com_ptr<ID3D11VertexShader> vs;
+            winrt::com_ptr<ID3D11PixelShader> ps;
+            winrt::com_ptr<ID3D11SamplerState> sampler;
+            winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel panel{nullptr};
+            int sourceWidth = 0;
+            int sourceHeight = 0;
+            int targetWidth = 0;
+            int targetHeight = 0;
+            int readbackCountdown = 2;
+            HRESULT colorSpaceResult = S_OK;
+        };
+        HdrPreviewState m_hdrPreview;
+        std::mutex m_hdrPreviewMutex;
+        int m_hdrCaptureLogCounter = 0;
+        int m_hdrPresentLogCounter = 0;
+        bool m_hdrLastSourceBlack = false;
+        bool m_hdrLastFinalBlack = false;
+        void EmitDlss5Log(std::wstring const& text);
+        private:
         // Target panel recorded by AttachSwapChain, with the dispatcher it
         // was captured on. When the vo has no swap chain yet the attach is
         // deferred: the next VIDEO_RECONFIG re-drives it via

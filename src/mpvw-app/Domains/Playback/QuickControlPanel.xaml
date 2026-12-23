@@ -11,8 +11,7 @@
         <!-- Quick-control equalizer bands (audit C4/A9): the panel fills
              EqualizerBands and the sliders bind TwoWay to EqualizerBand.Value. -->
         <DataTemplate x:Key="EqualizerBandTemplate" x:DataType="local:EqualizerBand">
-            <StackPanel
-                Spacing="{StaticResource MpvSpaceXs}">
+            <StackPanel Spacing="{StaticResource MpvSpaceXs}">
                 <TextBlock
                     HorizontalAlignment="Center"
                     FontSize="{StaticResource MpvTransportTimeFontSize}"
@@ -41,14 +40,83 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid
-        x:Name="ContentRoot"
-        RowSpacing="{StaticResource MpvSpaceS}">
+    <!-- One shell, one scroll owner. The header and tab strip stay put, the
+         selected page is the only child of PageScroll. -->
+    <Grid x:Name="ContentRoot" RowSpacing="{StaticResource MpvSpaceS}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
+        <Grid x:Name="HeaderRow" Background="Transparent" ColumnSpacing="{StaticResource MpvSpaceS}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="BackButton" MinWidth="32" Padding="6" Visibility="Collapsed"
+                    Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="PlaybackEffectBack">
+                <FontIcon FontSize="14" Glyph="&#xE72B;" />
+            </Button>
+            <FontIcon
+                x:Name="DragHint"
+                Grid.Column="0"
+                Glyph="&#xE7C2;"
+                FontSize="{StaticResource MpvPopupLabelFontSize}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                VerticalAlignment="Center" />
+            <TextBlock
+                x:Name="HeaderTitle"
+                Grid.Column="1"
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                VerticalAlignment="Center"
+                TextTrimming="CharacterEllipsis"
+                MaxLines="1" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                <Button x:Name="PlaybackDefaultsLink" MinWidth="32" Padding="8" Background="Transparent" BorderThickness="0">
+                    <FontIcon FontSize="14" Glyph="&#xE713;" />
+                </Button>
+                <ToggleButton x:Name="PanelPinButton" MinWidth="32" Padding="8">
+                    <FontIcon FontSize="14" Glyph="&#xE718;" />
+                </ToggleButton>
+                <Button x:Name="CloseButton" MinWidth="32" Padding="8" Background="Transparent" BorderThickness="0"
+                        AutomationProperties.AutomationId="PlaybackControlCloseButton">
+                    <FontIcon FontSize="14" Glyph="&#xE711;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer
+            x:Name="SectionScroll"
+            Grid.Row="1"
+            HorizontalScrollBarVisibility="Auto"
+            HorizontalScrollMode="Auto"
+            VerticalScrollBarVisibility="Disabled"
+            VerticalScrollMode="Disabled">
+            <SelectorBar
+                x:Name="SectionBar"
+                HorizontalAlignment="Left"
+                IsTabStop="False" />
+        </ScrollViewer>
+
+        <ScrollViewer
+            x:Name="PageScroll"
+            Grid.Row="2"
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            VerticalScrollMode="Auto"
+            Padding="0,0,4,0">
+            <StackPanel
+                x:Name="PageHost"
+                Spacing="{StaticResource MpvSpaceS}"
+                HorizontalAlignment="Stretch" />
+        </ScrollViewer>
+
+        <TextBlock x:Name="FooterRow" Grid.Row="3" TextWrapping="Wrap"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   Style="{StaticResource CaptionTextBlockStyle}" />
     </Grid>
 </UserControl>

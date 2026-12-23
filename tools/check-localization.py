@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Check localization consistency for mpv-winui-player.
 
-* Every writable AppLang property must exist in each Languages/<lang>.json.
+* Every writable AppLang property must exist in en-US/zh-CN and in each
+  language file, except the exact UI16, UI17, UI18, UI19, UI20, UI21, UI22,
+  UI25, UI26 and UI28 bilingual keys, which only the seven non-target files omit
+  and resolve to their C# English defaults, plus the pinned P0j A-B action
+  keys, which those seven omit and the player maps back to its original label.
 * menus.json labelKey values must exist in AppLang; action values must be in
   the whitelist parsed from MpvPlayerPage_MenuBar.cs.
 * menus.json structure must match tools/menus.schema.json (validated inline,
@@ -18,6 +22,162 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# UI16 group captions are authored in zh-CN and English only. The other seven
+# files omit these exact keys; AppLang.RestoreSettingsGroupFallback supplies the
+# English defaults. This is deliberately a pinned key list and file list, never
+# a prefix/pattern exemption: old keys and en-US/zh-CN remain fully mandatory.
+UI16_BILINGUAL_FALLBACK_LANGUAGES = frozenset({
+    "de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "ru-RU", "zh-TW",
+})
+UI16_BILINGUAL_GROUP_KEYS = frozenset({
+    "ShellGroupWindowStartup", "ShellGroupWindowSize", "ShellGroupWindowLook",
+    "ShellGroupWindowTitle", "ShellGroupPointerDrag", "ShellGroupTaskbarCapture",
+    "ShellGroupWindowLimits", "ShellGroupWindowState", "ShellGroupDiscs",
+    "ShellGroupPlaybackTime", "ShellGroupExtraFiles", "ShellGroupArchives",
+    "ShellGroupTitleCover", "ShellGroupColorLevels", "ShellGroupAspectRotation",
+    "ShellGroupZoomAlign", "ShellGroupBackgroundOverlay", "ShellGroupAspectDetails",
+    "ShellGroupCropMargins", "ShellGroupFrameLatency", "ShellGroupHdrOutput",
+    "ShellGroupIccCalibration", "ShellGroupIccDetails", "ShellGroupPeakDetection",
+    "ShellGroupOutputTuning",
+})
+
+# P0j A-B action labels are authored only in zh-CN and en-US. The other seven
+# files omit these exact keys; the player maps those languages back to
+# ControlBarIconAbLoop, their original localized label.
+AB_LOOP_ACTION_KEYS = frozenset({
+    "ControlBarAbLoopSetStart",
+    "ControlBarAbLoopSetEnd",
+    "ControlBarAbLoopClear",
+})
+
+# UI17 detail-group captions use the same scoped fallback shape: zh-CN and
+# en-US author them, the seven other files omit them, and AppLang restores
+# only this separately pinned family before overlay.
+UI17_BILINGUAL_GROUP_KEYS = frozenset({
+    "ShellDetailGroupVolumeMute", "ShellDetailGroupLoudnessLeveling", "ShellDetailGroupSpeedSync", "ShellDetailGroupGainLimits",
+    "ShellDetailGroupLoudnessDetails", "ShellDetailGroupPitchSyncTuning", "ShellDetailGroupBufferGapless", "ShellDetailGroupDownmixDynamics",
+    "ShellDetailGroupStartupFallback", "ShellDetailGroupResampling", "ShellDetailGroupDecodeQueue", "ShellDetailGroupThreadsDemuxer",
+    "ShellDetailGroupSubtitleLanguage", "ShellDetailGroupSubtitleLoading", "ShellDetailGroupSubtitleDisplay", "ShellDetailGroupSubtitleEncoding",
+    "ShellDetailGroupSdhFilter", "ShellDetailGroupSubtitleSources", "ShellDetailGroupSubtitleFont", "ShellDetailGroupSubtitleEmphasis",
+    "ShellDetailGroupSubtitleColorOutline", "ShellDetailGroupSubtitleScalingDetails", "ShellDetailGroupSubtitleFontDetails", "ShellDetailGroupSubtitleBorderBlur",
+    "ShellDetailGroupSubtitleBitmapCache", "ShellDetailGroupNetworkCache", "ShellDetailGroupBufferWait", "ShellDetailGroupReadaheadPrefetch",
+    "ShellDetailGroupResumeThresholds", "ShellDetailGroupCacheFilesShutdown", "ShellDetailGroupCachePlayback", "ShellDetailGroupBuffersThreads",
+    "ShellDetailGroupDemuxerBasics", "ShellDetailGroupFormatProbing", "ShellDetailGroupLavfReadForwarding", "ShellDetailGroupMatroskaCompat",
+    "ShellDetailGroupSubtitlePreroll", "ShellDetailGroupRawAudio", "ShellDetailGroupRawVideo",
+})
+
+# UI18 screen-display detail captions: same scoped fallback shape, separately
+# pinned so a future edit cannot widen either exemption family.
+UI18_BILINGUAL_GROUP_KEYS = frozenset({
+    "ShellUi18GroupOsdSeekHints", "ShellUi18GroupOsdProgressScale", "ShellUi18GroupOsdStartupMessage",
+    "ShellUi18GroupOsdTextInfo", "ShellUi18GroupOsdTextColors", "ShellUi18GroupOsdOutlineSelection",
+    "ShellUi18GroupOsdBasicMetadata", "ShellUi18GroupOsdMediaTypes", "ShellUi18GroupOsdAutohideDetails",
+    "ShellUi18GroupOsdTextLayout", "ShellUi18GroupOsdFontShaping", "ShellUi18GroupOsdProgressBar",
+    "ShellUi18GroupOsdTextStatus", "ShellUi18GroupOsdCacheCleanup",
+})
+
+# UI19 configuration & tools copy: two short config-row descriptions and four
+# component-centre labels. Same scoped fallback shape, separately pinned so it
+# cannot widen UI16/17/18 or future exemptions.
+UI19_BILINGUAL_KEYS = frozenset({
+    "ShellUi19ConfigImportHelp", "ShellUi19ConfigMpvConfHelp", "ShellUi19CatalogTitle",
+    "ShellUi19GroupComponents", "ShellUi19Details", "ShellUi19Notes",
+})
+
+# UI20 video detail captions: 29 short group headings, authored only in
+# zh-CN/en-US with the same scoped fallback shape. The exact family and
+# partial below are pinned separately; no prior exemption is widened.
+UI20_BILINGUAL_GROUP_KEYS = frozenset({
+    "ShellUi20GroupAntiRingPrecision", "ShellUi20GroupBackgroundComposition",
+    "ShellUi20GroupColorDither", "ShellUi20GroupColorLut",
+    "ShellUi20GroupD3d11Details", "ShellUi20GroupDecodeMemory",
+    "ShellUi20GroupDecodeMode", "ShellUi20GroupDecodeQueue",
+    "ShellUi20GroupDecodeThreads", "ShellUi20GroupDecoderBehavior",
+    "ShellUi20GroupDisplayScale", "ShellUi20GroupFpsOverride",
+    "ShellUi20GroupFrameDrop", "ShellUi20GroupFrameLatency",
+    "ShellUi20GroupGraphicsApi", "ShellUi20GroupLegacyAvif",
+    "ShellUi20GroupLegacyDirect3d", "ShellUi20GroupLegacyJpegPng",
+    "ShellUi20GroupLegacyShotPaths", "ShellUi20GroupLegacyWebpJxl",
+    "ShellUi20GroupPresentation", "ShellUi20GroupScaleAlgorithms",
+    "ShellUi20GroupScheduleTags", "ShellUi20GroupShotBehavior",
+    "ShellUi20GroupShotFormat", "ShellUi20GroupShotSave",
+    "ShellUi20GroupSyncInterpolation", "ShellUi20GroupSyncTuning",
+    "ShellUi20GroupTimingImage",
+})
+
+# UI21 desktop detail captions: 27 short group headings for appearance, input,
+# playback, encoding, colour/GPU and configuration. Same scoped fallback shape;
+# the exact family and partial below are pinned separately, no prior exemption
+# is widened.
+UI21_BILINGUAL_GROUP_KEYS = frozenset({
+    "ShellUi21GroupAppearanceTheme", "ShellUi21GroupAppearanceBackdropFont",
+    "ShellUi21GroupAppearanceControlBar", "ShellUi21GroupAppearanceMpvOverlay",
+    "ShellUi21GroupInputKeyboard", "ShellUi21GroupInputPointer",
+    "ShellUi21GroupInputMpvCapture", "ShellUi21GroupInputTouchWheel",
+    "ShellUi21GroupInputKeyBuffer", "ShellUi21GroupPlaybackPause",
+    "ShellUi21GroupPlaybackSchedule", "ShellUi21GroupPlaybackResume",
+    "ShellUi21GroupPlaybackRenderSeek", "ShellUi21GroupPlaybackHistoryDetails",
+    "ShellUi21GroupEncodingVideo", "ShellUi21GroupEncodingAudio",
+    "ShellUi21GroupEncodingContainer", "ShellUi21GroupEncodingMetadata",
+    "ShellUi21GroupColorManagement", "ShellUi21GroupColorGpuOutput",
+    "ShellUi21GroupColorDetails", "ShellUi21GroupColorGpuBackendDetails",
+    "ShellUi21GroupConfigFiles", "ShellUi21GroupConfigProfiles",
+    "ShellUi21GroupConfigScripts", "ShellUi21GroupConfigBuiltinLoaders",
+    "ShellUi21GroupConfigRunMode",
+})
+
+# UI22 remaining audio/subtitle/network detail captions: 24 short group
+# headings authored only in zh-CN/en-US. Same scoped fallback shape; the exact
+# family and partial below are pinned separately, no prior exemption widens.
+UI22_BILINGUAL_GROUP_KEYS = frozenset({
+    "ShellUi22GroupAudioDeviceExclusive", "ShellUi22GroupAudioChannelsPassthrough",
+    "ShellUi22GroupAudioSampleFormat", "ShellUi22GroupAudioWasapiReporting",
+    "ShellUi22GroupSubtitlePlacement", "ShellUi22GroupSubtitleDelay",
+    "ShellUi22GroupSubtitleMargins", "ShellUi22GroupSubtitleTimingRepair",
+    "ShellUi22GroupSubtitleSecondaryLayout", "ShellUi22GroupAssRenderingBlending",
+    "ShellUi22GroupAssFontsScalingAlignment", "ShellUi22GroupAssStyleCustomization",
+    "ShellUi22GroupAssLibassDetails", "ShellUi22GroupSubtitleRegexFilter",
+    "ShellUi22GroupSubtitleTimingRate", "ShellUi22GroupSubtitleTextDetails",
+    "ShellUi22GroupSubtitleDurationEnd", "ShellUi22GroupHttpRequestHeaders",
+    "ShellUi22GroupHttpCookiesSignin", "ShellUi22GroupHttpTlsCertificates",
+    "ShellUi22GroupCurlBackendProtocol", "ShellUi22GroupCurlProxyTimeouts",
+    "ShellUi22GroupCurlRedirectsRetries", "ShellUi22GroupCurlBuffersRanges",
+})
+
+# UI25 customize-exit feedback: one short status message authored only in
+# zh-CN/en-US. Same scoped fallback shape, separately pinned so no prior
+# exemption can widen.
+UI25_BILINGUAL_KEYS = frozenset({
+    "CustomizeSaveFailedNotice",
+})
+
+# UI26 customize-layout surface captions: four short labels authored only in
+# zh-CN/en-US. Same scoped fallback shape, separately pinned so no prior
+# exemption can widen.
+UI26_BILINGUAL_KEYS = frozenset({
+    "CustomizeTreeTitle", "CustomizeTreeAdd", "CustomizeTreeAddHint",
+    "CustomizeHiddenBadge",
+})
+
+# UI28 top-level settings categories and the split general-application card:
+# twelve captions authored only in zh-CN/en-US. Same scoped fallback shape,
+# separately pinned so no prior exemption can widen.
+UI28_BILINGUAL_KEYS = frozenset({
+    "ShellUi28CategoryGeneral", "ShellUi28CategoryAppearance",
+    "ShellUi28CategoryPlayback", "ShellUi28CategoryVideo",
+    "ShellUi28CategoryAudio", "ShellUi28CategorySubtitles",
+    "ShellUi28CategoryMusic", "ShellUi28CategoryNetwork",
+    "ShellUi28CategoryShortcutsActions", "ShellUi28CategoryComponents",
+    "ShellUi28CategoryAbout", "ShellUi28GeneralApplicationDescription",
+})
+
+# UI32 settings-reset confirmation: one short scope-neutral format string
+# authored only in zh-CN/en-US. Same scoped fallback shape, separately pinned
+# so no prior exemption can widen.
+UI32_BILINGUAL_KEYS = frozenset({
+    "SettingsResetScopeConfirm",
+})
 
 for stream in (sys.stdout, sys.stderr):
     try:
@@ -145,6 +305,171 @@ def validate_menu_schema(items, errors: list[str], path: str = "root"):
             errors.append(f"menus.json: item at {item_path} has neither action nor mpvCommand")
 
 
+def validate_scene_menus(props: set[str], errors: list[str], warnings: list[str]) -> None:
+    """Check Menus/menus.scenes.json against AppLang, the action registry and
+    the four scene registrations.
+
+    What is checked, and why each one is a real failure mode:
+
+      * every labelKey exists in AppLang -- a typo renders the raw property
+        name in a right-click menu, which looks deliberate and is wrong;
+      * every action is registered by one of the four scene tables -- the
+        planner drops an unknown action at open time, so this is the only place
+        a typo is caught before a user right-clicks and finds a missing line;
+      * `hidden` is only used here, never in menus.json -- the menu bar builder
+        does not read it, so putting it there is a silent no-op;
+      * a leaf has exactly one of action / mpvCommand / componentId / dynamic;
+      * ids are unique within a scene -- two entries with the same id make the
+        editor's tree ambiguous and the file impossible to hand-edit safely.
+
+    The action whitelist is read from the player page's four static arrays, so
+    the check and the registration cannot drift: adding an id to the page without
+    adding it here is caught by the "registered but unlisted" warning below.
+    """
+    scenes_path = ROOT / "src" / "mpvw-app" / "Menus" / "menus.scenes.json"
+    if not scenes_path.exists():
+        errors.append("menus.scenes.json missing (bundled scene defaults are required)")
+        return
+
+    scenes = json.loads(scenes_path.read_text(encoding="utf-8-sig"))
+    if scenes.get("schemaVersion") != 1:
+        errors.append(
+            f"menus.scenes.json: unexpected schemaVersion {scenes.get('schemaVersion')!r}")
+
+    scene_ids = scenes.get("scenes")
+    if not isinstance(scene_ids, list) or not scene_ids:
+        errors.append("menus.scenes.json: no scenes array")
+        return
+
+    known = parse_scene_action_ids()
+    seen_scenes: set[str] = set()
+    seen_actions: set[str] = set()
+
+    def walk(items, scene: str, path: str) -> None:
+        ids: set[str] = set()
+        for index, item in enumerate(items):
+            item_path = f"{path}[{index}]"
+            if not isinstance(item, dict):
+                errors.append(f"menus.scenes.json: {item_path} is not an object")
+                continue
+            if item.get("separator") is True:
+                continue
+
+            item_id = item.get("id")
+            if item_id:
+                if item_id in ids:
+                    errors.append(
+                        f"menus.scenes.json: duplicate id '{item_id}' in scene '{scene}'")
+                ids.add(item_id)
+
+            label = item.get("labelKey")
+            if label and label not in props:
+                errors.append(
+                    f"menus.scenes.json: unknown labelKey '{label}' at {item_path}")
+
+            if "children" in item:
+                walk(item["children"], scene, item_path + "/" + str(item_id or "?"))
+                continue
+
+            if item.get("dynamic"):
+                continue
+
+            action = item.get("action")
+            if action:
+                seen_actions.add(action)
+                if action not in known:
+                    errors.append(
+                        f"menus.scenes.json: action '{action}' is not registered by any "
+                        f"scene action table ({item_path})")
+
+            means = [bool(action), bool(item.get("mpvCommand")),
+                     bool(item.get("componentId")), bool(item.get("dynamic"))]
+            if sum(means) != 1:
+                errors.append(
+                    f"menus.scenes.json: {item_path} must have exactly one of "
+                    f"action / mpvCommand / componentId / dynamic "
+                    f"(has {sum(means)})")
+
+            if not item.get("labelKey") and not item.get("label") and not item.get("componentId"):
+                errors.append(
+                    f"menus.scenes.json: {item_path} has no labelKey, label or componentId")
+
+            if item.get("hidden") is not None and not isinstance(item.get("hidden"), bool):
+                errors.append(
+                    f"menus.scenes.json: {item_path} hidden must be true/false, "
+                    f"not a string (the scene file has no expression evaluator)")
+
+    for section in scene_ids:
+        scene_name = section.get("id")
+        if scene_name in seen_scenes:
+            errors.append(f"menus.scenes.json: duplicate scene '{scene_name}'")
+        seen_scenes.add(scene_name)
+        if scene_name not in SCENE_WIRE_NAMES:
+            errors.append(
+                f"menus.scenes.json: unknown scene '{scene_name}' "
+                f"(expected one of {', '.join(sorted(SCENE_WIRE_NAMES))})")
+        walk(section.get("items") or [], str(scene_name), str(scene_name))
+
+    if seen_scenes != SCENE_WIRE_NAMES:
+        missing = SCENE_WIRE_NAMES - seen_scenes
+        if missing:
+            errors.append(
+                f"menus.scenes.json: no defaults for scene(s) {', '.join(sorted(missing))}; "
+                f"the store would render an empty menu there")
+
+    # `hidden` is a scene-only field. menus.json is read by MenuBarBuilder, which
+    # never looks at it, so an entry there would be silently visible-but-ignored.
+    menus_path = ROOT / "src" / "mpvw-app" / "Menus" / "menus.json"
+    if menus_path.exists():
+        bar = json.loads(menus_path.read_text(encoding="utf-8-sig"))
+
+        def find_hidden(items, path: str) -> None:
+            for index, item in enumerate(items):
+                if isinstance(item, dict) and "hidden" in item:
+                    errors.append(
+                        f"menus.json: 'hidden' at {path}[{index}] is a scene-only field; "
+                        f"the menu bar builder ignores it")
+                if isinstance(item, dict) and isinstance(item.get("children"), list):
+                    find_hidden(item["children"], path + "/" + str(item.get("id", "?")))
+
+        find_hidden(bar, "menus")
+
+    unlisted = known - seen_actions
+    if unlisted:
+        warnings.append(
+            f"scene actions registered but not used by the bundled defaults: "
+            f"{', '.join(sorted(unlisted))}")
+
+
+# The scene wire names, duplicated here on purpose: this script is the only
+# thing that can tell a renamed scene in SceneKind.cs from a stale defaults file,
+# and importing the C# would mean building it first.
+SCENE_WIRE_NAMES = {"playerView", "libraryCard", "musicPage", "queue"}
+
+
+def parse_scene_action_ids() -> set[str]:
+    """Every action id the four scene tables register.
+
+    Read from the arrays rather than by running the code, for the same reason
+    parse_menu_actions reads RegisterMenuAction calls: the check runs without a
+    build. Two files are read because the player-view ids live beside the menu
+    bar's registry and the other three live with their surfaces.
+    """
+    src = ROOT / "src" / "mpvw-app" / "Domains" / "Playback"
+    ids: set[str] = set()
+    for name in ("MpvPlayerPage_SceneActions.cs", "MpvPlayerPage_SceneMenu.cs"):
+        path = src / name
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r'^\s*"([\w-]+)",\s*$', text, re.MULTILINE):
+            ids.add(match.group(1))
+    if not ids:
+        # A check that parses zero ids is a broken check, not a passing one.
+        raise SystemExit("check-localization: could not parse any scene action ids")
+    return ids
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -172,6 +497,233 @@ def main() -> int:
 
     errors: list[str] = []
     warnings: list[str] = []
+    group_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                     / "AppLang.SettingsGroups.cs")
+    declared_group_contract = set()
+    if group_partial.exists():
+        declared_group_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", group_partial.read_text(encoding="utf-8-sig")))
+    if declared_group_contract != UI16_BILINGUAL_GROUP_KEYS:
+        errors.append(
+            "AppLang.SettingsGroups.cs differs from the pinned UI16 bilingual fallback contract: "
+            + str(sorted(declared_group_contract ^ UI16_BILINGUAL_GROUP_KEYS)))
+    # Even if the partial drifts, never let the exemption exceed the pinned list.
+    allowed_fallback_keys = declared_group_contract & UI16_BILINGUAL_GROUP_KEYS
+    allowed_fallback_keys |= AB_LOOP_ACTION_KEYS
+    detail_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                      / "AppLang.SettingsDetailGroups.cs")
+    declared_detail_contract = set()
+    if detail_partial.exists():
+        declared_detail_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", detail_partial.read_text(encoding="utf-8-sig")))
+    if declared_detail_contract != UI17_BILINGUAL_GROUP_KEYS:
+        errors.append(
+            "AppLang.SettingsDetailGroups.cs differs from the pinned UI17 bilingual fallback contract: "
+            + str(sorted(declared_detail_contract ^ UI17_BILINGUAL_GROUP_KEYS)))
+    # Never let a drifted UI17 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_detail_contract & UI17_BILINGUAL_GROUP_KEYS
+    ui18_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui18Groups.cs")
+    declared_ui18_contract = set()
+    if ui18_partial.exists():
+        declared_ui18_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui18_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui18_contract != UI18_BILINGUAL_GROUP_KEYS:
+        errors.append(
+            "AppLang.Ui18Groups.cs differs from the pinned UI18 bilingual fallback contract: "
+            + str(sorted(declared_ui18_contract ^ UI18_BILINGUAL_GROUP_KEYS)))
+    # Never let a drifted UI18 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui18_contract & UI18_BILINGUAL_GROUP_KEYS
+    ui19_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui19.cs")
+    declared_ui19_contract = set()
+    if ui19_partial.exists():
+        declared_ui19_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui19_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui19_contract != UI19_BILINGUAL_KEYS:
+        errors.append(
+            "AppLang.Ui19.cs differs from the pinned UI19 bilingual fallback contract: "
+            + str(sorted(declared_ui19_contract ^ UI19_BILINGUAL_KEYS)))
+    # Never let a drifted UI19 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui19_contract & UI19_BILINGUAL_KEYS
+    ui20_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui20Groups.cs")
+    declared_ui20_contract = set()
+    if ui20_partial.exists():
+        declared_ui20_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui20_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui20_contract != UI20_BILINGUAL_GROUP_KEYS:
+        errors.append(
+            "AppLang.Ui20Groups.cs differs from the pinned UI20 bilingual fallback contract: "
+            + str(sorted(declared_ui20_contract ^ UI20_BILINGUAL_GROUP_KEYS)))
+    # Never let a drifted UI20 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui20_contract & UI20_BILINGUAL_GROUP_KEYS
+    ui21_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui21Groups.cs")
+    declared_ui21_contract = set()
+    if ui21_partial.exists():
+        declared_ui21_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui21_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui21_contract != UI21_BILINGUAL_GROUP_KEYS:
+        errors.append(
+            "AppLang.Ui21Groups.cs differs from the pinned UI21 bilingual fallback contract: "
+            + str(sorted(declared_ui21_contract ^ UI21_BILINGUAL_GROUP_KEYS)))
+    # Never let a drifted UI21 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui21_contract & UI21_BILINGUAL_GROUP_KEYS
+    ui22_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui22Groups.cs")
+    declared_ui22_contract = set()
+    if ui22_partial.exists():
+        declared_ui22_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui22_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui22_contract != UI22_BILINGUAL_GROUP_KEYS:
+        errors.append(
+            "AppLang.Ui22Groups.cs differs from the pinned UI22 bilingual fallback contract: "
+            + str(sorted(declared_ui22_contract ^ UI22_BILINGUAL_GROUP_KEYS)))
+    # Never let a drifted UI22 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui22_contract & UI22_BILINGUAL_GROUP_KEYS
+    ui25_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui25.cs")
+    declared_ui25_contract = set()
+    if ui25_partial.exists():
+        declared_ui25_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui25_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui25_contract != UI25_BILINGUAL_KEYS:
+        errors.append(
+            "AppLang.Ui25.cs differs from the pinned UI25 bilingual fallback contract: "
+            + str(sorted(declared_ui25_contract ^ UI25_BILINGUAL_KEYS)))
+    # Never let a drifted UI25 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui25_contract & UI25_BILINGUAL_KEYS
+    ui26_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui26.cs")
+    declared_ui26_contract = set()
+    if ui26_partial.exists():
+        declared_ui26_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui26_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui26_contract != UI26_BILINGUAL_KEYS:
+        errors.append(
+            "AppLang.Ui26.cs differs from the pinned UI26 bilingual fallback contract: "
+            + str(sorted(declared_ui26_contract ^ UI26_BILINGUAL_KEYS)))
+    # Never let a drifted UI26 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui26_contract & UI26_BILINGUAL_KEYS
+    ui28_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui28.cs")
+    declared_ui28_contract = set()
+    if ui28_partial.exists():
+        declared_ui28_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui28_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui28_contract != UI28_BILINGUAL_KEYS:
+        errors.append(
+            "AppLang.Ui28.cs differs from the pinned UI28 bilingual fallback contract: "
+            + str(sorted(declared_ui28_contract ^ UI28_BILINGUAL_KEYS)))
+    # Never let a drifted UI28 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui28_contract & UI28_BILINGUAL_KEYS
+    ui32_partial = (ROOT / "src" / "mpvw-app" / "Lexicon" / "Language"
+                    / "AppLang.Ui32.cs")
+    declared_ui32_contract = set()
+    if ui32_partial.exists():
+        declared_ui32_contract = set(re.findall(
+            r"public string (\w+) \{ get; set; \}", ui32_partial.read_text(encoding="utf-8-sig")))
+    if declared_ui32_contract != UI32_BILINGUAL_KEYS:
+        errors.append(
+            "AppLang.Ui32.cs differs from the pinned UI32 bilingual fallback contract: "
+            + str(sorted(declared_ui32_contract ^ UI32_BILINGUAL_KEYS)))
+    # Never let a drifted UI32 partial exceed its independently pinned list.
+    allowed_fallback_keys |= declared_ui32_contract & UI32_BILINGUAL_KEYS
+    # R1 samples author only English and Simplified Chinese. A missing restore would
+    # leave Chinese text on screen after switching to a language without these keys.
+    sample_keys = {"ComponentSourceInvalid", "ComponentRemovePrompt", "LibraryFolderAddFailed", "ComponentsFind", "ComponentsAvailableGroup",
+                   "ComponentsNoMatch", "LibraryFoldersHelp",
+                   "QuickPin", "QuickUnpin", "QueueWiden", "QueueFloat", "QueueNoRoom", "ListNewName", "ListCreateAction", "ListNameMissing", "ListNameIllegal", "ListWriteFailed"}
+    sample_keys.update({
+        "QuickEffects", "QuickScope", "QuickGlobal", "QuickReadError",
+        "QuickWriteError", "QuickMainSub", "QuickSecondSub", "QuickResetPosition",
+        "QuickNoRuntime", "QuickNoCore", "QuickDevice", "QuickNoIni",
+        "QuickRetry", "QuickRife", "QuickEditDefaults", "QuickFile",
+        "QuickBack", "QuickReset",
+    })
+    # B02 editor uses English defaults on secondary locales.
+    sample_keys.update({
+        "BarVideo", "BarMusic", "BarFollowVideo", "BarLayout",
+        "BarDisplay", "BarLeft", "BarRight", "BarHidden",
+        "BarUp", "BarDown", "BarDrag", "BarDefault",
+        "BarAutoHide", "BarDelay", "BarRemaining", "BarPreview",
+        "BarPreviewOff", "BarChapters", "BarBuffer", "BarAB",
+        "BarBackground", "BarAutomatic", "BarSolid", "BarGradient",
+        "BarOpacity", "BarWidth", "BarNormal", "BarNarrow",
+        "BarError", "BarStyle", "BarFollow",
+        "PageHelpLanguage",
+        "PageHelpAssociations",
+        "PageHelpShell",
+        "PageHelpConfig",
+        "PageHelpTroubleshooting",
+        "PageHelpPreview",
+        "PageHelpControls",
+        "PageHelpWindow",
+        "PageHelpOsd",
+        "PageHelpRepeat",
+        "PageHelpSeeking",
+        "PageHelpQueue",
+        "PageHelpHistory",
+        "PageHelpTracks",
+        "PageHelpDecode",
+        "PageHelpOutput",
+        "PageHelpPicture",
+        "PageHelpHDR",
+        "PageHelpNvidia",
+        "PageHelpMotion",
+        "PageHelpScreenshot",
+        "PageHelpEncode",
+        "PageHelpSound",
+        "PageHelpGain",
+        "PageHelpExternal",
+        "PageHelpSync",
+        "PageHelpSubStyle",
+        "PageHelpSubTiming",
+        "PageHelpBitmap",
+        "PageHelpMusic",
+        "PageHelpCover",
+        "PageHelpConnection",
+        "PageHelpBuffer",
+        "PageHelpNetwork",
+        "PageHelpKeys",
+        "PageHelpPointer",
+        "PageHelpUpdates",
+        "BrowseApp", "BrowseAppHint",
+        "BrowseAssociations", "BrowseAssociationsHint",
+        "BrowseSystem", "BrowseSystemHint",
+        "BrowseConfig", "BrowseConfigHint",
+        "BrowseDiagnostics", "BrowseDiagnosticsHint",
+        "BrowseTheme", "BrowseThemeHint",
+        "BrowseControls", "BrowseControlsHint",
+        "BrowseWindow", "BrowseWindowHint",
+        "BrowseFullscreen", "BrowseFullscreenHint",
+        "BrowseOsd", "BrowseOsdHint",
+        "BrowseBehavior", "BrowseBehaviorHint",
+        "BrowseQueue", "BrowseQueueHint",
+        "BrowseHistory", "BrowseHistoryHint",
+        "BrowseChapters", "BrowseChaptersHint",
+        "BrowseOutput", "BrowseOutputHint",
+        "BrowseScreenshot", "BrowseScreenshotHint",
+        "BrowseChannels", "BrowseChannelsHint",
+        "BrowseAudioSync", "BrowseAudioSyncHint",
+        "BrowsePosition", "BrowsePositionHint",
+        "BrowseTiming", "BrowseTimingHint",
+        "BrowseInfo", "BrowseInfoHint",
+        "BrowseRecognition", "BrowseRecognitionHint",
+        "BrowseCover", "BrowseCoverHint",
+        "BrowseKeyboard", "BrowseKeyboardHint",
+        "BrowseMouse", "BrowseMouseHint",
+        "BrowseTouch", "BrowseTouchHint",
+        "BrowseBindings", "BrowseBindingsHint",
+        "BrowseUpdates", "BrowseUpdatesHint",
+    })
+    overlay = (ui32_partial.parent / "AppLang.cs").read_text(encoding="utf-8-sig")
+    for key in sorted(sample_keys):
+        if key not in props or f"{key} = sampleDefaults.{key};" not in overlay:
+            errors.append("R1 missing declared English fallback reset: " + key)
+        else:
+            allowed_fallback_keys.add(key)
     lang_dir = ROOT / "src" / "mpvw-app" / "Languages"
     lang_files = sorted(lang_dir.glob("*.json"))
 
@@ -192,6 +744,8 @@ def main() -> int:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         keys = set(data.keys())
         missing = props - keys
+        if path.stem in UI16_BILINGUAL_FALLBACK_LANGUAGES:
+            missing -= allowed_fallback_keys
         extra = keys - props
         if missing:
             # Summarise by family when the gap is systematic. A list of 724
@@ -274,6 +828,8 @@ def main() -> int:
         walk_menus(menus, props, actions, errors)
     else:
         warnings.append("menus.json not found (bundled default missing)")
+
+    validate_scene_menus(props, errors, warnings)
 
     if args.xaml_audit:
         pattern = re.compile(r'(?:Text|Title|ToolTipService\.ToolTip)="([^"{][^"]*)"')

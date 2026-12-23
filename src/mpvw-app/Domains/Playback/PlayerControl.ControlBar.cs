@@ -28,6 +28,14 @@ namespace mpv_winui.Domains.Playback
     {
             /// <summary>Current per-button slot width, or 0 before the first apply.</summary>
             private double _barPitch;
+            private ControlBarVideoPlan? _videoBarPlan;
+
+            /// <summary>
+            /// The P0 presentation is scoped to the normal video bar. PiP and the
+            /// independent audio mini window keep their compact branch, and the
+            /// music page keeps the legacy audio ordering/visibility policy.
+            /// </summary>
+            private bool IsVideoP0Layout => !_compactMode && !_isPiPHost && !_isAudioMiniHost && !_audioOnly;
 
             private void OnPiPClick(object sender, RoutedEventArgs e)
             {
@@ -61,6 +69,73 @@ namespace mpv_winui.Domains.Playback
             private void OnMusicQueueClick(object sender, RoutedEventArgs e) =>
                 MusicQueueRequested?.Invoke(sender, EventArgs.Empty);
 
+            private static bool IsPlaylistPanelFocusEntryUsable(Control? entry) =>
+                entry is
+                {
+                    Visibility: Visibility.Visible,
+                    IsLoaded: true,
+                    IsEnabled: true,
+                    IsHitTestVisible: true,
+                    ActualWidth: > 0,
+                    ActualHeight: > 0,
+                };
+
+            private Control? PlaylistPanelFocusButton(PlaylistPanelFocusEntry entry) => entry switch
+            {
+                PlaylistPanelFocusEntry.MoreButton => MoreButton,
+                PlaylistPanelFocusEntry.MusicQueueButton => MusicQueueButton,
+                _ => null,
+            };
+
+            /// <summary>
+            /// Returns focus to the queue entry that opened the playlist panel.
+            /// During the panel's lifetime an adaptive width change can swap the
+            /// direct MusicQueueButton with the More overflow entry. A still
+            /// usable original wins; otherwise its currently usable counterpart
+            /// is chosen, and with neither usable focus stays where dismissal
+            /// left it. Non-video modes keep their existing behavior.
+            /// </summary>
+            internal bool RestorePlaylistPanelFocus(Control? trigger, bool restoreFocus)
+            {
+                if (!IsVideoP0Layout)
+                {
+                    return restoreFocus
+                        && trigger?.Focus(FocusState.Programmatic) == true;
+                }
+
+                var original = ReferenceEquals(trigger, MoreButton)
+                    ? PlaylistPanelFocusEntry.MoreButton
+                    : ReferenceEquals(trigger, MusicQueueButton)
+                        ? PlaylistPanelFocusEntry.MusicQueueButton
+                        : PlaylistPanelFocusEntry.None;
+                if (original == PlaylistPanelFocusEntry.None)
+                {
+                    return false;
+                }
+
+                var counterpart = PlaylistPanelFocusPolicy.Counterpart(original);
+                var target = PlaylistPanelFocusPolicy.Resolve(
+                    restoreFocus: restoreFocus,
+                    original: original,
+                    originalUsable: IsPlaylistPanelFocusEntryUsable(PlaylistPanelFocusButton(original)),
+                    counterpartUsable: IsPlaylistPanelFocusEntryUsable(PlaylistPanelFocusButton(counterpart)));
+                if (target == PlaylistPanelFocusEntry.None)
+                {
+                    return false;
+                }
+
+                var button = PlaylistPanelFocusButton(target);
+                if (button is not null && button.Focus(FocusState.Programmatic))
+                {
+                    return true;
+                }
+
+                var fallback = PlaylistPanelFocusPolicy.Counterpart(target);
+                var fallbackButton = PlaylistPanelFocusButton(fallback);
+                return IsPlaylistPanelFocusEntryUsable(fallbackButton)
+                    && fallbackButton!.Focus(FocusState.Programmatic);
+            }
+
             private void OnMusicLyricsClick(object sender, RoutedEventArgs e) =>
                 MusicLyricsChanged?.Invoke(this, MusicLyricsButton.IsChecked == true);
 
@@ -82,8 +157,9 @@ namespace mpv_winui.Domains.Playback
             private void UpdatePiPButton()
             {
                 PiPButton.IsChecked = AppContext.AppSetting.WindowPiP;
-                // Fluent PiP glyphs: E97E = enter PiP, E981 = exit PiP.
-                PiPSymbol.Glyph = AppContext.AppSetting.WindowPiP ? "\uE981" : "\uE97E";
+                // Windows system symbols: MiniContract2Mirrored (EE49) enters PiP;
+                // MiniExpand2Mirrored (EE47) returns from active PiP.
+                PiPSymbol.Glyph = AppContext.AppSetting.WindowPiP ? "\uEE47" : "\uEE49";
             }
     
             /// <summary>
@@ -113,11 +189,14 @@ namespace mpv_winui.Domains.Playback
             /// <summary>Applies control-bar layout and hidden-icon preferences from the settings.</summary>
             public void ApplyControlBarStyle()
             {
-                var layout = _compactMode ? "modernx" : ControlBarLayoutGrammar.Normalize(AppContext.AppSetting.ControlBarLayout);
+                ApplyBarProfile();
+                var layout = _compactMode ? "modernx" : _barProfile.Layout;
                 ApplyControlBarOrder(layout);
 
                 if (_isAudioMiniHost)
                 {
+                    ResetVideoBarGeometry();
+                    ApplyBarPitch(false);
                     _currentSegment = 0;
                     ApplyBarOrders(
                         LeftCommandBar,
@@ -141,6 +220,8 @@ namespace mpv_winui.Domains.Playback
 
                 if (_compactMode)
                 {
+                    ResetVideoBarGeometry();
+                    ApplyBarPitch(false);
                     // PiP: volume button + always-visible horizontal slider
                     // on the far left (the same strip as the main status
                     // bar — no popup), transport centered, subtitle toggle
@@ -168,17 +249,56 @@ namespace mpv_winui.Domains.Playback
     
                 TimeTextGrid.Visibility = Visibility.Visible;
                 CompactTimeContainer.Visibility = Visibility.Collapsed;
+
+                // A Viewbox can retain the previous ActualWidth until the next arrange.
+                // Resolve the toolbar and its overflow once at the requested draft width.
+                var layoutWidth = _draft is null ? ActualWidth : Width;
+                if (IsVideoP0Layout)
+                {
+                    ApplyVideoControlBarLayout(layoutWidth);
+                    return;
+                }
+
+                ResetVideoBarGeometry();
     
-                var hiddenValue = layout == "modernx"
-                    ? AppContext.AppSetting.ControlBarHiddenIconsModernX
-                    : AppContext.AppSetting.ControlBarHiddenIconsClassic;
+                var hiddenValue = _barProfile.Active.Hidden;
                 var hidden = ControlBarLayoutGrammar.ParseHiddenIcons(hiddenValue);
 
                 // Single decision point: the user's hidden-icon preference and
                 // the width tier both feed ApplyControlBarVisibility. Rebuilding
                 // the bars is ApplyControlBarOrder's job (it is skipped when
                 // nothing moved), so this only sets Visibility.
-                ApplyControlBarVisibility(TierForWidth(ActualWidth), hidden);
+                var tier = TierForWidth(layoutWidth);
+                _currentSegment = (int)tier;
+                ApplyControlBarVisibility(tier, hidden);
+            }
+
+            private void ResetVideoBarGeometry()
+            {
+                _videoBarPlan = null;
+                LeftCommandBar.Margin = new Thickness(12, 0, 0, 0);
+                RightCommandBar.Margin = new Thickness(0, 0, 12, 0);
+            }
+
+            private void ApplyCommandBarColumnGeometry(string layout, bool videoP0)
+            {
+                var columns = MediaControlsCommandBar.ColumnDefinitions;
+                if (videoP0 && layout == "classic")
+                {
+                    // Classic keeps transport at the left and tools at the right;
+                    // the empty middle star is only a spacer, not a centre group.
+                    columns[0].Width = GridLength.Auto;
+                    columns[1].Width = new GridLength(1, GridUnitType.Star);
+                    columns[2].Width = GridLength.Auto;
+                }
+                else
+                {
+                    // modernx: equal star columns keep the auto-width middle
+                    // cluster on the bar's geometric centre when both fit.
+                    columns[0].Width = new GridLength(1, GridUnitType.Star);
+                    columns[1].Width = GridLength.Auto;
+                    columns[2].Width = new GridLength(1, GridUnitType.Star);
+                }
             }
 
             /// <summary>
@@ -188,8 +308,70 @@ namespace mpv_winui.Domains.Playback
             /// </summary>
             private ControlBarTier TierForWidth(double width)
             {
+                if (_appearancePreview) return ControlBarAdaptiveLayout.TierFor(width, width * 9 / 16);
                 var size = XamlRoot?.Size;
                 return ControlBarAdaptiveLayout.TierFor(width, size?.Height ?? 0);
+            }
+
+            /// <summary>
+            /// Applies the P0 width solver to the real command-bar elements. The
+            /// command bars already hold the user's custom order and zones, so the
+            /// solver receives those facts instead of assuming a default order.
+            /// </summary>
+            private void ApplyVideoControlBarLayout(double width)
+            {
+                if (!IsVideoP0Layout)
+                {
+                    return;
+                }
+
+                var slotIds = new Dictionary<FrameworkElement, string>();
+                foreach (var (id, elements) in AdaptiveControlMap())
+                {
+                    foreach (var element in elements)
+                    {
+                        slotIds[element] = id;
+                    }
+                }
+
+                var leftIds = SlotIds(LeftCommandBar, slotIds);
+                var centerIds = SlotIds(MiddleCommandBar, slotIds);
+                var rightIds = SlotIds(RightCommandBar, slotIds);
+                var layout = _barProfile.Layout;
+                var plan = ControlBarAdaptiveLayout.ResolveVideo(
+                    width,
+                    centered: layout == "modernx",
+                    leftIds,
+                    centerIds,
+                    rightIds,
+                    CurrentHiddenIconIds(),
+                    ShowVideoTools,
+                    AppContext.AppSetting.PlayerStyle,
+                    id => ControlBarButtonPolicy.IsAvailable(id, ControlBarMediaKind.Video, _audioTrackCount));
+
+                _videoBarPlan = plan;
+
+                foreach (var (id, elements) in AdaptiveControlMap())
+                {
+                    SetHidden(!plan.VisibleIds.Contains(id), elements);
+                }
+                SetHidden(!plan.ShowMore, MoreButton);
+                LeftCommandBar.Margin = new Thickness(plan.Gutter, 0, 0, 0);
+                RightCommandBar.Margin = new Thickness(0, 0, plan.Gutter, 0);
+                ApplyBarPitchValue(ControlBarAdaptiveLayout.VideoButtonWidth);
+            }
+
+            private List<string> SlotIds(CommandBar bar, IReadOnlyDictionary<FrameworkElement, string> slotIds)
+            {
+                var result = new List<string>();
+                foreach (var command in bar.PrimaryCommands)
+                {
+                    if (command is FrameworkElement element && slotIds.TryGetValue(element, out var id))
+                    {
+                        result.Add(id);
+                    }
+                }
+                return result;
             }
 
             /// <summary>
@@ -205,6 +387,9 @@ namespace mpv_winui.Domains.Playback
                 yield return ("skip-back", [SkipBackwardButton]);
                 yield return ("skip-forward", [SkipForwardButton]);
                 yield return ("rate", [PlaybackRateButton]);
+                yield return ("equalizer", [EqualizerButton]);
+                yield return ("delay", [DelayButton]);
+                yield return ("ab-loop", [AbLoopButton]);
                 yield return ("random", [ShuffleButton]);
                 yield return (ControlBarAdaptiveLayout.VolumeId, [VolumeMuteButton]);
                 yield return (ControlBarAdaptiveLayout.VolumeSliderId, [VolumeSliderContainer]);
@@ -382,6 +567,11 @@ namespace mpv_winui.Domains.Playback
                 const double Tight = 36;
 
                 var width = tight ? Tight : Wide;
+                ApplyBarPitchValue(width);
+            }
+
+            private void ApplyBarPitchValue(double width)
+            {
                 if (_barPitch == width)
                 {
                     return;
@@ -409,6 +599,9 @@ namespace mpv_winui.Domains.Playback
                 yield return SkipForwardButton;
                 yield return ShuffleButton;
                 yield return PlaybackRateButton;
+                yield return EqualizerButton;
+                yield return DelayButton;
+                yield return AbLoopButton;
                 yield return TrackSelectionButton;
                 yield return ControlPanelButton;
                 yield return ZoomButton;
@@ -512,14 +705,10 @@ namespace mpv_winui.Domains.Playback
                 // right frame (zone 0/2) and orders it inside that frame; the
                 // transport group stays fixed. Volume maps to two controls that
                 // share the "volume" id and zone.
-                bool modernx = layout == "modernx";
-                var custom = ControlBarLayoutGrammar.ParseCustomOrder(modernx
-                    ? AppContext.AppSetting.ControlBarCustomOrderModernX
-                    : AppContext.AppSetting.ControlBarCustomOrderClassic);
-                var zones = ControlBarLayoutGrammar.ParseZones(modernx
-                    ? AppContext.AppSetting.ControlBarZonesModernX
-                    : AppContext.AppSetting.ControlBarZonesClassic);
-    
+                bool videoP0 = IsVideoP0Layout;
+                var custom = ControlBarLayoutGrammar.ParseCustomOrder(_barProfile.Active.Order);
+                var zones = ControlBarLayoutGrammar.ParseZones(_barProfile.Active.Zones);
+
                 (string Id, ICommandBarElement Element)[] catalog =
                 [
                     ("volume", VolumeMuteButton),
@@ -536,31 +725,20 @@ namespace mpv_winui.Domains.Playback
                     ("fullscreen", FullScreenButton),
                 ];
     
-                int DefaultZone(string id)
-                {
-                    if (id is ControlBarButtonPolicy.MusicQueueId or ControlBarButtonPolicy.MusicLyricsId)
-                    {
-                        return 2;
-                    }
-                    // The audio mini entry takes the video PiP slot when a song
-                    // is playing. The two ids never render in the same mode.
-                    var zoneId = id == ControlBarButtonPolicy.AudioMiniId
-                        ? ControlBarButtonPolicy.VideoPipId
-                        : id;
-                    return layout == "modernx"
-                        ? (ControlBarIconCatalog.ModernXRight.Contains(zoneId) ? 2 : 0)
-                        : (ControlBarIconCatalog.ClassicLeft.Contains(zoneId) ? 0 : 2);
-                }
-    
                 var leftMovable = new List<(string, ICommandBarElement)>();
                 var rightMovable = new List<(string, ICommandBarElement)>();
                 foreach (var entry in catalog)
                 {
-                    var zone = zones.TryGetValue(entry.Id, out var saved) ? saved : DefaultZone(entry.Id);
+                    var zone = zones.TryGetValue(entry.Id, out var saved) ? saved : ControlBarIconCatalog.DefaultZone(layout, entry.Id);
                     (zone == 0 ? leftMovable : rightMovable).Add(entry);
                 }
     
                 ICommandBarElement[] left, middle, right;
+                var orderedRightMovable = ControlBarLayoutEngine.ReorderMovable(rightMovable.ToArray(), custom);
+                ICommandBarElement[] videoTools = videoP0
+                    ? [PlaybackRateButton, EqualizerButton, DelayButton, AbLoopButton]
+                    : [];
+
                 if (layout == "modernx")
                 {
                     left = ControlBarLayoutEngine.ReorderMovable(leftMovable.ToArray(), custom);
@@ -570,7 +748,9 @@ namespace mpv_winui.Domains.Playback
                         PlayPauseButton, SkipForwardButton,
                         NextTrackButton,
                     ];
-                    right = [MoreButton, .. ControlBarLayoutEngine.ReorderMovable(rightMovable.ToArray(), custom)];
+                    right = videoP0
+                        ? [.. orderedRightMovable, .. videoTools, MoreButton]
+                        : [MoreButton, .. orderedRightMovable];
                 }
                 else
                 {
@@ -581,10 +761,13 @@ namespace mpv_winui.Domains.Playback
                         .. ControlBarLayoutEngine.ReorderMovable(leftMovable.ToArray(), custom),
                     ];
                     middle = [];
-                    right = [MoreButton, .. ControlBarLayoutEngine.ReorderMovable(rightMovable.ToArray(), custom)];
+                    right = videoP0
+                        ? [.. orderedRightMovable, .. videoTools, MoreButton]
+                        : [MoreButton, .. orderedRightMovable];
                 }
     
                 ApplyBarOrders(LeftCommandBar, MiddleCommandBar, RightCommandBar, left, middle, right);
+                ApplyCommandBarColumnGeometry(layout, videoP0);
             }
     
             private static void ApplyBarOrders(
@@ -652,9 +835,11 @@ namespace mpv_winui.Domains.Playback
                 var icon = source.Content as FontIcon;
                 var buttonIcon = new FontIcon
                 {
-                    Glyph = icon?.Glyph ?? "\uF2E3",
+                    // The source toggle supplies the system CC glyph F15F;
+                    // fallback is the same official ClosedCaptionsInternational.
+                    Glyph = icon?.Glyph ?? "\uF15F",
                     FontSize = 19,
-                    FontFamily = new FontFamily(IconFonts.FluentSystemIconsUri),
+                    FontFamily = new FontFamily(IconFonts.SegoeFluentIcons),
                 };
                 var activeBrush = (Brush)RootGrid.Resources["PiPSubtitleActiveBrush"];
                 var button = new AppBarButton
@@ -723,38 +908,31 @@ namespace mpv_winui.Domains.Playback
             }
     
             /// <summary>Ids the user explicitly hid in the control-bar settings.</summary>
-            private static HashSet<string> CurrentHiddenIconIds()
-            {
-                var layout = ControlBarLayoutGrammar.Normalize(AppContext.AppSetting.ControlBarLayout);
-                var value = layout == "modernx"
-                    ? AppContext.AppSetting.ControlBarHiddenIconsModernX
-                    : AppContext.AppSetting.ControlBarHiddenIconsClassic;
-                return ControlBarLayoutGrammar.ParseHiddenIcons(value);
-            }
-    
-            /// <summary>
-            /// Rebuilds the narrow-window overflow menu from the controls the
-            /// width-adaptive state currently hides. User-hidden icons stay
-            /// hidden; the menu only restores width-collapsed actions so no
-            /// function is lost when the window shrinks. The bar itself is never
-            /// rebuilt here: only the menu is, so a resize never loses a hidden icon.
-            ///
-            /// The entries and their "respects a user hide" flags come from
-            /// ControlBarAdaptiveLayout.OverflowEntries — the same table
-            /// ApplyControlBarVisibility decides the More button from — so the
-            /// button cannot open a menu this loop leaves empty.
-            /// </summary>
-            private void MoreFlyout_Opening(object? sender, object e)
-            {
-                MoreFlyout.Items.Clear();
-                var userHidden = CurrentHiddenIconIds();
+            private HashSet<string> CurrentHiddenIconIds() =>
+                ControlBarLayoutGrammar.ParseHiddenIcons(_barProfile.Active.Hidden);
 
-                foreach (var (id, respectsUserHide) in ControlBarAdaptiveLayout.OverflowEntries)
+            private IEnumerable<(string Id, Func<string> Label, Action? Invoke, Func<MenuFlyoutSubItem>? Submenu)> OverflowCommands()
+            {
+                var userHidden = CurrentHiddenIconIds();
+                var videoPlan = IsVideoP0Layout ? _videoBarPlan : null;
+                var ids = videoPlan is not null
+                    ? videoPlan.OverflowIds
+                    : ControlBarAdaptiveLayout.OverflowEntries.Select(entry => entry.Id);
+
+                foreach (var id in ids)
                 {
                     if (!ControlBarButtonPolicy.IsAvailable(
                         id,
                         _audioOnly ? ControlBarMediaKind.Audio : ControlBarMediaKind.Video,
                         _audioTrackCount))
+                    {
+                        continue;
+                    }
+
+                    // The video plan already excludes user-hidden ids and only
+                    // lists entries it demoted for width. Rechecking the shared
+                    // table makes that guarantee impossible to undo here.
+                    if (userHidden.Contains(id) || !ControlBarAdaptiveLayout.OffersInOverflow(id, userHidden))
                     {
                         continue;
                     }
@@ -765,10 +943,33 @@ namespace mpv_winui.Domains.Playback
                         continue;
                     }
                     var (button, label, invoke, submenu) = ui.Value;
-                    if (!OffersInOverflow(button, userHidden, respectsUserHide ? id : null))
+                    if (videoPlan is not null)
+                    {
+                        if (videoPlan.VisibleIds.Contains(id))
+                        {
+                            continue;
+                        }
+                    }
+                    else if (!OffersInOverflow(button, userHidden, null))
                     {
                         continue;
                     }
+                    yield return (id, label, invoke, submenu);
+                }
+            }
+
+            private void MoreFlyout_Opening(object? sender, object e)
+            {
+                ClearAbLoopMenuItem();
+                ClearZoomSubmenuItems();
+                MoreFlyout.Items.Clear();
+                ClearPlaybackRateSubmenuItems();
+                ClearPlaybackModeMenuItem();
+                ClearFullWindowMenuItem();
+                ClearFullScreenMenuItem();
+                var videoPlan = IsVideoP0Layout ? _videoBarPlan : null;
+                foreach (var (id, label, invoke, submenu) in OverflowCommands())
+                {
                     if (submenu is not null)
                     {
                         MoreFlyout.Items.Add(submenu());
@@ -779,6 +980,33 @@ namespace mpv_winui.Domains.Playback
                         var toggle = new ToggleMenuFlyoutItem { Text = label(), IsChecked = MusicLyricsButton.IsChecked == true };
                         toggle.Click += (_, _) => invoke?.Invoke();
                         MoreFlyout.Items.Add(toggle);
+                        continue;
+                    }
+                    if (videoPlan is not null && id == "random")
+                    {
+                        MoreFlyout.Items.Add(BuildPlaybackModeMenuItem());
+                        continue;
+                    }
+                    if (videoPlan is not null && id == "ab-loop")
+                    {
+                        MoreFlyout.Items.Add(BuildAbLoopMenuItem());
+                        continue;
+                    }
+                    if (videoPlan is not null && id == "music-queue")
+                    {
+                        var musicQueueItem = new MenuFlyoutItem { Text = label() };
+                        musicQueueItem.Click += (_, _) => OnMusicQueueClick(MoreButton, new RoutedEventArgs());
+                        MoreFlyout.Items.Add(musicQueueItem);
+                        continue;
+                    }
+                    if (videoPlan is not null && id == "fullwindow")
+                    {
+                        MoreFlyout.Items.Add(BuildFullWindowMenuItem(label()));
+                        continue;
+                    }
+                    if (videoPlan is not null && id == "fullscreen")
+                    {
+                        MoreFlyout.Items.Add(BuildFullScreenMenuItem(label()));
                         continue;
                     }
                     var item = new MenuFlyoutItem { Text = label() };
@@ -795,6 +1023,112 @@ namespace mpv_winui.Domains.Playback
                     var mediaInfo = new MenuFlyoutItem { Text = AppContext.AppLang.ViewMediaInfo };
                     mediaInfo.Click += (_, _) => toggleStatistics();
                     MoreFlyout.Items.Add(mediaInfo);
+                }
+            }
+
+            /// <summary>
+            /// The overflow entry for the one playback-mode cycle button. It is
+            /// rebuilt per opening and tracked so its text can follow the same
+            /// current-mode label as ShuffleButton while the menu is open.
+            /// </summary>
+            private MenuFlyoutItem? _playbackModeMenuItem;
+
+            private void ClearPlaybackModeMenuItem()
+            {
+                if (_playbackModeMenuItem is { } item)
+                {
+                    item.Click -= OnPlaybackModeClick;
+                    _playbackModeMenuItem = null;
+                }
+            }
+
+            /// <summary>
+            /// Names the video More entry after the mode it currently presents,
+            /// exactly like the direct ShuffleButton, because the click advances
+            /// the four-state cycle instead of selecting shuffle directly. The
+            /// legacy audio branch keeps its existing fixed row.
+            /// </summary>
+            private MenuFlyoutItem BuildPlaybackModeMenuItem()
+            {
+                ClearPlaybackModeMenuItem();
+                var item = new MenuFlyoutItem { Text = PlaybackModeLabel() };
+                item.Click += OnPlaybackModeClick;
+                _playbackModeMenuItem = item;
+                return item;
+            }
+
+            /// <summary>
+            /// Video More entries for the two window-mode toggles. They are native
+            /// ToggleMenuFlyoutItems built per opening and tracked, so their check
+            /// state is seeded from, and follows, the same field that drives the
+            /// direct button's glyph. A toggle's provisional pre-Click flip is never
+            /// read as state: the click runs the original command once and then
+            /// reconciles the check mark from that field.
+            /// </summary>
+            private ToggleMenuFlyoutItem? _fullWindowMenuItem;
+            private ToggleMenuFlyoutItem? _fullScreenMenuItem;
+
+            private void ClearFullWindowMenuItem()
+            {
+                if (_fullWindowMenuItem is { } item)
+                {
+                    item.Click -= MoreFullWindowItem_Click;
+                    _fullWindowMenuItem = null;
+                }
+            }
+
+            private void ClearFullScreenMenuItem()
+            {
+                if (_fullScreenMenuItem is { } item)
+                {
+                    item.Click -= MoreFullScreenItem_Click;
+                    _fullScreenMenuItem = null;
+                }
+            }
+
+            private ToggleMenuFlyoutItem BuildFullWindowMenuItem(string label)
+            {
+                ClearFullWindowMenuItem();
+                var item = new ToggleMenuFlyoutItem { Text = label, IsChecked = _fullWindowActive };
+                item.Click += MoreFullWindowItem_Click;
+                _fullWindowMenuItem = item;
+                return item;
+            }
+
+            private ToggleMenuFlyoutItem BuildFullScreenMenuItem(string label)
+            {
+                ClearFullScreenMenuItem();
+                var item = new ToggleMenuFlyoutItem { Text = label, IsChecked = _fullScreenActive };
+                item.Click += MoreFullScreenItem_Click;
+                _fullScreenMenuItem = item;
+                return item;
+            }
+
+            private void MoreFullWindowItem_Click(object sender, RoutedEventArgs e)
+            {
+                ToggleFullWindow();
+                SyncFullWindowMenuItem();
+            }
+
+            private void MoreFullScreenItem_Click(object sender, RoutedEventArgs e)
+            {
+                ToggleFullScreen();
+                SyncFullScreenMenuItem();
+            }
+
+            private void SyncFullWindowMenuItem()
+            {
+                if (_fullWindowMenuItem is { } item)
+                {
+                    item.IsChecked = _fullWindowActive;
+                }
+            }
+
+            private void SyncFullScreenMenuItem()
+            {
+                if (_fullScreenMenuItem is { } item)
+                {
+                    item.IsChecked = _fullScreenActive;
                 }
             }
 
@@ -831,22 +1165,117 @@ namespace mpv_winui.Domains.Playback
                     "previous" => (PreviousTrackButton, () => AppContext.AppLang.MorePreviousTrack, () => PreviousTrackButton_Click(null, null), null),
                     "next" => (NextTrackButton, () => AppContext.AppLang.MoreNextTrack, () => NextTrackButton_Click(null, null), null),
                     "fullwindow" => (FullWindowButton, () => AppContext.AppLang.MoreFullWindow, () => ToggleFullWindow(), null),
+                    "tracks" => (TrackSelectionButton, () => AppContext.AppLang.ControlBarIconTracks, OpenTrackSelectorFromMore, null),
+                    "panel" => (ControlPanelButton, () => AppContext.AppLang.ControlBarIconPanel, () => ControlPanelButton_Click(ControlPanelButton, new RoutedEventArgs()), null),
+                    "pip" => (PiPButton, () => AppContext.AppLang.SettingsPiP, () => OnPiPClick(PiPButton, new RoutedEventArgs()), null),
+                    "fullscreen" => (FullScreenButton, () => AppContext.AppLang.MoreFullScreen, () => ToggleFullScreen(), null),
+                    "equalizer" => (EqualizerButton, () => AppContext.AppLang.PanelEqualizer, ShowEqualizerFlyoutFromMore, null),
+                    "delay" => (DelayButton, () => AppContext.AppLang.PanelDelay, ShowDelayFlyoutFromMore, null),
+                    "ab-loop" => (AbLoopButton, () => AppContext.AppLang.ControlBarIconAbLoop, ToggleAbLoopFromMore, null),
+                    "music-queue" => (MusicQueueButton, () => AppContext.AppLang.ShellNavQueue, () => OnMusicQueueClick(MusicQueueButton, new RoutedEventArgs()), null),
                     ControlBarButtonPolicy.MusicLyricsId => (MusicLyricsButton, () => AppContext.AppLang.PanelLyrics, ToggleMusicLyricsFromMenu, null),
                     _ => null,
                 };
 
-            /// <summary>Clones the standard rate flyout into a submenu item.</summary>
+            private FrameworkElement? _trackSelectorAnchor;
+
+            private void OpenTrackSelectorFromMore()
+            {
+                _trackSelectorAnchor = MoreButton;
+                try
+                {
+                    TrackSelectionButton_Click(TrackSelectionButton, new RoutedEventArgs());
+                }
+                finally
+                {
+                    _trackSelectorAnchor = null;
+                }
+            }
+
+            private void ShowEqualizerFlyoutFromMore() =>
+                DispatcherQueue.TryEnqueue(() => EqualizerFlyout.ShowAt(MoreButton));
+
+            private void ShowDelayFlyoutFromMore() =>
+                DispatcherQueue.TryEnqueue(() => DelayFlyout.ShowAt(MoreButton));
+
+            private void ToggleAbLoopFromMore()
+            {
+                InvokeAbLoopAction();
+            }
+
+            /// <summary>
+            /// Video More's A-B row is plain text named after the live next action,
+            /// never a two-state check. It is rebuilt on every open and updated
+            /// while open; the legacy/audio branch keeps its original label.
+            /// </summary>
+            private MenuFlyoutItem? _abLoopMenuItem;
+
+            private void ClearAbLoopMenuItem()
+            {
+                if (_abLoopMenuItem is { } item)
+                {
+                    item.Click -= AbLoopMenuItem_Click;
+                    _abLoopMenuItem = null;
+                }
+            }
+
+            private MenuFlyoutItem BuildAbLoopMenuItem()
+            {
+                ClearAbLoopMenuItem();
+                var item = new MenuFlyoutItem { Text = CurrentAbLoopActionLabel() };
+                item.Click += AbLoopMenuItem_Click;
+                _abLoopMenuItem = item;
+                return item;
+            }
+
+            private void AbLoopMenuItem_Click(object sender, RoutedEventArgs e)
+            {
+                ToggleAbLoopFromMore();
+            }
+
+            /// <summary>
+            /// Tracks overflow-clone handlers so every rebuild and unload detaches
+            /// the previous menu generation instead of leaking subscriptions.
+            /// </summary>
+            private readonly List<MenuFlyoutItem> _playbackRateSubmenuItems = [];
+
+            private void ClearPlaybackRateSubmenuItems()
+            {
+                foreach (var item in _playbackRateSubmenuItems)
+                {
+                    item.Click -= PlaybackRateFlyout_MenuFlyoutItem_Click;
+                }
+                _playbackRateSubmenuItems.Clear();
+            }
+
+            /// <summary>
+            /// Clones the standard rate flyout into a submenu item. Presets stay
+            /// ToggleMenuFlyoutItem clones so WinUI draws the native check mark;
+            /// the custom command stays a plain MenuFlyoutItem.
+            /// </summary>
             private MenuFlyoutSubItem BuildPlaybackRateSubmenu()
             {
+                ClearPlaybackRateSubmenuItems();
                 var submenu = new MenuFlyoutSubItem { Text = AppContext.AppLang.MorePlaybackRate };
                 foreach (var item in PlaybackRateFlyout.Items)
                 {
-                    if (item is MenuFlyoutItem source)
+                    MenuFlyoutItem? clone = item switch
                     {
-                        var clone = new MenuFlyoutItem { Text = source.Text, Tag = source.Tag };
-                        clone.Click += PlaybackRateFlyout_MenuFlyoutItem_Click;
-                        submenu.Items.Add(clone);
+                        ToggleMenuFlyoutItem preset => new ToggleMenuFlyoutItem { Text = preset.Text, Tag = preset.Tag, IsChecked = preset.IsChecked },
+                        MenuFlyoutItem source => new MenuFlyoutItem { Text = source.Text, Tag = source.Tag },
+                        _ => null,
+                    };
+                    if (clone is null)
+                    {
+                        continue;
                     }
+                    clone.Click += PlaybackRateFlyout_MenuFlyoutItem_Click;
+                    _playbackRateSubmenuItems.Add(clone);
+                    submenu.Items.Add(clone);
+                }
+                if (_mediaPlayer is { } player)
+                {
+                    UpdatePlaybackRateUI(player.PlaybackSpeed());
                 }
                 return submenu;
             }
@@ -857,7 +1286,7 @@ namespace mpv_winui.Domains.Playback
             private MenuFlyoutSubItem BuildZoomSubmenu()
             {
                 var submenu = new MenuFlyoutSubItem { Text = AppContext.AppLang.MoreZoom };
-                AddZoomOptions(submenu.Items, ZoomSelectionMenu_Click);
+                AddZoomOptions(submenu.Items, ZoomSelectionMenu_Click, _zoomSubmenuItems);
                 return submenu;
             }
 
@@ -870,6 +1299,13 @@ namespace mpv_winui.Domains.Playback
                     {
                         _currentSegment = 0;
                     }
+                    return;
+                }
+
+                if (IsVideoP0Layout)
+                {
+                    _currentSegment = (int)TierForWidth(w);
+                    ApplyVideoControlBarLayout(w);
                     return;
                 }
 
@@ -902,7 +1338,14 @@ namespace mpv_winui.Domains.Playback
             /// <summary>Flips the overlay control panel between shown and hidden.</summary>
             public void ToggleControlPanel()
             {
-                if (_controlPanelIsVisible)
+                // The requested state, not just the last settled flag, decides
+                // the action. A second press during the debounce or the conceal
+                // animation must cancel the hide; a late completion must never
+                // leave the flag saying "shown" over a collapsed tree.
+                var hiding = _panelAnimation.IsHiding || _hideDelayTimer.IsEnabled;
+                var actuallyShown = _controlPanelIsVisible
+                    && ControlPanelGrid.Visibility == Visibility.Visible;
+                if (actuallyShown && !hiding)
                 {
                     HideControlPanel();
                 }

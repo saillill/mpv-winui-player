@@ -141,6 +141,14 @@ namespace mpv_winui.Domains.Playback
 
         private static void HandleKeyDown(uint vkey, uint scancode)
         {
+            // This hook runs before XAML routes KeyDown. Let the open queue
+            // consume Escape without also executing mpv's fullscreen binding.
+            if (vkey == (uint)VIRTUAL_KEY.VK_ESCAPE
+                && _selfWeakReference?.TryGetTarget(out var page) == true && (page._playlistPanelOpen || page.PlayerControl.QuickPanelOpen))
+            {
+                return;
+            }
+
             // Typing in a text-entry control must not leak single letters to
             // mpv as shortcuts (screenshot, fullscreen, ...) behind the user.
             if (IsTextInputFocused())

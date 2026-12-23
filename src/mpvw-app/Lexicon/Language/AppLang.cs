@@ -88,6 +88,12 @@ namespace mpv_winui.Lexicon.Language
         public string Export { get; set; } = "Export";
         public string Upload { get; set; } = "Upload";
         public string Play { get; set; } = "Play";
+        /// <summary>
+        /// The action, not the state: the taskbar thumbnail's middle button says
+        /// what pressing it does. <see cref="OsdPaused"/> ("Paused") is the state
+        /// and is wrong on a button.
+        /// </summary>
+        public string Pause { get; set; } = "Pause";
         public string PiPBackToPlayer { get; set; } = "Back to player";
         public string PiPExit { get; set; } = "Exit picture-in-picture";
         public string PiPWindowOpacity { get; set; } = "Window opacity";
@@ -124,8 +130,57 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsHelpRememberWindowSize { get; set; } = "Save the window size and position on exit and restore them on the next launch.";
 
         // Control bar
-        public string SettingsControlBarLayout { get; set; } = "Control bar layout";
-        public string SettingsHelpControlBarLayout { get; set; } = "Choose a control bar style: original or centered. Click Customize to drag-reorder or hide icons, or use + to add them.";
+        public string QuickEffects { get; set; } = "Enhancements";
+        public string QuickScope { get; set; } = "RTX and RIFE apply to this file. DLSS 5 changes are saved globally.";
+        public string QuickGlobal { get; set; } = "DLSS 5 settings are saved globally.";
+        public string QuickReadError { get; set; } = "Cannot read the playback script state.";
+        public string QuickWriteError { get; set; } = "Change failed. Check the component and file permissions.";
+        public string QuickMainSub { get; set; } = "Primary subtitles";
+        public string QuickSecondSub { get; set; } = "Secondary subtitles";
+        public string QuickResetPosition { get; set; } = "Drag to move. Double-click to dock.";
+        public string QuickNoRuntime { get; set; } = "RIFE runtime missing or incomplete";
+        public string QuickNoCore { get; set; } = "Core lacks VapourSynth";
+        public string QuickDevice { get; set; } = "Changing the output device may interrupt sound.";
+        public string QuickNoIni { get; set; } = "ReShade.ini was not found. Check the DLSS 5 folder in Settings.";
+        public string QuickRetry { get; set; } = "Could not confirm the change.";
+        public string QuickRife { get; set; } = "Frame interpolation";
+        public string QuickEditDefaults { get; set; } = "Edit defaults";
+        public string QuickFile { get; set; } = "Only this file";
+        public string QuickBack { get; set; } = "Back to enhancements";
+        public string QuickReset { get; set; } = "Reset RTX and RIFE";
+        public string BarVideo { get; set; } = "Video";
+        public string BarMusic { get; set; } = "Music";
+        public string BarFollowVideo { get; set; } = "Use the video layout and display options";
+        public string BarLayout { get; set; } = "Buttons";
+        public string BarDisplay { get; set; } = "Display";
+        public string BarLeft { get; set; } = "Left";
+        public string BarRight { get; set; } = "Right";
+        public string BarHidden { get; set; } = "Hidden";
+        public string BarUp { get; set; } = "Move up";
+        public string BarDown { get; set; } = "Move down";
+        public string BarDrag { get; set; } = "Drag to reorder";
+        public string BarDefault { get; set; } = "Restore defaults";
+        public string BarAutoHide { get; set; } = "Auto-hide the overlay bar";
+        public string BarDelay { get; set; } = "Hide after (seconds)";
+        public string BarRemaining { get; set; } = "Show remaining time";
+        public string BarPreview { get; set; } = "Preview video on hover or drag";
+        public string BarPreviewOff { get; set; } = "Enable seek previews in Playback first.";
+        public string BarChapters { get; set; } = "Chapter marks";
+        public string BarBuffer { get; set; } = "Buffering indicator";
+        public string BarAB { get; set; } = "A-B loop markers";
+        public string BarBackground { get; set; } = "Bar background";
+        public string BarAutomatic { get; set; } = "Automatic";
+        public string BarSolid { get; set; } = "Solid";
+        public string BarGradient { get; set; } = "Gradient";
+        public string BarOpacity { get; set; } = "Background opacity";
+        public string BarWidth { get; set; } = "Preview width";
+        public string BarNormal { get; set; } = "Regular window";
+        public string BarNarrow { get; set; } = "Narrow window";
+        public string BarError { get; set; } = "Could not apply bar settings. Reopen the editor and try again.";
+        public string BarStyle { get; set; } = "Layout style";
+        public string BarFollow { get; set; } = "Same as video";
+        public string SettingsControlBarLayout { get; set; } = "Customize playback controls";
+        public string SettingsHelpControlBarLayout { get; set; } = "Customize video, music and fullscreen controls separately. Changes take effect when you apply them.";
         public string OptionValueControlBarClassic { get; set; } = "Classic";
         public string OptionValueControlBarModernX { get; set; } = "Centered";
         public string ControlBarIconPlayback { get; set; } = "Playback controls";
@@ -136,6 +191,9 @@ namespace mpv_winui.Lexicon.Language
         public string ControlBarIconSpeed { get; set; } = "Speed";
         public string ControlBarIconAspect { get; set; } = "Aspect ratio";
         public string ControlBarIconAbLoop { get; set; } = "A-B loop";
+        public string ControlBarAbLoopSetStart { get; set; } = "A-B loop: Set start";
+        public string ControlBarAbLoopSetEnd { get; set; } = "A-B loop: Set end";
+        public string ControlBarAbLoopClear { get; set; } = "A-B loop: Clear";
         public string ControlBarIconFullWindow { get; set; } = "Full window";
         public string ControlBarIconFullScreen { get; set; } = "Full screen";
         public string ControlBarIconMore { get; set; } = "More controls";
@@ -173,7 +231,7 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsRemoveFolder { get; set; } = "Remove folder from library";
         public string SettingsApplicationSection { get; set; } = "App";
         public string SettingsFiltersShadersSection { get; set; } = "Filters & shaders";
-        public string SettingsFiltersShadersSectionDesc { get; set; } = "GLSL shaders and RTX Video enhancements";
+        public string SettingsFiltersShadersSectionDesc { get; set; } = "Shaders and video filters";
         public string SettingsResumeSection { get; set; } = "Resume playback";
         public string SettingsPlaybackOrderSection { get; set; } = "Playback order";
         public string SettingsSeekBarSection { get; set; } = "Seek bar";
@@ -343,7 +401,7 @@ namespace mpv_winui.Lexicon.Language
         public string DisplayInfoMinLuminance { get; set; } = "Min luminance";
         public string DisplayInfoRefreshRate { get; set; } = "Refresh rate";
         public string DisplayInfoProfilesNote { get; set; } = "kind drives profiles.conf [mpvw-sdr|mpvw-wcg|mpvw-hdr].";
-        public string SettingsControlBarCanvasHint { get; set; } = "Drag the icons to reorder; drag off the bar to hide. The transport buttons are fixed.";
+        public string SettingsControlBarCanvasHint { get; set; } = "Drag a handle or use the arrow buttons to reorder. Transport buttons stay together.";
         public string SettingsControlBarCustomize { get; set; } = "Customize";
         public string SettingsCheckForUpdates { get; set; } = "Check for updates";
         public string SettingsCheckForUpdatesDescription { get; set; } = "Check the GitHub releases page for a newer version at startup.";
@@ -870,8 +928,8 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsCoverArtPreload { get; set; } = "Preload cover art";
         public string SettingsCoverArtNames { get; set; } = "Cover art filenames";
         public string SettingsCoverArtImageExts { get; set; } = "Cover art image extensions";
-        public string SettingsVsrAuto { get; set; } = "Auto NVIDIA VSR";
-        public string SettingsHdrAutoMode { get; set; } = "RTX Video HDR mode";
+        public string SettingsVsrAuto { get; set; } = "RTX Video Super Resolution";
+        public string SettingsHdrAutoMode { get; set; } = "RTX HDR";
         public string SettingsSeekHold { get; set; } = "Keep window size while seeking";
 
         // ===== NVIDIA enhancement card =====
@@ -879,7 +937,7 @@ namespace mpv_winui.Lexicon.Language
         // a fragment glued together, because "mounted" and "display is not HDR"
         // read as different kinds of answer and a translator needs to see each
         // one whole.
-        public string SettingsNvidiaStatus { get; set; } = "Current state";
+        public string SettingsNvidiaStatus { get; set; } = "NVIDIA status";
         public string SettingsHelpNvidiaStatus { get; set; } = "What mpv reports for the video playing now. It says whether the filter is in the chain, not whether the driver processed a frame.";
         public string SettingsNvidiaStatusFormat { get; set; } = "{0}: {1}\n{2}: {3}";
         public string SettingsNvidiaStatusUnavailable { get; set; } = "The player is not running; start playback to see its state.";
@@ -900,6 +958,120 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsNvidiaStatusOutput { get; set; } = "Current output";
         public string SettingsNvidiaStatusOutputFormat { get; set; } = "{0}: {1}";
         public string SettingsNvidiaStatusOutputUnknown { get; set; } = "unknown";
+
+        // The DLSS 5 row. It reports; it does not offer a switch. Each reason is
+        // its own string for the same purpose as the states above: a translator
+        // has to see "the SDK is not public" and "no engine motion vectors" as
+        // whole sentences, because they are different kinds of answer.
+        public string SettingsDlss5Status { get; set; } = "DLSS 5 status";
+        public string SettingsHelpDlss5Status { get; set; } = "NVIDIA's neural rendering for games, called through NGX feature 18. The real feature-18 backend is compiled into this player and uses a runtime you supply yourself: nothing is downloaded, copied or redistributed. The driver's NGX core is used where Windows installed it.";
+        public string SettingsDlss5Reading { get; set; } = "reading the display adapter…";
+        public string SettingsDlss5BlockSdk { get; set; } = "NVIDIA has not published the DLSS 5 SDK; access is by developer partnership";
+        public string SettingsDlss5BlockRtx50 { get; set; } = "official support is the RTX 50 series";
+        public string SettingsDlss5BlockDriver { get; set; } = "Neural Rendering needs driver {0} or newer";
+        public string SettingsDlss5BlockDriverUnknown { get; set; } = "the driver version could not be read";
+        public string SettingsDlss5BlockNoAdapter { get; set; } = "no NVIDIA display adapter was found";
+        public string SettingsDlss5BlockAdapterUnknown { get; set; } = "the display adapters could not be read";
+        public string SettingsDlss5BlockVideoInput { get; set; } = "the official contract needs engine motion vectors and depth; a decoder has neither, and community bridges synthesise both";
+        public string SettingsDlss5MachineFormat { get; set; } = "This machine: {0}";
+        public string SettingsDlss5DriverFormat { get; set; } = "driver {0}";
+
+        // Round 4: the feature-18 backend is compiled in, and these are the
+        // states its probe can report. Round 6 split "loaded" from "verified":
+        // the probe can only see files, so these sentences describe files, and
+        // the verification sentences below describe what a real frame did.
+        public string SettingsDlss5NgxLoaded { get; set; } = "runtime loaded: the feature-18 entry points are there (no real frame verified yet)";
+        public string SettingsDlss5NgxRuntimeMissing { get; set; } = "the real NGX feature 18 backend is compiled in; it needs your own nvngx_dlssnr.dll (not bundled)";
+        public string SettingsDlss5NgxRuntimeShim { get; set; } = "this file is a forwarder with no NGX entry points, not the runtime";
+        public string SettingsDlss5NgxRuntimeUnloadable { get; set; } = "the runtime exists but Windows could not load it";
+        public string SettingsDlss5NgxCoreMissing { get; set; } = "the driver's NGX core (_nvngx.dll) was not found";
+        public string SettingsDlss5NgxCoreIncomplete { get; set; } = "the driver's NGX core is missing entry points this backend calls";
+        public string SettingsDlss5NgxContractStub { get; set; } = "this payload is the test fixture, not a runtime";
+        public string SettingsDlss5PreviewNotRealtime { get; set; } = "Preview only: below the playback rate, drawn over the video. It is not a replacement video path.";
+        public string SettingsDlss5UseBlocked { get; set; } = "not available until a runtime is loaded and feature 18 can be attempted";
+
+        // Round 6: the session's one real-frame attempt. "Ready" is not among
+        // these words for a reason -- only Verified claims a frame came out.
+        public string SettingsDlss5Verifying { get; set; } = "verifying";
+        public string SettingsDlss5VerificationPending { get; set; } = "Preparing picture enhancement…";
+        public string SettingsDlss5VerificationVerified { get; set; } = "Picture enhancement is on";
+        public string SettingsDlss5VerificationFailed { get; set; } = "Picture enhancement could not start: {0}. The original picture is back.";
+        public string SettingsDlss5VerificationFailedShort { get; set; } = "picture enhancement did not start";
+        public string SettingsDlss5FailureFeatureCreate { get; set; } = "the graphics driver refused the enhancement";
+        public string SettingsDlss5FailurePlatform { get; set; } = "the graphics driver rejected the request";
+        public string SettingsDlss5FailureArchitecture { get; set; } = "this graphics architecture is not supported";
+        public string SettingsDlss5FailureMemory { get; set; } = "not enough video memory";
+        public string SettingsDlss5FailureBridgeMissing { get; set; } = "the enhancement component is not installed";
+        public string SettingsDlss5FailureSession { get; set; } = "the enhancement component could not start";
+        public string SettingsDlss5FailureCapture { get; set; } = "the video picture could not be read";
+        public string SettingsDlss5FailureDecode { get; set; } = "the video picture could not be processed";
+        public string SettingsDlss5FailureOutput { get; set; } = "the enhancement component returned no usable picture";
+        public string SettingsDlss5FailureTimeout { get; set; } = "the enhancement component stopped responding";
+        public string SettingsDlss5FailureUnknown { get; set; } = "unknown reason ({0})";
+
+        // The bridge card. One string per state the probe can report, so the
+        // card can say which of them holds instead of a sentence written once.
+        public string SettingsDlss5ChooseRuntime { get; set; } = "Choose runtime folder…";
+        public string SettingsDlss5ChooseRuntimeDesc { get; set; } = "Points at a DLSS 5 runtime you obtained yourself. Nothing is downloaded, copied or redistributed by this app.";
+        public string SettingsDlss5Reprobe { get; set; } = "Probe again";
+        public string SettingsDlss5ReprobeDesc { get; set; } = "Re-reads the runtime and reports its exports, signature and the adapter the bridge opens.";
+        public string SettingsDlss5Strength { get; set; } = "Picture strength";
+        public string SettingsDlss5StrengthDesc { get; set; } = "0 leaves the picture unchanged, 100 is the backend's full effect.";
+        public string SettingsDlss5Rate { get; set; } = "Processing frame rate";
+        public string SettingsDlss5RateDesc { get; set; } = "Frames processed per second.";
+        public string SettingsDlss5Use { get; set; } = "Enable DLSS 5";
+        public string SettingsDlss5UseDesc { get; set; } = "The first switch-on verifies one frame; a failure turns it back off.";
+        public string SettingsDlss5On { get; set; } = "On";
+        public string SettingsDlss5Off { get; set; } = "Off";
+        public string SettingsDlss5RuntimeNone { get; set; } = "no runtime imported";
+        public string SettingsDlss5RuntimeMissing { get; set; } = "the folder holds none of the expected runtime files";
+        public string SettingsDlss5RuntimeUnloadable { get; set; } = "the file is there but Windows could not load it";
+        public string SettingsDlss5RuntimeShim { get; set; } = "this is a forwarder, not the Neural Rendering runtime";
+        public string SettingsDlss5RuntimeCommunity { get; set; } = "community runtime, unsigned";
+        public string SettingsDlss5RuntimeNgx { get; set; } = "NGX feature 18 runtime loaded";
+        public string SettingsDlss5NgxAbsent { get; set; } = "this bridge binary was built without the NGX backend";
+        public string SettingsDlss5NoAdapter { get; set; } = "the bridge found no NVIDIA adapter";
+        public string SettingsDlss5GpuUnavailable { get; set; } = "the bridge could not create a D3D12 device";
+        public string SettingsDlss5Fixture { get; set; } = "self-check backend: a real D3D12 pass, not DLSS";
+        public string SettingsDlss5PreviewBadge { get; set; } = "DLSS 5 preview · {0} · {1} fps";
+
+        // ===== Frame interpolation (RIFE) =====
+        // One switch, one verified rate. Every state string exists separately
+        // because "the core cannot mount this filter" and "the runtime was not
+        // imported" are different answers, not one generic failure.
+        public string SectionInterpolation { get; set; } = "Frame interpolation (RIFE)";
+        public string SectionDescInterpolation { get; set; } = "Doubles 24/30 fps SDR video to 2x with a local runtime; off by default and independent of DLSS.";
+        public string SettingsInterpStatus { get; set; } = "Interpolation status";
+        public string SettingsInterpStatusUnavailable { get; set; } = "The player is not running; start playback to see its state.";
+        public string SettingsInterpStatusOff { get; set; } = "off (default)";
+        public string SettingsInterpStatusWaiting { get; set; } = "enabled; waiting for video frames (mounting needs playback before the end of the file)";
+        public string SettingsInterpStatusMountedFormat { get; set; } = "active: {0} output frames/s, {1} dropped";
+        public string SettingsInterpStatusFailed { get; set; } = "enabled, but the filter did not take effect; see the log for the Python or plugin error";
+        public string SettingsInterpEnable { get; set; } = "Enable interpolation (2x)";
+        public string SettingsInterpEnableDesc { get; set; } = "Uses RIFE v4.10 to double 24/30 fps 8-bit SDR sources. Only the verified 2x is offered; playback continues if the filter fails.";
+        public string SettingsInterpToggle { get; set; } = "Toggle";
+        public string SettingsInterpRuntime { get; set; } = "Interpolation runtime";
+        public string SettingsInterpRuntimeDesc { get; set; } = "Points at a local VapourSynth/TensorRT runtime folder containing mpvw-interp.json. Nothing is downloaded, copied or redistributed by this app.";
+        public string SettingsInterpRuntimeReady { get; set; } = "runtime ready";
+        public string SettingsInterpRuntimeNone { get; set; } = "no runtime selected";
+        public string SettingsInterpRuntimeIssueFormat { get; set; } = "runtime unavailable: {0}";
+        public string SettingsInterpCore { get; set; } = "Dedicated 0.42.0 core";
+        public string SettingsInterpCoreDesc { get; set; } = "When the current core has no VapourSynth filter, use the verified 0.42.0 core kept in its own directory. The original mpv-2.dll is preserved; switching requires a normal restart.";
+        public string SettingsInterpCoreChoice { get; set; } = "Core selection";
+        public string SettingsInterpCoreChoiceDesc { get; set; } = "Chooses between the original core and the imported 0.42.0 core. The choice is applied at startup.";
+        public string SettingsInterpPickCore { get; set; } = "Choose core…";
+        public string SettingsInterpUseAlternate { get; set; } = "using dedicated core";
+        public string SettingsInterpUseProduction { get; set; } = "using original core";
+        public string SettingsInterpModel { get; set; } = "Model and rate";
+        public string SettingsInterpModelValue { get; set; } = "RIFE v4.10 · 2x (fixed, verified)";
+        public string SettingsInterpReprobe { get; set; } = "Check again";
+        public string SettingsInterpReprobeDesc { get; set; } = "Re-reads the runtime and the current core's capabilities. It does not restart or interrupt playback.";
+        public string SettingsInterpCoreActualFormat { get; set; } = "Current core: {0}";
+        public string SettingsInterpCoreSupported { get; set; } = "the core provides a VapourSynth filter";
+        public string SettingsInterpCoreUnsupported { get; set; } = "the current core has no VapourSynth filter; RIFE cannot take effect";
+        public string SettingsInterpCoreRestart { get; set; } = "restart the application normally to apply";
+        public string SettingsInterpCoreNone { get; set; } = "no dedicated core imported";
+        public string SettingsInterpCoreSelectedFormat { get; set; } = "imported: {0} · {1}";
 
         // ===== Generic UI strings for settings controls =====
         public string Yes { get; set; } = "Yes";
@@ -1254,8 +1426,8 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsHelpBlendSubtitles { get; set; } = "Draw subtitles into the video frame instead of overlaying them. Video limits subtitles to the visible picture.";
         public string SettingsHelpSubAssScaleWithWindow { get; set; } = "Scale ASS subtitles with the window size instead of the video size.";
         public string SettingsHelpOsdDuration { get; set; } = "How long on-screen messages stay visible (milliseconds).";
-        public string SettingsHelpVsrAuto { get; set; } = "Automatically upscale low-resolution video with NVIDIA VSR when the GPU supports it. Recommended on NVIDIA GPUs; works with RTX Video HDR and is suspended while other filters are active.";
-        public string SettingsHelpHdrAutoMode { get; set; } = "RTX Video HDR (NVIDIA only).";
+        public string SettingsHelpVsrAuto { get; set; } = "Sharpens low-resolution video.";
+        public string SettingsHelpHdrAutoMode { get; set; } = "Converts SDR content to HDR in real time; Auto enables it only on an HDR display.";
         public string SettingsHelpSeekHold { get; set; } = "Keep the window size fixed while seeking so filter reattachment does not resize the window.";
         public string SettingsHelpDemuxerReadahead { get; set; } = "Seconds of data the demuxer reads ahead. Larger values help network streams but use more memory.";
         public string SettingsHelpAutoCreatePlaylist { get; set; } = "Automatically add files from the same folder to the playlist when opening a file.";
@@ -1276,7 +1448,7 @@ namespace mpv_winui.Lexicon.Language
         public string SettingsHelpIccCache { get; set; } = "Cache ICC profile to 3D LUT conversions on disk.";
         public string SettingsHelpGpuShaderCache { get; set; } = "Cache compiled GLSL shaders on disk to speed up startup.";
         public string SettingsHelpDemuxerMaxBackBytes { get; set; } = "How much data the demuxer keeps buffered behind the current position. 0 disables the limit.";
-        public string SettingsHelpHdrAutoLog { get; set; } = "Write RTX Video HDR diagnostics to hdr_auto.log. Takes effect on the next start.";
+        public string SettingsHelpHdrAutoLog { get; set; } = "Records HDR decisions to help troubleshoot.";
         public string SettingsHelpMetadataOsdEnabled { get; set; } = "Show the metadata OSD (artist, album, title) when playback starts. Takes effect on the next start.";
         public string SettingsHelpMetadataOsdAutohideTimeout { get; set; } = "Seconds before the metadata OSD hides automatically.";
         public string SettingsHelpCoverArtPreferEmbedded { get; set; } = "Prefer the embedded cover-art track over an external cover image file.";
@@ -1807,13 +1979,19 @@ namespace mpv_winui.Lexicon.Language
 
         /// <summary>
         /// Applies a flat { PropertyName: "value" } object to the settable
-        /// properties. Anything the object does not mention keeps its default.
+        /// properties. Anything the object does not mention keeps its current
+        /// value, except the UI16 bilingual group captions restored below.
         /// </summary>
         /// <remarks>
         /// Callers pass an element they already parsed so the language file is
         /// read and parsed once even though two consumers want it. Pass
         /// <see cref="JsonValueKind.Undefined"/> when the file could not be
         /// read; this then does nothing and defaults stand.
+        ///
+        /// Before overlay, only the ShellGroup and ShellDetailGroup captions
+        /// return to their English defaults. The seven language files that
+        /// omit those bilingual keys therefore show English even after a switch
+        /// from zh-CN, and no other property is reset or exempted from applying.
         /// </remarks>
         internal void ApplyJson(JsonElement root)
         {
@@ -1822,6 +2000,181 @@ namespace mpv_winui.Lexicon.Language
                 return;
             }
 
+            RestoreSettingsGroupFallback();
+            RestoreSettingsDetailGroupFallback();
+            RestoreUi18GroupFallback();
+        RestoreUi19Fallback();
+            RestoreUi20GroupFallback();
+            RestoreUi21GroupFallback();
+            RestoreUi22GroupFallback();
+            RestoreUi25Fallback();
+            RestoreUi26Fallback();
+            RestoreUi28Fallback();
+            var sampleDefaults = new AppLang();
+            PageHelpLanguage = sampleDefaults.PageHelpLanguage;
+            PageHelpAssociations = sampleDefaults.PageHelpAssociations;
+            PageHelpShell = sampleDefaults.PageHelpShell;
+            PageHelpConfig = sampleDefaults.PageHelpConfig;
+            PageHelpTroubleshooting = sampleDefaults.PageHelpTroubleshooting;
+            PageHelpPreview = sampleDefaults.PageHelpPreview;
+            PageHelpControls = sampleDefaults.PageHelpControls;
+            PageHelpWindow = sampleDefaults.PageHelpWindow;
+            PageHelpOsd = sampleDefaults.PageHelpOsd;
+            PageHelpRepeat = sampleDefaults.PageHelpRepeat;
+            PageHelpSeeking = sampleDefaults.PageHelpSeeking;
+            PageHelpQueue = sampleDefaults.PageHelpQueue;
+            PageHelpHistory = sampleDefaults.PageHelpHistory;
+            PageHelpTracks = sampleDefaults.PageHelpTracks;
+            PageHelpDecode = sampleDefaults.PageHelpDecode;
+            PageHelpOutput = sampleDefaults.PageHelpOutput;
+            PageHelpPicture = sampleDefaults.PageHelpPicture;
+            PageHelpHDR = sampleDefaults.PageHelpHDR;
+            PageHelpNvidia = sampleDefaults.PageHelpNvidia;
+            PageHelpMotion = sampleDefaults.PageHelpMotion;
+            PageHelpScreenshot = sampleDefaults.PageHelpScreenshot;
+            PageHelpEncode = sampleDefaults.PageHelpEncode;
+            PageHelpSound = sampleDefaults.PageHelpSound;
+            PageHelpGain = sampleDefaults.PageHelpGain;
+            PageHelpExternal = sampleDefaults.PageHelpExternal;
+            PageHelpSync = sampleDefaults.PageHelpSync;
+            PageHelpSubStyle = sampleDefaults.PageHelpSubStyle;
+            PageHelpSubTiming = sampleDefaults.PageHelpSubTiming;
+            PageHelpBitmap = sampleDefaults.PageHelpBitmap;
+            PageHelpMusic = sampleDefaults.PageHelpMusic;
+            PageHelpCover = sampleDefaults.PageHelpCover;
+            PageHelpConnection = sampleDefaults.PageHelpConnection;
+            PageHelpBuffer = sampleDefaults.PageHelpBuffer;
+            PageHelpNetwork = sampleDefaults.PageHelpNetwork;
+            PageHelpKeys = sampleDefaults.PageHelpKeys;
+            PageHelpPointer = sampleDefaults.PageHelpPointer;
+            PageHelpUpdates = sampleDefaults.PageHelpUpdates;
+            BrowseApp = sampleDefaults.BrowseApp;
+            BrowseAppHint = sampleDefaults.BrowseAppHint;
+            BrowseAssociations = sampleDefaults.BrowseAssociations;
+            BrowseAssociationsHint = sampleDefaults.BrowseAssociationsHint;
+            BrowseSystem = sampleDefaults.BrowseSystem;
+            BrowseSystemHint = sampleDefaults.BrowseSystemHint;
+            BrowseConfig = sampleDefaults.BrowseConfig;
+            BrowseConfigHint = sampleDefaults.BrowseConfigHint;
+            BrowseDiagnostics = sampleDefaults.BrowseDiagnostics;
+            BrowseDiagnosticsHint = sampleDefaults.BrowseDiagnosticsHint;
+            BrowseTheme = sampleDefaults.BrowseTheme;
+            BrowseThemeHint = sampleDefaults.BrowseThemeHint;
+            BrowseControls = sampleDefaults.BrowseControls;
+            BrowseControlsHint = sampleDefaults.BrowseControlsHint;
+            BrowseWindow = sampleDefaults.BrowseWindow;
+            BrowseWindowHint = sampleDefaults.BrowseWindowHint;
+            BrowseFullscreen = sampleDefaults.BrowseFullscreen;
+            BrowseFullscreenHint = sampleDefaults.BrowseFullscreenHint;
+            BrowseOsd = sampleDefaults.BrowseOsd;
+            BrowseOsdHint = sampleDefaults.BrowseOsdHint;
+            BrowseBehavior = sampleDefaults.BrowseBehavior;
+            BrowseBehaviorHint = sampleDefaults.BrowseBehaviorHint;
+            BrowseQueue = sampleDefaults.BrowseQueue;
+            BrowseQueueHint = sampleDefaults.BrowseQueueHint;
+            BrowseHistory = sampleDefaults.BrowseHistory;
+            BrowseHistoryHint = sampleDefaults.BrowseHistoryHint;
+            BrowseChapters = sampleDefaults.BrowseChapters;
+            BrowseChaptersHint = sampleDefaults.BrowseChaptersHint;
+            BrowseOutput = sampleDefaults.BrowseOutput;
+            BrowseOutputHint = sampleDefaults.BrowseOutputHint;
+            BrowseScreenshot = sampleDefaults.BrowseScreenshot;
+            BrowseScreenshotHint = sampleDefaults.BrowseScreenshotHint;
+            BrowseChannels = sampleDefaults.BrowseChannels;
+            BrowseChannelsHint = sampleDefaults.BrowseChannelsHint;
+            BrowseAudioSync = sampleDefaults.BrowseAudioSync;
+            BrowseAudioSyncHint = sampleDefaults.BrowseAudioSyncHint;
+            BrowsePosition = sampleDefaults.BrowsePosition;
+            BrowsePositionHint = sampleDefaults.BrowsePositionHint;
+            BrowseTiming = sampleDefaults.BrowseTiming;
+            BrowseTimingHint = sampleDefaults.BrowseTimingHint;
+            BrowseInfo = sampleDefaults.BrowseInfo;
+            BrowseInfoHint = sampleDefaults.BrowseInfoHint;
+            BrowseRecognition = sampleDefaults.BrowseRecognition;
+            BrowseRecognitionHint = sampleDefaults.BrowseRecognitionHint;
+            BrowseCover = sampleDefaults.BrowseCover;
+            BrowseCoverHint = sampleDefaults.BrowseCoverHint;
+            BrowseKeyboard = sampleDefaults.BrowseKeyboard;
+            BrowseKeyboardHint = sampleDefaults.BrowseKeyboardHint;
+            BrowseMouse = sampleDefaults.BrowseMouse;
+            BrowseMouseHint = sampleDefaults.BrowseMouseHint;
+            BrowseTouch = sampleDefaults.BrowseTouch;
+            BrowseTouchHint = sampleDefaults.BrowseTouchHint;
+            BrowseBindings = sampleDefaults.BrowseBindings;
+            BrowseBindingsHint = sampleDefaults.BrowseBindingsHint;
+            BrowseUpdates = sampleDefaults.BrowseUpdates;
+            BrowseUpdatesHint = sampleDefaults.BrowseUpdatesHint;
+            QuickPin = sampleDefaults.QuickPin;
+            QuickUnpin = sampleDefaults.QuickUnpin;
+            QuickEffects = sampleDefaults.QuickEffects;
+            QuickScope = sampleDefaults.QuickScope;
+            QuickGlobal = sampleDefaults.QuickGlobal;
+            QuickReadError = sampleDefaults.QuickReadError;
+            QuickWriteError = sampleDefaults.QuickWriteError;
+            QuickMainSub = sampleDefaults.QuickMainSub;
+            QuickSecondSub = sampleDefaults.QuickSecondSub;
+            QuickResetPosition = sampleDefaults.QuickResetPosition;
+            QuickNoRuntime = sampleDefaults.QuickNoRuntime;
+            QuickNoCore = sampleDefaults.QuickNoCore;
+            QuickDevice = sampleDefaults.QuickDevice;
+            QuickNoIni = sampleDefaults.QuickNoIni;
+            QuickRetry = sampleDefaults.QuickRetry;
+            QuickRife = sampleDefaults.QuickRife;
+            QuickEditDefaults = sampleDefaults.QuickEditDefaults;
+            QuickFile = sampleDefaults.QuickFile;
+            QuickBack = sampleDefaults.QuickBack;
+            QuickReset = sampleDefaults.QuickReset;
+            BarVideo = sampleDefaults.BarVideo;
+            BarMusic = sampleDefaults.BarMusic;
+            BarFollowVideo = sampleDefaults.BarFollowVideo;
+            BarLayout = sampleDefaults.BarLayout;
+            BarDisplay = sampleDefaults.BarDisplay;
+            BarLeft = sampleDefaults.BarLeft;
+            BarRight = sampleDefaults.BarRight;
+            BarHidden = sampleDefaults.BarHidden;
+            BarUp = sampleDefaults.BarUp;
+            BarDown = sampleDefaults.BarDown;
+            BarDrag = sampleDefaults.BarDrag;
+            BarDefault = sampleDefaults.BarDefault;
+            BarAutoHide = sampleDefaults.BarAutoHide;
+            BarDelay = sampleDefaults.BarDelay;
+            BarRemaining = sampleDefaults.BarRemaining;
+            BarPreview = sampleDefaults.BarPreview;
+            BarPreviewOff = sampleDefaults.BarPreviewOff;
+            BarChapters = sampleDefaults.BarChapters;
+            BarBuffer = sampleDefaults.BarBuffer;
+            BarAB = sampleDefaults.BarAB;
+            BarBackground = sampleDefaults.BarBackground;
+            BarAutomatic = sampleDefaults.BarAutomatic;
+            BarSolid = sampleDefaults.BarSolid;
+            BarGradient = sampleDefaults.BarGradient;
+            BarOpacity = sampleDefaults.BarOpacity;
+            BarWidth = sampleDefaults.BarWidth;
+            BarNormal = sampleDefaults.BarNormal;
+            BarNarrow = sampleDefaults.BarNarrow;
+            BarError = sampleDefaults.BarError;
+            BarStyle = sampleDefaults.BarStyle;
+            BarFollow = sampleDefaults.BarFollow;
+            QueueWiden = sampleDefaults.QueueWiden;
+            QueueFloat = sampleDefaults.QueueFloat;
+            QueueNoRoom = sampleDefaults.QueueNoRoom;
+            ListNewName = sampleDefaults.ListNewName;
+            ListCreateAction = sampleDefaults.ListCreateAction;
+            ListNameMissing = sampleDefaults.ListNameMissing;
+            ListNameIllegal = sampleDefaults.ListNameIllegal;
+            ListWriteFailed = sampleDefaults.ListWriteFailed;
+            SectionDescLibraryFolders = sampleDefaults.SectionDescLibraryFolders;
+            SettingsLibraryFoldersNone = sampleDefaults.SettingsLibraryFoldersNone;
+            SettingsHelpVideoLibraryFolders = sampleDefaults.SettingsHelpVideoLibraryFolders;
+            SettingsHelpMusicLibraryFolders = sampleDefaults.SettingsHelpMusicLibraryFolders;
+            LibraryFolderAddFailed = sampleDefaults.LibraryFolderAddFailed;
+            ComponentSourceInvalid = sampleDefaults.ComponentSourceInvalid;
+            ComponentRemovePrompt = sampleDefaults.ComponentRemovePrompt;
+            ComponentsFind = sampleDefaults.ComponentsFind;
+            ComponentsAvailableGroup = sampleDefaults.ComponentsAvailableGroup;
+            ComponentsNoMatch = sampleDefaults.ComponentsNoMatch;
+            LibraryFoldersHelp = sampleDefaults.LibraryFoldersHelp;
+            RestoreUi32Fallback();
             var map = WritablePropertyMap();
             foreach (var prop in root.EnumerateObject())
             {
@@ -2231,5 +2584,59 @@ namespace mpv_winui.Lexicon.Language
         public string OsdLoopOff { get; set; } = "Repeat off";
         public string OsdShuffleOn { get; set; } = "Shuffle on";
         public string OsdShuffleOff { get; set; } = "Shuffle off";
+
+        // ---- Settings shell: the designed pages (MPVW-UI-01, revised by UI-02) ----
+        // Page names only. There is deliberately no subtitle here: the breadcrumb
+        // above the page is the title, and a subtitle that restated it was the
+        // repetition UI-02 removed from every designed surface.
+        public string ShellNvidiaTitle { get; set; } = "NVIDIA enhancements";
+        public string ShellNvidiaDescription { get; set; } = "RTX Video Super Resolution, RTX HDR and DLSS 5";
+        public string ShellNvidiaScalingGroup { get; set; } = "Picture enhancement";
+        public string ShellInterpolationDescription { get; set; } = "Smoother motion";
+        public string ShellDiagnostics { get; set; } = "Diagnostics";
+        public string ShellDlss5Name { get; set; } = "DLSS 5";
+        public string ShellDlss5RowDescription { get; set; } = "Enhances video with neural rendering.";
+        public string ShellDlss5PageDescription { get; set; } = "Enable, strength, frame rate and component";
+        public string ShellDlss5Enable { get; set; } = "Enable DLSS 5";
+        public string ShellDlss5EnableDescription { get; set; } = "The first switch-on verifies one frame; a failure turns it back off.";
+        public string ShellDlss5QualityGroup { get; set; } = "Picture and performance";
+        public string ShellDlss5RuntimeGroup { get; set; } = "Component";
+        public string ShellDlss5FpsFormat { get; set; } = "{0} fps";
+        public string ShellVideoFiltersGroup { get; set; } = "Video filters";
+        public string ShellShadersGroup { get; set; } = "Shaders";
+        public string ShellShaderChainTitle { get; set; } = "Added shaders";
+        public string ShellShaderAdd { get; set; } = "Add shader";
+        public string ShellShaderAddFile { get; set; } = "Add from file…";
+        public string ShellShaderClear { get; set; } = "Clear the list";
+        public string ShellShaderClearConfirm { get; set; } = "Every shader in the list is removed from the chain.";
+        public string ShellShaderMore { get; set; } = "Shader list menu";
+        public string ShellShaderEmpty { get; set; } = "No shaders added yet.";
+        public string ShellShaderEntryLocal { get; set; } = "Local file";
+        public string ShellShaderPath { get; set; } = "Shader path";
+        public string ShellShaderPathInvalid { get; set; } = "The path cannot be empty and cannot contain a semicolon or a line break.";
+        public string ShellShaderSaveFailed { get; set; } = "The shader list was not saved. Try again.";
+        public string ShellShaderAddFileFailed { get; set; } = "The selected file could not be read.";
+        public string ShellShaderSettingsTitle { get; set; } = "Shader settings";
+        public string ShellShaderSettingsDescription { get; set; } = "Parameters, extra list and cache";
+        public string ShellShaderCacheGroup { get; set; } = "Cache";
+        public string ShellShaderSearch { get; set; } = "Search shaders";
+        public string ShellShaderDialogHint { get; set; } = "Only presets from installed components are listed.";
+        public string ShellShaderLibrary { get; set; } = "Shader library";
+        public string ShellShaderDialogFailed { get; set; } = "The add-shader dialog could not be opened.";
+        public string ShellSwitchOn { get; set; } = "On";
+        public string ShellSwitchOff { get; set; } = "Off";
+        public string ShellResetItem { get; set; } = "Reset this setting";
+        public string ShellResetMenu { get; set; } = "Reset";
+        public string ShellCustomizeLayout { get; set; } = "Customize layout";
+        public string ShellMoreActions { get; set; } = "More actions";
+        public string ShellOpenDetails { get; set; } = "Open details";
+        public string SettingsResetFailed { get; set; } = "The reset did not finish. Try again.";
+        public string FiltersDone { get; set; } = "Done";
+        public string FiltersNoMatch { get; set; } = "No matching shaders.";
+        public string FiltersAlreadyAdded { get; set; } = "Added";
+        public string FiltersOpenComponentCenter { get; set; } = "Open component centre";
+        public string FiltersAddNeedsComponent { get; set; } = "Install the component in the component centre first.";
+        public string FiltersResetOrder { get; set; } = "Restore preset order";
+        public string FiltersEntryParameters { get; set; } = "Shader details";
     }
 }

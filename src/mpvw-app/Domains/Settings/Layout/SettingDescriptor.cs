@@ -14,6 +14,11 @@ internal sealed record SettingDescriptor(string Key, string? CategoryOverride, s
 {
     internal SettingDestination Destination => Key switch
     {
+        // UI15 publishes every row of all nine card-based categories. Generated
+        // mpv-backed rows are designed settings too (OSD options, demuxer,
+        // shortcut config, audio volume and more); leaving the legacy filter in
+        // force drops those rows at runtime even though the browse tables own them.
+        _ when SettingsBrowsePages.IsDesignedSettingKey(Key) => SettingDestination.SettingsPage,
         "TestSignal" => SettingDestination.Compatibility,
         _ when Key.StartsWith("Mpv_", StringComparison.Ordinal) && CategoryOverride is null
             => SettingDestination.ConfigurationFile,

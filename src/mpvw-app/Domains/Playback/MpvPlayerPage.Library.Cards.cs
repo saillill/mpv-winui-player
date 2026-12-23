@@ -2,6 +2,7 @@ using mpv_winui.Infrastructure.Common.Media;
 
 using mpv_winui.Domains.Library;
 using mpv_winui.Domains.Library.Remote;
+using mpv_winui.Domains.Menu.Scene;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -48,36 +49,6 @@ namespace mpv_winui.Domains.Playback
         /// takes the pointer with it.
         /// </summary>
         private LibraryCard? _cardMenuCard;
-
-        private void ApplyCardStrings()
-        {
-            var lang = AppContext.AppLang;
-
-            if (Resources["LibraryCardContextMenu"] is not MenuFlyout cardMenu)
-            {
-                return;
-            }
-
-            foreach (var item in cardMenu.Items)
-            {
-                if (item is not MenuFlyoutItem { Tag: string tag } menuItem)
-                {
-                    continue;
-                }
-
-                menuItem.Text = tag switch
-                {
-                    "play" => lang.LibraryCardPlay,
-                    "add-queue" => lang.LibraryCardAddToQueue,
-                    "open-location" => lang.LibraryCardOpenLocation,
-                    "copy-path" => lang.LibraryCardCopyPath,
-                    "copy-title" => lang.LibraryCardCopyTitle,
-                    "select" => lang.LibraryCardSelect,
-                    _ => menuItem.Text,
-                };
-            }
-        }
-
 
         /// <summary>
         /// Jumps to the first group filed under the clicked letter.
@@ -784,6 +755,31 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
+        /// The card was right-clicked. Same menu as the overflow disc, opened
+        /// where the pointer is.
+        ///
+        /// <para>The position is the reason this is not just a second call to
+        /// <see cref="Card_MoreRequested"/>: a right-click means "the thing under
+        /// the cursor", so a menu placed at the anchor's default spot would jump
+        /// across the card. The overflow disc keeps the default placement, which
+        /// is right for a button that has a fixed affordance.</para>
+        /// </summary>
+        private void Card_ContextMenuRequested(object? sender, CardContextRequestedEventArgs e)
+        {
+            if (sender is not LibraryCard { Entry: { } entry } card)
+            {
+                return;
+            }
+
+            _cardMenuEntry = entry;
+
+            // The overlay stays down: a right-click never raised it, and the
+            // menu's Closed handler would otherwise put away an overlay that was
+            // never shown, fading a card that is not under the pointer.
+            ShowCardContextMenu(card, entry, e.Position);
+        }
+
+        /// <summary>
         /// The overlay's overflow button: enables the items that need the file
         /// to exist, records which entry the menu is for, and shows the shared
         /// menu against this button.
@@ -800,70 +796,69 @@ namespace mpv_winui.Domains.Playback
             _cardMenuCard = null;
         }
 
-        private void ShowCardContextMenu(FrameworkElement anchor, LibraryEntry entry)
+        private void ShowCardContextMenu(
+            FrameworkElement anchor,
+            LibraryEntry entry,
+            Windows.Foundation.Point? position = null)
         {
+            // The card menu is a scene menu now: configured in
+            // Menus\menus.scenes.json instead of authored in XAML. The menu
+            // object stays the page's own (Resources["LibraryCardContextMenu"])
+            // so its Closed handler and the overlay teardown it does are
+            // unchanged; only its contents come from the configuration.
             if (Resources["LibraryCardContextMenu"] is MenuFlyout cardMenu)
             {
-                foreach (var item in cardMenu.Items)
-                {
-                    if (item is MenuFlyoutItem { Tag: string tag } menuItem)
-                    {
-                        // The three that open the file need it to be there; the
-                        // two that copy a path or a title do not.
-                        menuItem.IsEnabled = tag is "play" or "add-queue" or "open-location"
-                            ? !entry.IsMissing
-                            : true;
-                    }
-                }
-
-                UpdateLibrarySongActions(cardMenu, entry);
-                cardMenu.ShowAt(anchor);
+                ShowSceneMenu(
+                    SceneKind.LibraryCard,
+                    cardMenu,
+                    anchor,
+                    position,
+                    registerActions: () => RegisterLibrarySceneActions(entry),
+                    state: node => CardSceneState(node, entry));
             }
         }
 
-        /// <summary>The card menu's five commands. All pre-existing app paths.</summary>
-        private void CardMenu_Click(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// What this card allows.
+        ///
+        /// <para>The rules are the ones the old XAML build applied by hand, kept
+        /// where they were: the three entries that open the file need it to
+        /// exist; copying a path or a title does not. The song submenu is
+        /// hidden — not disabled — for anything that is not a local audio file,
+        /// because a submenu whose every line is grey is a worse answer than no
+        /// submenu.</para>
+        /// </summary>
+        private static SceneItemState CardSceneState(SceneMenuNode node, LibraryEntry entry)
         {
-            if (sender is not MenuFlyoutItem { Tag: string action } || _cardMenuEntry is not { } entry)
-            {
-                return;
-            }
-
-            switch (action)
+            switch (node.Action)
             {
                 case "play":
-                    PlayLibraryEntry(entry);
-                    break;
-                case "add-queue":
-                    // The queue's own "Add to" opens a picker, so what is reused
-                    // here is its mechanism - a single loadfile append - not that
-                    // method.
-                    _mediaPlayer.OpenAsync((FileItem[])[new FileItem(entry.Path)], OpenMode.Append)
-                        .FireAndForget(OnException);
-                    break;
-                case "select":
-                    // The card that opened the menu starts ticked: choosing "select"
-                    // on a specific card means that card, and starting with nothing
-                    // ticked makes the click look like it did nothing.
-                    //
-                    // No mode switch beside this: the tick itself is what puts the
-                    // page in the mode, and UpdateSelectionBar derives it from the
-                    // count.
-                    entry.SetSelected(true);
-
-                    UpdateSelectionBar();
-                    break;
+                case "library-add-to-queue":
                 case "open-location":
-                    // Explorer with the file selected, which is what "open the
-                    // file's location" means and what this helper already does.
-                    FileLauncher.ShellLaunchFileAsync(entry.Path).FireAndForget(OnException);
-                    break;
-                case "copy-path":
-                    ClipboardHelper.SetCopyText(entry.Path);
-                    break;
-                case "copy-title":
-                    ClipboardHelper.SetCopyText(entry.Title);
-                    break;
+                case "library-open-location":
+                    return entry.IsMissing ? SceneItemState.Disabled() : SceneItemState.Shown;
+
+                case "library-select":
+                    return entry.IsSelected ? SceneItemState.Disabled() : SceneItemState.Shown;
+
+                default:
+                    if (node.Children.Count > 0)
+                    {
+                        // The song-actions submenu: only for local audio.
+                        return entry.IsMissing || !MediaKinds.IsAudio(entry.Path)
+                            ? SceneItemState.Hide
+                            : SceneItemState.Shown;
+                    }
+
+                    if (node.Action is not null && node.Action.StartsWith("song-", StringComparison.Ordinal))
+                    {
+                        var song = new SongActionTarget(
+                            entry.Path, entry.Title, entry.Artist, entry.Album,
+                            entry.Duration?.TotalSeconds ?? 0, SongLyricTrack.Open(entry.Path));
+                        return SongSceneState(node, song);
+                    }
+
+                    return SceneItemState.Shown;
             }
         }
 
@@ -948,6 +943,12 @@ namespace mpv_winui.Domains.Playback
                 card.PlayRequested += Card_PlayRequested;
                 card.MoreRequested -= Card_MoreRequested;
                 card.MoreRequested += Card_MoreRequested;
+
+                // Subscribe with the same care: the card is recycled, so a bare
+                // += would stack one more handler per prep and open the menu
+                // twice on the second visit to a card.
+                card.ContextMenuRequested -= Card_ContextMenuRequested;
+                card.ContextMenuRequested += Card_ContextMenuRequested;
 
                 // Unsubscribe first, ALWAYS. The element is RECYCLED: the same
                 // LibraryCard instance is prepared again for a different index, so a

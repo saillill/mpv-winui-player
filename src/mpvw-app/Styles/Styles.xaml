@@ -282,6 +282,27 @@
             <SolidColorBrush
                 x:Key="MpvChapterTickBrush"
                 Color="#B3707070" />
+            <!-- Bottom transport P0: thin played/track/buffer layers and readable
+                 A/B badges. The overlay runs in the Dark element theme, so its
+                 gradient inherits these same keys from the Dark dictionary. -->
+            <SolidColorBrush
+                x:Key="MpvTransportTrackBrush"
+                Color="#33000000" />
+            <SolidColorBrush
+                x:Key="MpvTransportProgressBrush"
+                Color="{ThemeResource SystemAccentColorDark1}" />
+            <SolidColorBrush
+                x:Key="MpvTransportBufferBrush"
+                Color="#593D7DB5" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkABrush"
+                Color="#B45309" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkBBrush"
+                Color="#005A9E" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkTextBrush"
+                Color="#FFFFFFFF" />
 
             <!-- The music page: a flat, slightly tinted panel, plus the plate
                  behind a missing cover. The tint is what makes the page read as a
@@ -644,6 +665,24 @@
             <SolidColorBrush
                 x:Key="MpvChapterTickBrush"
                 Color="#CCA0A0A0" />
+            <SolidColorBrush
+                x:Key="MpvTransportTrackBrush"
+                Color="#40FFFFFF" />
+            <SolidColorBrush
+                x:Key="MpvTransportProgressBrush"
+                Color="{ThemeResource SystemAccentColorLight1}" />
+            <SolidColorBrush
+                x:Key="MpvTransportBufferBrush"
+                Color="#6689B8E6" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkABrush"
+                Color="#FBBF24" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkBBrush"
+                Color="#60A5FA" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkTextBrush"
+                Color="#FF101418" />
 
             <!-- See the light dictionary. -->
             <SolidColorBrush
@@ -867,6 +906,24 @@
             <SolidColorBrush
                 x:Key="MpvChapterTickBrush"
                 Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush
+                x:Key="MpvTransportTrackBrush"
+                Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush
+                x:Key="MpvTransportProgressBrush"
+                Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush
+                x:Key="MpvTransportBufferBrush"
+                Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkABrush"
+                Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkBBrush"
+                Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush
+                x:Key="MpvAbLoopMarkTextBrush"
+                Color="{ThemeResource SystemColorHighlightTextColor}" />
             <SolidColorBrush
                 x:Key="MpvMusicPageBrush"
                 Color="{ThemeResource SystemColorWindowColor}" />
@@ -2045,6 +2102,12 @@
          media-info panel's. One token because the two surfaces sit in
          different windows and must still line up when both are open.
 
+         Windows 11 Settings at 175% on this machine is the reference: a
+         centred reading column of about 1000 DIP even when the window is
+         2194 logical DIP wide. 1060 made both the classic list and the
+         designed pages a little wider than the platform; one token keeps
+         the two from drifting apart in opposite directions.
+
          Both a MaxWidth and an alignment, always together: a MaxWidth box
          with no alignment stretches to the parent and then clamps at the
          leading edge, so a wide window leaves all the slack on the right and
@@ -2055,17 +2118,13 @@
          inset, or the boxes are the same width but start at different x. The
          settings page's three rows had drifted to 12/12/16 before that was
          noticed; the footer now carries the same 12 as the other two. -->
-    <x:Double x:Key="MpvContentMaxWidth">1060</x:Double>
+    <x:Double x:Key="MpvContentMaxWidth">1000</x:Double>
 
     <!-- Transport bar metrics.
 
-         MpvTransportIconSize is the glyph size every icon in the bar is drawn
-         at, in all three layouts - the classic one in PlayerControl and the two
-         alternates in CenterPlayerControlStyle and CompactPlayerControlStyle.
-         One shared token is what makes "the same bar in a different
-         arrangement" true: before it existed the three had each picked their
-         own (24, 22, 20) and switching ControlBarLayout silently resized every
-         button.
+         MpvTransportIconSize is shared across all three layouts. ChromeMaximize
+         and ChromeRestore fill the entire em square with heavier strokes, so
+         MpvWindowIconSize compensates within the unchanged 44 DIP button.
 
          20 is the official player's transport glyph size, measured off its own
          status bar at 175% scaling: 14.3 to 16.6 DIP of ink inside a 44 DIP
@@ -2099,6 +2158,7 @@
          all, so the same class of control had two sizes on one screen. -->
     <x:Double x:Key="MpvTransportButtonSize">44</x:Double>
     <x:Double x:Key="MpvTransportIconSize">20</x:Double>
+    <x:Double x:Key="MpvWindowIconSize">17</x:Double>
     <x:Double x:Key="MpvTransportBarHeight">84</x:Double>
     <x:Double x:Key="MpvTransportTimeFontSize">12</x:Double>
     <x:Double x:Key="MpvTransportVolumeSliderWidth">88</x:Double>

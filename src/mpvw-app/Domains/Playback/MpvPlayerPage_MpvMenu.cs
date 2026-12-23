@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using mpv_winrt;
+using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Infrastructure.Common.Utils;
 using System;
 using System.Collections.Generic;
@@ -10,72 +11,6 @@ namespace mpv_winui.Domains.Playback
 {
     public sealed partial class MpvPlayerPage
     {
-        private MenuFlyout BuildMenuFlyoutFromData(IReadOnlyList<MpvMenuItem>? items)
-        {
-            var flyout = new MenuFlyout();
-
-            AddOpenHeaderItems(flyout.Items);
-
-            AddDiscPlaybackItems(flyout.Items);
-
-            if (items?.Count > 0)
-            {
-                AddMenuDataItems(flyout.Items, items);
-            }
-            else
-            {
-                flyout.Items.Add(new MenuFlyoutSeparator());
-            }
-
-            AddCustomFooterItems(flyout.Items);
-
-            return flyout;
-        }
-
-        /// <summary>
-        /// The app's own menu entries, above mpv's script-supplied ones.
-        ///
-        /// Organised the way the settings window is: by what a person came to do,
-        /// not by which subsystem answers. The previous list mixed three
-        /// different jobs under one "File" submenu - opening a file, opening a
-        /// URL, and pulling something out of history - and then put the playlist
-        /// toggle both there and under "Window", so the same command appeared
-        /// twice with two different captions.
-        ///
-        /// Now: Open (get media in), Recent (resume something), Track (choose
-        /// what plays), View (change how it looks), and Quit at the root.
-        /// </summary>
-        private void AddOpenHeaderItems(IList<MenuFlyoutItemBase> target)
-        {
-            var lang = AppContext.AppLang;
-
-            var openSub = new MenuFlyoutSubItem { Text = lang.MenuSectionOpen };
-            target.Add(openSub);
-
-            AddItem(openSub.Items, lang.MenuOpenFile, "open");
-            AddItem(openSub.Items, lang.MenuOpenFolder, "open-folder");
-            AddItem(openSub.Items, lang.MenuOpenUrl, "open-url");
-            AddItem(openSub.Items, lang.MenuOpenClipboard, "open-clipboard");
-
-            openSub.Items.Add(new MenuFlyoutSeparator());
-
-            // Discs are an "open" action, not a separate topic; they were missing
-            // from this menu entirely while the tags existed in Item_Click.
-            var discSub = new MenuFlyoutSubItem { Text = lang.MenuOpenDisc };
-            AddItem(discSub.Items, lang.MenuOpenDvd, "open-dvd");
-            AddItem(discSub.Items, lang.MenuOpenBluRay, "open-bd");
-            openSub.Items.Add(discSub);
-
-            var recentSub = new MenuFlyoutSubItem { Text = lang.MenuRecent };
-            AddItem(recentSub.Items, lang.MenuOpenWatchHistory, "open-watch-history");
-            AddItem(recentSub.Items, lang.MenuOpenWatchLater, "open-watch-later");
-            target.Add(recentSub);
-
-            var trackSub = new MenuFlyoutSubItem { Text = lang.MenuSectionTrack };
-            AddItem(trackSub.Items, lang.MenuLoadSubtitle, "load-subtitle");
-            target.Add(trackSub);
-        }
-
         /// <summary>
         /// The disc sections, rebuilt from live player state each time a menu is
         /// shown so nothing can outlive the disc it describes.
@@ -95,33 +30,20 @@ namespace mpv_winui.Domains.Playback
             AddBluRayMenuItems(target);
         }
 
-        private void AddItem(IList<MenuFlyoutItemBase> target, string text, string tag)
-        {
-            var item = new MenuFlyoutItem { Text = text, Tag = tag };
-            item.Click += Item_Click;
-            target.Add(item);
-        }
-
-        private void AddCustomFooterItems(IList<MenuFlyoutItemBase> target)
-        {
-            var lang = AppContext.AppLang;
-
-            var viewSub = new MenuFlyoutSubItem
-            {
-                Text = lang.MenuSectionView,
-                MinWidth = 200,
-            };
-            target.Add(viewSub);
-
-            AddItem(viewSub.Items, lang.MenuTogglePlaylist, "playlist");
-            AddItem(viewSub.Items, lang.MenuToggleFullScreen, "fullscreen");
-            AddItem(viewSub.Items, lang.MenuToggleFullWindow, "fullwindow");
-            AddItem(viewSub.Items, lang.MenuAlwaysOnTop, "ontop");
-
-            target.Add(new MenuFlyoutSeparator());
-            AddItem(target, lang.MenuQuit, "quit");
-        }
-
+        /// <summary>
+        /// Appends mpv's script-published menu (<c>menu-data</c>) to a target.
+        ///
+        /// <para>This is the body that used to build the whole player-view
+        /// flyout. It now fills one block of it, placed by the <c>mpv-menu</c>
+        /// marker in the scene configuration — which is how the request's "keep
+        /// the dynamic mpv menu" and "the scene's order is the user's" are both
+        /// true instead of one winning.</para>
+        ///
+        /// <para>The two entry filters are kept exactly as they were: the
+        /// script's own hidden/disabled state, and the four duplicated app
+        /// commands the script publishes that the app's own entries already
+        /// cover.</para>
+        /// </summary>
         private void AddMenuDataItems(IList<MenuFlyoutItemBase> target, IReadOnlyList<MpvMenuItem> items)
         {
             bool isSeparatorPre = false;
@@ -176,93 +98,6 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
-        private async void Item_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuFlyoutItem { Tag: string tag })
-            {
-                try
-                {
-                    switch (tag)
-                    {
-                        case "open":
-                        {
-                            await OpenFileAsync();
-                            break;
-                        }
-                        case "open-folder":
-                        {
-                            await OpenFolderAsync();
-                            break;
-                        }
-                        case "open-url":
-                        {
-                            await OpenUrlAsync();
-                            break;
-                        }
-                        case "open-clipboard":
-                        {
-                            await OpenClipboardAsync();
-                            break;
-                        }
-                        case "open-dvd":
-                        {
-                            await OpenDvdAsync();
-                            break;
-                        }
-                        case "open-bd":
-                        {
-                            await OpenBdAsync();
-                            break;
-                        }
-                        case "load-subtitle":
-                        {
-                            await LoadSubtitleAsync();
-                            break;
-                        }
-                        case "quit":
-                        {
-                            AppQuit();
-                            break;
-                        }
-                        case "fullscreen":
-                        {
-                            PlayerControl.ToggleFullScreen();
-                            break;
-                        }
-                        case "fullwindow":
-                        {
-                            PlayerControl.ToggleFullWindow();
-                            break;
-                        }
-                        case "ontop":
-                        {
-                            ToggleAlwaysOnTop();
-                            break;
-                        }
-                        case "playlist":
-                        {
-                            ShowPlayQueue();
-                            break;
-                        }
-                        case "open-watch-history":
-                        {
-                            await ShowWatchHistoryDialogAsync();
-                            break;
-                        }
-                        case "open-watch-later":
-                        {
-                            await ShowWatchLaterDialogAsync();
-                            break;
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    OnException(ex);
-                }
-            }
-        }
-
         private bool CheckMpvMenu(MpvMenuItem mpvMenuItem)
         {
             //TODO remove&  check cmd ??
@@ -286,18 +121,37 @@ namespace mpv_winui.Domains.Playback
 
         private void PlayerView_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
         {
-            var menuItems = _mediaPlayer.GetMenu();
-            var flyout = BuildMenuFlyoutFromData(menuItems);
-            if (args.TryGetPosition(PlayerView, out var point))
-            {
-                flyout.ShowAt(PlayerView, point);
-            }
-            else
-            {
-                flyout.ShowAt(PlayerView);
-            }
+            Windows.Foundation.Point? position =
+                args.TryGetPosition(PlayerView, out var point) ? point : null;
+
+            // One menu, built from the scene configuration: the app's own
+            // entries and mpv's script-published ones are placed by markers in
+            // Menus\menus.scenes.json rather than by this method's call order,
+            // so a user can reorder or hide either group.
+            ShowSceneMenu(
+                SceneKind.PlayerView,
+                _playerViewMenu ??= CreatePlayerViewMenu(),
+                PlayerView,
+                position,
+                RegisterPlayerViewSceneActions,
+                _ => SceneItemState.Shown);
 
             args.Handled = true;
+        }
+
+        /// <summary>
+        /// The player view's flyout. Created once and refilled on each open —
+        /// the page had no persistent flyout for this surface before, because
+        /// the list was rebuilt from scratch every time; keeping one is what
+        /// lets a component switch rebuild the menu it is standing in.
+        /// </summary>
+        private MenuFlyout? _playerViewMenu;
+
+        private MenuFlyout CreatePlayerViewMenu()
+        {
+            var flyout = new MenuFlyout();
+            flyout.Closed += SceneFlyout_Closed;
+            return flyout;
         }
     }
 }

@@ -33,7 +33,7 @@ namespace mpv_winui.Domains.Playback
             {
                 _isDragging = true;
                 _suppressBufferingUntil = Environment.TickCount64 + 2000;
-                if (AppContext.AppSetting.EnableVideoPreview && ProgressSlider.Maximum > 0)
+                if (PreviewAvailable && ProgressSlider.Maximum > 0)
                 {
                     UpdatePreview(ProgressSlider.Value / ProgressSlider.Maximum);
                 }
@@ -90,7 +90,7 @@ namespace mpv_winui.Domains.Playback
     
             private void UpdatePreview(double fraction)
             {
-                if (MediaPlayer == null || MediaPlayer.Duration() <= 0)
+                if (!PreviewAvailable || MediaPlayer == null || MediaPlayer.Duration() <= 0)
                 {
                     return;
                 }
@@ -110,6 +110,9 @@ namespace mpv_winui.Domains.Playback
             /// <summary>Attaches or detaches the progress-bar preview hooks (live toggle support).</summary>
             public void EnablePreviewEvents(bool enabled)
             {
+                ProgressSlider.PointerEntered -= ProgressSlider_PointerEntered;
+                ProgressSlider.PointerMoved -= ProgressSlider_PointerMoved;
+                ProgressSlider.PointerExited -= ProgressSlider_PointerExited;
                 if (enabled)
                 {
                     ProgressSlider.PointerEntered += ProgressSlider_PointerEntered;
@@ -118,9 +121,6 @@ namespace mpv_winui.Domains.Playback
                 }
                 else
                 {
-                    ProgressSlider.PointerEntered -= ProgressSlider_PointerEntered;
-                    ProgressSlider.PointerMoved -= ProgressSlider_PointerMoved;
-                    ProgressSlider.PointerExited -= ProgressSlider_PointerExited;
                     _isDragging = false;
                     _isHoveringProgress = false;
                     ClearPreview();

@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using mpv_winui.Domains.Dlss5;
+using mpv_winui.Domains.Interpolation;
 using mpv_winui.Infrastructure.Common.Utils;
 using System;
 
@@ -12,6 +14,7 @@ namespace mpv_winui.Domains.Playback
         private bool _peekVideoRequested;
         private bool _peekVideoAttached;
         private bool _peekVideoSubscribed;
+        private InterpolationController? _interpolation;
 
         internal void UpdatePeekVideoTarget(bool show, bool force = false)
         {
@@ -69,6 +72,27 @@ namespace mpv_winui.Domains.Playback
             _lastCompositionScaleX = PlayerView.CompositionScaleX;
             _lastCompositionScaleY = PlayerView.CompositionScaleY;
             PlayerView.CompositionScaleChanged += PlayerView_CompositionScaleChanged;
+
+            // The DLSS 5 bridge overlay: created here because this is where the
+            // panel and the player both exist, and the hub's event is what the
+            // settings window's switch acts through. The dispatcher is captured
+            // here, on the UI thread, because the preview loop publishes its
+            // verdict from a thread-pool thread.
+            _dlss5Dispatcher = DispatcherQueue;
+            Dlss5PreviewHub.Changed -= SyncDlss5Preview;
+            Dlss5PreviewHub.Changed += SyncDlss5Preview;
+            Dlss5PreviewHub.RestartRequested -= OnDlss5RestartRequested;
+            Dlss5PreviewHub.RestartRequested += OnDlss5RestartRequested;
+            SyncDlss5Preview();
+
+            // The RIFE chain is driven by its own controller: the card owns the
+            // switch, this page owns the player, and the controller is the only
+            // place that knows how the two meet.
+            if (_interpolation is null)
+            {
+                _interpolation = new InterpolationController(_mediaPlayer, DispatcherQueue);
+                _interpolation.Start();
+            }
         }
 
         private void TeardownPlayerView()
@@ -82,6 +106,10 @@ namespace mpv_winui.Domains.Playback
             _sizeChangedAction = null;
             PlayerView.SizeChanged -= PlayerView_SizeChanged;
             PlayerView.CompositionScaleChanged -= PlayerView_CompositionScaleChanged;
+            TeardownDlss5Preview();
+
+            _interpolation?.Dispose();
+            _interpolation = null;
         }
 
         // MpvPlayer_SwapChainChanged used to live here: it re-measured the panel

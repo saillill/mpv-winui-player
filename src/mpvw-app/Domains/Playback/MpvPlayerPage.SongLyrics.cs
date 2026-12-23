@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using mpv_winui.Domains.Library;
 using mpv_winui.Domains.Library.Online;
+using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Domains.Playback.Audio;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Platform.FileSystem;
@@ -146,67 +147,18 @@ public sealed partial class MpvPlayerPage
         var song = new SongActionTarget(
             _musicPath, MusicTitle.Text, MusicArtist.Text, _musicAlbum,
             _mediaPlayer?.Duration() ?? 0, SongLyricTrack.Open(_musicPath));
+
+        // The music page's menu is a scene menu: its entries come from
+        // Menus\menus.scenes.json, and the target is the track that is playing.
         var menu = _songActionMenu ??= new MenuFlyout();
-        menu.Items.Clear();
-        AddSongActions(menu.Items, song, includeLocation: true);
-        if (position is { } point)
-        {
-            menu.ShowAt(anchor, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
-        }
-        else
-        {
-            menu.ShowAt(anchor);
-        }
+        ShowSceneMenu(
+            SceneKind.MusicPage,
+            menu,
+            anchor,
+            position,
+            registerActions: () => RegisterSongSceneActions(song, includeLocation: true),
+            state: node => SongSceneState(node, song));
         return true;
-    }
-
-    private void AddSongActions(IList<MenuFlyoutItemBase> items, SongActionTarget song, bool includeLocation)
-    {
-        var lang = AppContext.AppLang;
-        void Add(string id, string caption, Func<Task> action, bool enabled = true)
-        {
-            var item = new MenuFlyoutItem { Text = caption, IsEnabled = enabled };
-            AutomationProperties.SetAutomationId(item, id);
-            item.Click += (_, _) => RunSongActionAsync(action).FireAndForget(OnException);
-            items.Add(item);
-        }
-
-        var local = song.LocalSong is not null;
-        Add("SongSearchLyrics", lang.MusicLyricSearch, () => SearchOnlineSongAsync(song, MusicLookupKind.Lyrics));
-        Add("SongSearchInfo", lang.MusicLookupMetadata, () => SearchOnlineSongAsync(song, MusicLookupKind.Metadata));
-        Add("SongRecognize", lang.MusicRecognitionTitle, () => RecognizeSongAsync(song), local);
-        Add("SongTranscribeLyrics", lang.LyricTranscriptionTitle,
-            () => TranscribeSongLyricsAsync(song, fromPlayback: includeLocation), local && MediaKinds.IsAudio(song.Path));
-        Add("SongDownloadLyrics", lang.MusicLyricDownload, () => SearchSongLyricsAsync(song, download: true), local);
-        Add("SongRestoreLocal", lang.MusicLookupRestoreLocal, () => RestoreSongLyricSourceAsync(song), local);
-        Add("SongImportLyrics", lang.MusicLyricImport, () => ImportSongLyricsAsync(song), local);
-        Add("SongEditLyrics", lang.MusicLyricEdit, () => EditSongLyricsAsync(song), local);
-        Add("SongEditInfo", lang.TagEditDialogTitle, () => EditSongInfoAsync(song.Path), local);
-        Add("SongSyncLyrics", lang.MusicLyricSync, () => SyncSongLyricsAsync(song), local);
-        if (includeLocation)
-        {
-            Add("SongOpenFolder", lang.TagEditOpenLocation, () => FileLauncher.ShellLaunchFileAsync(song.Path).AsTask(), local);
-        }
-    }
-
-    private void UpdateLibrarySongActions(MenuFlyout menu, LibraryEntry entry)
-    {
-        var old = menu.Items.OfType<MenuFlyoutSubItem>().FirstOrDefault(item => item.Tag is "song-actions");
-        if (old is not null)
-        {
-            menu.Items.Remove(old);
-        }
-        if (entry.IsMissing || !MediaKinds.IsAudio(entry.Path))
-        {
-            return;
-        }
-
-        var target = new SongActionTarget(
-            entry.Path, entry.Title, entry.Artist, entry.Album, entry.Duration?.TotalSeconds ?? 0,
-            SongLyricTrack.Open(entry.Path));
-        var songActions = new MenuFlyoutSubItem { Tag = "song-actions", Text = AppContext.AppLang.MusicSongActions };
-        AddSongActions(songActions.Items, target, includeLocation: false);
-        menu.Items.Add(songActions);
     }
 
     private async Task RunSongActionAsync(Func<Task> action)

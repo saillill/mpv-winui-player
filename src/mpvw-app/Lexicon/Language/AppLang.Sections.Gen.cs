@@ -19,7 +19,7 @@ namespace mpv_winui.Lexicon.Language
         public string SectionGenClipboard { get; set; } = "剪贴板";
         public string SectionDescGenClipboard { get; set; } = "剪贴板后端与剪贴板监听";
         public string SectionGenColourHdr { get; set; } = "色彩与 HDR 选项";
-        public string SectionDescGenColourHdr { get; set; } = "色彩管理、色调映射等全部选项";
+        public string SectionDescGenColourHdr { get; set; } = "HDR 输出、色彩管理与色调映射";
         public string SectionGenColourManagement { get; set; } = "色彩管理";
         public string SectionDescGenColourManagement { get; set; } = "SDR 调整、ICC 与抖动";
         public string SectionGenConfigProfile { get; set; } = "配置与 profile";
@@ -75,7 +75,7 @@ namespace mpv_winui.Lexicon.Language
         public string SectionGenVideoDecode { get; set; } = "硬件解码";
         public string SectionDescGenVideoDecode { get; set; } = "解码器选择、硬件加速方式与解码线程";
         public string SectionGenVideoOutput { get; set; } = "视频输出与着色器";
-        public string SectionDescGenVideoOutput { get; set; } = "画面通过哪个后端输出、如何合成，以及 GPU 着色器的加载与缓存";
+        public string SectionDescGenVideoOutput { get; set; } = "显示后端与合成方式";
         public string SectionGenVideoProcess { get; set; } = "图像处理";
         public string SectionDescGenVideoProcess { get; set; } = "反交错、旋转、裁剪、插帧、几何与同步";
         public string SectionGenVideoScale { get; set; } = "缩放与抖动";

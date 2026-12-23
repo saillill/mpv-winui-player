@@ -181,6 +181,30 @@
                 <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
+            <Style
+                x:Key="MpvTransportProgressSliderStyle"
+                BasedOn="{StaticResource DefaultSliderStyle}"
+                TargetType="Slider">
+                <Setter Property="Background" Value="{ThemeResource MpvTransportTrackBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource MpvTransportProgressBrush}" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style
+                x:Key="MpvTransportTimeButtonStyle"
+                TargetType="Button">
+                <Setter Property="Width" Value="64" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+            </Style>
             <!-- Accent tint for the PiP subtitle toggle's active glyph. -->
             <SolidColorBrush x:Key="PiPSubtitleActiveBrush" Color="{ThemeResource SystemAccentColor}" />
         </Grid.Resources>
@@ -248,7 +272,8 @@
             <Grid
                 x:Name="TimeTextGrid"
                 Grid.Row="1"
-                Grid.Column="1"
+                Grid.Column="0"
+                Grid.ColumnSpan="3"
                 Height="32"
                 Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
@@ -259,72 +284,94 @@
                 <TextBlock
                     x:Name="TimeElapsedElement"
                     Grid.Column="0"
-                    MinWidth="44"
+                    Width="64"
                     Margin="8,0,4,0"
                     VerticalAlignment="Center"
                     FontSize="{StaticResource MpvTransportTimeFontSize}"
                     Text="00:00"
-                    TextAlignment="Center" />
-                <Grid Grid.Column="1">
+                    TextAlignment="Center"
+                    Typography.NumeralAlignment="Tabular" />
+                <Grid
+                    Grid.Column="1"
+                    Height="32"
+                    VerticalAlignment="Center">
                     <Slider
                         x:Name="ProgressSlider"
                         MinWidth="80"
+                        MinHeight="32"
                         VerticalAlignment="Center"
                         IsThumbToolTipEnabled="False"
+                        Style="{StaticResource MpvTransportProgressSliderStyle}"
                         AutomationProperties.Name="Playback controls" />
-                    <Canvas
-                        x:Name="AbLoopMarksCanvas"
-                        Margin="7,0"
-                        IsHitTestVisible="False">
-                        <Border
-                            x:Name="AbLoopMarkA"
-                            Width="3"
-                            Height="14"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            Background="#FFFF8C00"
-                            CornerRadius="1"
-                            Visibility="Collapsed" />
-                        <Border
-                            x:Name="AbLoopMarkB"
-                            Width="3"
-                            Height="14"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            Background="#FF00BFFF"
-                            CornerRadius="1"
-                            Visibility="Collapsed" />
-                    </Canvas>
                     <Canvas
                         x:Name="ChapterMarksCanvas"
                         Margin="7,0"
                         IsHitTestVisible="False" />
                     <ProgressBar
                         x:Name="BufferingProgressBar"
-                        Height="4"
-                        Margin="0,0,0,0"
+                        Height="3"
+                        Margin="7,0"
                         VerticalAlignment="Center"
-                        Foreground="{ThemeResource SystemAccentColorLight2}"
+                        Foreground="{ThemeResource MpvTransportBufferBrush}"
                         IsHitTestVisible="False"
                         IsIndeterminate="True"
                         ShowPaused="True"
                         Visibility="Collapsed" />
+                    <Canvas
+                        x:Name="AbLoopMarksCanvas"
+                        Margin="7,0"
+                        IsHitTestVisible="False">
+                        <Border
+                            x:Name="AbLoopMarkA"
+                            Width="18"
+                            Height="18"
+                            Background="{ThemeResource MpvAbLoopMarkABrush}"
+                            CornerRadius="9"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="10"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource MpvAbLoopMarkTextBrush}"
+                                Text="A" />
+                        </Border>
+                        <Border
+                            x:Name="AbLoopMarkB"
+                            Width="18"
+                            Height="18"
+                            Background="{ThemeResource MpvAbLoopMarkBBrush}"
+                            CornerRadius="9"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="10"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource MpvAbLoopMarkTextBrush}"
+                                Text="B" />
+                        </Border>
+                    </Canvas>
                 </Grid>
-                <TextBlock
-                    x:Name="TimeRemainingElement"
+                <Button
+                    x:Name="TimeRemainingButton"
                     Grid.Column="2"
-                    MinWidth="44"
                     Margin="4,0,8,0"
-                    VerticalAlignment="Center"
-                    FontSize="{StaticResource MpvTransportTimeFontSize}"
-                    PointerPressed="TimeRemainingElement_PointerPressed"
-                    Text="00:00"
-                    TextAlignment="Center" />
+                    Click="TimeRemainingElement_Click"
+                    Style="{StaticResource MpvTransportTimeButtonStyle}">
+                    <TextBlock
+                        x:Name="TimeRemainingElement"
+                        FontSize="{StaticResource MpvTransportTimeFontSize}"
+                        Text="00:00"
+                        TextAlignment="Center"
+                        Typography.NumeralAlignment="Tabular" />
+                </Button>
             </Grid>
             <Grid
                 x:Name="MediaControlsCommandBar"
                 Grid.Row="2"
-                Grid.Column="1"
+                Grid.Column="0"
+                Grid.ColumnSpan="3"
                 Height="{StaticResource MpvTransportBarHeight}"
                 HorizontalAlignment="Stretch">
                 <Grid.Resources>
@@ -407,51 +454,13 @@
                         x:Name="PlayPauseButton"
                         Style="{StaticResource MpvTransportPlayButtonStyle}"
                         AutomationProperties.Name="Play">
-                        <!-- The one control in the bar that Microsoft draws as a
-                             ringed circle, and the only shape here that is not
-                             an icon.
-
-                             The ring is a Shape rather than part of the glyph
-                             because this button's circle is the brand gradient
-                             (MpvTransportPlayRingBrush), sampled from the
-                             official artwork. Fluent System Icons does now ship
-                             play_circle and pause_circle, but each is a
-                             self-contained monochrome circle: adopting one would
-                             replace the gradient ring with a flat circle and
-                             drop a designed element, so the ring stays and only
-                             the ink inside it swaps.
-
-                             Content rather than Icon: AppBarButton.Icon takes a
-                             single IconElement, and this is a ring plus a glyph.
-                             The control stays an AppBarButton because the
-                             control-bar layout engine moves it between the three
-                             CommandBars as an ICommandBarElement.
-
-                             Both glyphs are present and toggled by visibility
-                             rather than by rewriting Data in a visual state. A
-                             VisualState setter can set Visibility directly;
-                             setting Data would depend on the setter's string
-                             value being run through the geometry type converter,
-                             which is a thing to find out at run time rather than
-                             at build time.
-
-                             No background brushes are overridden here, unlike
-                             the other transport buttons: this button has no fill
-                             of its own, so forcing the on-accent foreground
-                             would paint a white glyph on a transparent button -
-                             invisible in the light theme.
-
-                             The AppBar metrics below are LOCAL to this button
-                             and are the whole reason the ring is the size it
-                             says it is. The framework template wraps content in
-                             a Viewbox of Height=AppBarButtonContentHeight (20,
-                             set per CommandBar for the icon buttons); with that
-                             in scope a 50-DIP ring renders at 20 DIP - and at
-                             16 before the metric was raised, which is exactly
-                             what "the play button is not enlarged per the
-                             official" was measuring. 50 + 3 + 3 = 56 = the
-                             button's own height, so nothing is clipped and
-                             nothing is scaled. -->
+                        <!-- Primary transport key: keeps the 56 DIP AppBarButton,
+                             the circular 50 DIP gradient ring and the framework
+                             hover/pressed/focus styling. The ring is button chrome,
+                             not an icon. Play and pause are the Windows system
+                             PlaySolid (F5B0) and PauseBold (F8AE) glyphs from
+                             SymbolThemeFontFamily; PauseState swaps the two
+                             FontIcons by visibility exactly as before. -->
                         <AppBarButton.Resources>
                             <x:Double x:Key="AppBarButtonContentHeight">50</x:Double>
                             <Thickness x:Key="AppBarButtonContentViewboxCollapsedMargin">3</Thickness>
@@ -459,45 +468,25 @@
                             <Thickness x:Key="AppBarButtonInnerBorderMargin">0</Thickness>
                         </AppBarButton.Resources>
                         <AppBarButton.Content>
-                            <!-- Proportions measured off the official bar at
-                                 175% scaling, as fractions of its 50.5 DIP
-                                 outside diameter: stroke 8%, triangle ink
-                                 36% x 39%. On a 50 ring that is a 4 stroke and
-                                 an 18 x 20 ink.
-
-                                 The two Viewboxes are 27 because PathIcon draws
-                                 its geometry at native size and the source
-                                 glyphs are drawn in a 24-unit box: 27 scales
-                                 the play triangle's 15.7-unit ink to 17.7 DIP
-                                 (35% of 50) and its 18-unit height to 20.3
-                                 (41%). Both are the official's own numbers. -->
                             <Grid Width="50" Height="50">
                                 <Ellipse
                                     Stroke="{ThemeResource MpvTransportPlayRingBrush}"
                                     StrokeThickness="4" />
-                                <Viewbox
-                                    Width="27"
-                                    Height="27"
+                                <FontIcon
+                                    x:Name="PlayGlyph"
+                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                    FontSize="24"
                                     HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                                    <PathIcon
-                                        x:Name="PlayGlyph"
-                                        Width="24"
-                                        Height="24"
-                                        Data="F1 M5 5.27368C5 3.56682 6.82609 2.48151 8.32538 3.2973L20.687 10.0235C22.2531 10.8756 22.2531 13.124 20.687 13.9762L8.32538 20.7024C6.82609 21.5181 5 20.4328 5 18.726V5.27368Z" />
-                                </Viewbox>
-                                <Viewbox
-                                    Width="27"
-                                    Height="27"
+                                    VerticalAlignment="Center"
+                                    Glyph="&#xF5B0;" />
+                                <FontIcon
+                                    x:Name="PauseGlyph"
+                                    FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                    FontSize="24"
                                     HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                                    <PathIcon
-                                        x:Name="PauseGlyph"
-                                        Width="24"
-                                        Height="24"
-                                        Data="F1 M5.74609 3C4.7796 3 3.99609 3.7835 3.99609 4.75V19.25C3.99609 20.2165 4.7796 21 5.74609 21H9.24609C10.2126 21 10.9961 20.2165 10.9961 19.25V4.75C10.9961 3.7835 10.2126 3 9.24609 3H5.74609ZM14.7461 3C13.7796 3 12.9961 3.7835 12.9961 4.75V19.25C12.9961 20.2165 13.7796 21 14.7461 21H18.2461C19.2126 21 19.9961 20.2165 19.9961 19.25V4.75C19.9961 3.7835 19.2126 3 18.2461 3H14.7461Z"
-                                        Visibility="Collapsed" />
-                                </Viewbox>
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed"
+                                    Glyph="&#xF8AE;" />
                             </Grid>
                         </AppBarButton.Content>
                     </AppBarButton>
@@ -509,8 +498,8 @@
                         Visibility="Collapsed">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF629;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE892;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -521,8 +510,8 @@
                         Visibility="Collapsed">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF56A;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE893;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -533,8 +522,8 @@
                         Visibility="Visible">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xEAFC;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xED3C;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -545,8 +534,8 @@
                         Visibility="Visible">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xEB01;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xEB9D;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -558,9 +547,9 @@
                         <AppBarButton.Icon>
                             <FontIcon
                                 x:Name="ShuffleSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
                                 FontSize="{StaticResource MpvTransportIconSize}"
-                                Glyph="&#xEF37;" />
+                                Glyph="&#xE8B1;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -572,8 +561,8 @@
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
                                 x:Name="RepeatSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF172;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE8EE;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -586,8 +575,8 @@
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
                                 x:Name="AbLoopSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xE0AF;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xEF3B;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -599,8 +588,8 @@
                         Visibility="Visible">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF6AA;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE713;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -754,7 +743,7 @@
                                     Background="{ThemeResource MpvMusicArtworkFallbackBrush}"
                                     CornerRadius="4">
                                     <Grid>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             x:Name="PlayingPeekFallbackIcon"
                                             FontSize="{StaticResource MpvTransportIconSize}"
                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -845,8 +834,8 @@
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
                                 x:Name="AudioMuteSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xEB43;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE994;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -891,8 +880,8 @@
 
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF831;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xEC4A;" />
                         </AppBarButton.Icon>
 
                         <AppBarButton.Flyout>
@@ -949,8 +938,8 @@
                         Visibility="Visible">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF340;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE9E9;" />
                         </AppBarButton.Icon>
                         <AppBarButton.Flyout>
                             <Flyout
@@ -994,8 +983,8 @@
                         Visibility="Visible">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF827;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE916;" />
                         </AppBarButton.Icon>
                         <AppBarButton.Flyout>
                             <Flyout
@@ -1041,8 +1030,8 @@
                         AutomationProperties.Name="Tracks">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xEBCD;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xED1E;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -1053,8 +1042,8 @@
                         Visibility="Visible">
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xEE8D;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE799;" />
                         </AppBarButton.Icon>
                         <AppBarButton.Flyout>
                             <MenuFlyout
@@ -1072,9 +1061,9 @@
                         <AppBarToggleButton.Icon>
                             <FontIcon
                                 x:Name="PiPSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
                                 FontSize="{StaticResource MpvTransportIconSize}"
-                                Glyph="&#xF5FE;" />
+                                Glyph="&#xEE49;" />
                         </AppBarToggleButton.Icon>
                     </AppBarToggleButton>
 
@@ -1084,7 +1073,10 @@
                         AutomationProperties.Name="Audio mini player"
                         Visibility="Collapsed">
                         <AppBarToggleButton.Icon>
-                            <SymbolIcon Symbol="Audio" />
+                            <FontIcon
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="{StaticResource MpvTransportIconSize}"
+                                Glyph="&#xE8D6;" />
                         </AppBarToggleButton.Icon>
                     </AppBarToggleButton>
 
@@ -1094,7 +1086,13 @@
                         Visibility="Collapsed"
                         Click="OnMusicQueueClick">
                         <AppBarButton.Icon>
-                            <PathIcon x:Name="MusicQueueIcon" />
+                            <!-- Playback queue: Windows system Segoe Fluent Icons
+                                 BulletedList U+E8FD via SymbolThemeFontFamily. -->
+                            <FontIcon
+                                x:Name="MusicQueueIcon"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="{StaticResource MpvTransportIconSize}"
+                                Glyph="&#xE8FD;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -1106,9 +1104,9 @@
                         Click="OnMusicLyricsClick">
                         <AppBarToggleButton.Icon>
                             <FontIcon
-                                FontFamily="{StaticResource MpvIconFontFamily}"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
                                 FontSize="{StaticResource MpvTransportIconSize}"
-                                Glyph="&#xF6EC;" />
+                                Glyph="&#xED1F;" />
                         </AppBarToggleButton.Icon>
                     </AppBarToggleButton>
 
@@ -1118,10 +1116,17 @@
                         AutomationProperties.Name="Full Window"
                         Visibility="Collapsed">
                         <AppBarButton.Icon>
+                            <!-- The AppBarButton Viewbox scales smaller fonts back up.
+                                 Scale the painted symbol inside the normal slot instead. -->
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
                                 x:Name="FullWindowSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xF160;" />
+                                RenderTransformOrigin="0.5,0.5"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE922;">
+                                <FontIcon.RenderTransform>
+                                    <ScaleTransform ScaleX="0.85" ScaleY="0.85" />
+                                </FontIcon.RenderTransform>
+                            </FontIcon>
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -1132,8 +1137,8 @@
                         <AppBarButton.Icon>
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
                                 x:Name="FullScreenSymbol"
-                                FontFamily="{StaticResource MpvIconFontFamily}"
-                                Glyph="&#xE685;" />
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                Glyph="&#xE740;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
 
@@ -1142,11 +1147,8 @@
                         Style="{StaticResource AppBarButtonStyle}"
                         Visibility="Collapsed">
                         <AppBarButton.Icon>
-                            <!-- Segoe Fluent Icons E712 is the horizontal
-                                 three-dot "More". The FluentSystemIcons face the
-                                 rest of this bar uses has no such glyph at the
-                                 codepoint that was here, so the button rendered
-                                 as an unrelated shape. -->
+                            <!-- More: Windows system Segoe Fluent Icons More U+E712
+                                 through SymbolThemeFontFamily, shared by the entire bar. -->
                             <FontIcon FontSize="{StaticResource MpvTransportIconSize}"
                                 FontFamily="{StaticResource SymbolThemeFontFamily}"
                                 Glyph="&#xE712;" />
@@ -1239,22 +1241,22 @@
                 <VisualState x:Name="VolumeState" />
                 <VisualState x:Name="MuteState">
                     <VisualState.Setters>
-                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xEB4B;" />
+                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xE74F;" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="VolumeState0">
                     <VisualState.Setters>
-                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xF6F9;" />
+                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xE992;" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="VolumeState1">
                     <VisualState.Setters>
-                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xF6FB;" />
+                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xE993;" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="VolumeState2">
                     <VisualState.Setters>
-                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xEB43;" />
+                        <Setter Target="AudioMuteSymbol.Glyph" Value="&#xE994;" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -1263,7 +1265,7 @@
                 <VisualState x:Name="NonFullScreenState" />
                 <VisualState x:Name="FullScreenState">
                     <VisualState.Setters>
-                        <Setter Target="FullScreenSymbol.Glyph" Value="&#xE688;" />
+                        <Setter Target="FullScreenSymbol.Glyph" Value="&#xE73F;" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -1272,7 +1274,7 @@
                 <VisualState x:Name="NonFullWindowState" />
                 <VisualState x:Name="FullWindowState">
                     <VisualState.Setters>
-                        <Setter Target="FullWindowSymbol.Glyph" Value="&#xF166;" />
+                        <Setter Target="FullWindowSymbol.Glyph" Value="&#xE923;" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -1280,22 +1282,22 @@
             <VisualStateGroup x:Name="PlaybackModeStates">
                 <VisualState x:Name="ModeNoRepeat">
                     <VisualState.Setters>
-                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xF175;" />
+                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xF5E7;" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="ModeSequence">
                     <VisualState.Setters>
-                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xF172;" />
+                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xE8EE;" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="ModeRepeatOne">
                     <VisualState.Setters>
-                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xEF34;" />
+                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xE8ED;" />
                     </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="ModeShuffle">
                     <VisualState.Setters>
-                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xEF37;" />
+                        <Setter Target="ShuffleSymbol.Glyph" Value="&#xE8B1;" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>

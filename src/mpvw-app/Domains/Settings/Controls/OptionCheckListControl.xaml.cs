@@ -26,7 +26,12 @@ public sealed partial class OptionCheckListControl : OptionControlBase
         ToolTipService.SetToolTip(CardExpander, newValue.Label);
         HeaderIcon.Glyph = newValue.Key is "VideoLibraryFolders" or "MusicLibraryFolders" ? "\uE8B7" : "\uE8E5";
         CardExpander.Header = newValue.Label;
-        CardExpander.Description = newValue.CardDescription ?? string.Empty;
+        var folders = newValue.Key is "VideoLibraryFolders" or "MusicLibraryFolders";
+        CardExpander.Description = folders ? string.Empty : newValue.CardDescription ?? string.Empty;
+        if (folders)
+            CardExpander.Content = BuildAddFolderButton(newValue);
+        else
+            CardExpander.ClearValue(CommunityToolkit.WinUI.Controls.SettingsExpander.ContentProperty);
         ApplyButton.Content = newValue.CheckApplyLabel ?? mpv_winui.AppContext.AppLang.Apply;
         ApplyButton.Visibility = newValue.CheckApplyHandler is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateStatus();
@@ -124,6 +129,53 @@ public sealed partial class OptionCheckListControl : OptionControlBase
             groupWrap.Items.Add(box);
             _boxes.Add(box);
         }
+    }
+
+    private Button BuildAddFolderButton(Option option)
+    {
+        var label = AppContext.AppLang.LibraryAddFolder;
+        var button = new Button { Content = label };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{option.Label} · {label}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, $"Add_{option.Key}");
+        ToolTipService.SetToolTip(button, label);
+        button.Click += async (_, _) =>
+        {
+            button.IsEnabled = false;
+            try
+            {
+                var owner = SettingsWindow.Instance?.AppWindow.Id ?? App.Window!.AppWindow.Id;
+                var picker = new Microsoft.Windows.Storage.Pickers.FolderPicker(owner);
+                var folder = await picker.PickSingleFolderAsync();
+                if (folder?.Path is not { Length: > 0 } path || !IsLoaded || Setting != option || !option.IsEnabled)
+                {
+                    return;
+                }
+
+                var before = option.Getter?.Invoke() as string;
+                AppContext.AppSetting.AddLibraryFolder(option.Key == "MusicLibraryFolders", path);
+                var after = option.Getter?.Invoke() as string;
+                if (!string.Equals(before, after, StringComparison.Ordinal))
+                {
+                    AppContext.NotifySettingChanged(option.Key, after ?? string.Empty);
+                }
+                UpdateStatus();
+                BuildCheckList();
+                CardExpander.IsExpanded = true;
+            }
+            catch (Exception ex)
+            {
+                AppContext.AppLogger.Error(ex, "Failed to add library folder");
+                StatusText.Text = AppContext.AppLang.LibraryFolderAddFailed;
+                StatusText.Foreground = ThemeResource.Brush(StatusText, "SystemFillColorCriticalBrush");
+                StatusText.Visibility = Visibility.Visible;
+                CardExpander.IsExpanded = true;
+            }
+            finally
+            {
+                button.IsEnabled = true;
+            }
+        };
+        return button;
     }
 
     private void BuildFolderList(IList<OptionCheckItem> items)

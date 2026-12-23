@@ -11,6 +11,10 @@ public sealed partial class QuickControlPanel
     {
         var lang = AppContext.AppLang;
 
+        if (MediaPlayer?.GetAudioTracks() is { Count: > 0 } tracks)
+            BuildPanelMusicTracks(root, tracks);
+        FooterRow.Text = lang.QuickDevice;
+
         var device = ChoiceOption("audio-device", "auto", isAdvanced: true);
         _panelAudioDeviceBox = PanelAudioDeviceSelector(device);
 
@@ -29,10 +33,11 @@ public sealed partial class QuickControlPanel
             10,
             0.1);
         root.Children.Add(PanelGroup(
+            lang.SettingsGroupAudioOutput,
             PanelSection(FieldLabel(lang.SettingsAudioDevice, device.IsMpvConfManaged()), _panelAudioDeviceBox),
             channelsSection,
             delaySection));
-        root.Children.Add(PanelEqualizerGroup());
+        root.Children.Add(PanelExpander(lang.PanelEqualizer, PanelEqualizerCard()));
     }
 
 }

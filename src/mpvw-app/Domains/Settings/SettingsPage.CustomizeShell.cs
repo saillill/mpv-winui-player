@@ -24,14 +24,32 @@ public sealed partial class SettingsPage
     /// <summary>Draft/undo stack for the customize session.</summary>
     private readonly LayoutDraft _draft = new();
 
+    /// <summary>Re-entry gate shared by toggle, Esc, exit button and window close.</summary>
+    private readonly CustomizeExitFlow _exitFlow = new();
+
     /// <summary>Whether the folder-tree sidebar is collapsed to its arrow rail.</summary>
     private bool _sidebarCollapsed;
 
     /// <summary>
-    /// The layout as it was when the mode opened. "Discard" restores this, and
-    /// the same snapshot decides whether leaving needs a confirmation.
+    /// True after a live write failed. The draft is still in memory, so the
+    /// exit paths must keep the session alive and let the user retry.
     /// </summary>
-    private SettingsLayout? _sessionBaseline;
+    private bool _customizeSaveFailed;
+
+    /// <summary>One customize edit dialog at a time, so close/Esc cannot stack another.</summary>
+    private bool _customizeDialogOpen;
+
+    /// <summary>Add-category menu is transient; Esc should dismiss it before leaving the mode.</summary>
+    private bool _customizeAddMenuOpen;
+    private MenuFlyout? _addCategoryFlyout;
+
+    /// <summary>Tree-node action menus currently open; Esc only dismisses them.</summary>
+    private int _openTreeNodeMenus;
+
+    /// <summary>True while a card or folder-heading flyout in the customize list is open.</summary>
+    private bool _optionListMenuOpen;
+
+    private bool HasPendingCustomizeState => _draft.IsDirty || _customizeSaveFailed;
 
     /// <summary>What the footer status line is currently reporting.</summary>
     private enum CustomizeStatus
@@ -48,8 +66,9 @@ public sealed partial class SettingsPage
     /// </summary>
     private void BeginCustomizeSession()
     {
+        _customizeSaveFailed = false;
+        _exitFlow.Reset();
         _draft.Begin(_layout);
-        _sessionBaseline = SettingsLayoutStore.Load();
         BrowseActions.Visibility = Visibility.Collapsed;
         CustomizeActions.Visibility = Visibility.Visible;
         UpdateCustomizeFooter();
@@ -58,7 +77,20 @@ public sealed partial class SettingsPage
     /// <summary>Closes the session and returns the footer to the browsing actions.</summary>
     private void EndCustomizeSession()
     {
-        _sessionBaseline = null;
+        _draft.Reset();
+        _exitFlow.Reset();
+        _customizeSaveFailed = false;
+        _customizeDialogOpen = false;
+        _customizeAddMenuOpen = false;
+        _addCategoryFlyout?.Hide();
+        _addCategoryFlyout = null;
+        // Tree selection is session-local context. Leaving it behind makes the
+        // next customize entry resolve CurrentCategoryKey from the stale tree
+        // node while it rebuilds navigation, which changes the selected browse
+        // category and makes the clean exit land somewhere else.
+        FolderTree.SelectedNode = null;
+        _treeSelectedKey = null;
+        _treeSelectedIsSection = false;
         BrowseActions.Visibility = Visibility.Visible;
         CustomizeActions.Visibility = Visibility.Collapsed;
         SaveStatusText.Text = string.Empty;
@@ -131,6 +163,49 @@ public sealed partial class SettingsPage
                 : "SystemFillColorSuccessBrush"];
     }
 
+    /// <summary>Reports a failed layout write in the customize footer until a retry succeeds.</summary>
+    private void ShowCustomizeSaveFailed()
+    {
+        SaveStatusText.Text = AppContext.AppLang.CustomizeSaveFailedNotice;
+        SaveStatusText.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            "SystemFillColorCriticalBrush"];
+    }
+
+    /// <summary>Keeps a save failure visible across rebuilds without dropping the draft.</summary>
+    private void RefreshCustomizeStatus()
+    {
+        if (_customizeSaveFailed)
+        {
+            ShowCustomizeSaveFailed();
+            return;
+        }
+
+        ShowCustomizeStatus(_draft.IsDirty ? CustomizeStatus.Dirty : CustomizeStatus.None);
+    }
+
+    /// <summary>
+    /// One guarded entry point for every customize edit dialog. A second
+    /// dialog (or an exit prompt) while one is active is ignored rather than
+    /// calling ContentDialog.ShowAsync twice and throwing.
+    /// </summary>
+    private async Task<ContentDialogResult> ShowCustomizeDialogAsync(ContentDialog dialog)
+    {
+        if (_customizeDialogOpen || _exitFlow.IsBusy)
+        {
+            return ContentDialogResult.None;
+        }
+
+        _customizeDialogOpen = true;
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            _customizeDialogOpen = false;
+        }
+    }
+
     // ===== footer actions =====
 
     /// <summary>
@@ -157,38 +232,54 @@ public sealed partial class SettingsPage
 
     private void CustomizeUndo_Click(object sender, RoutedEventArgs e)
     {
+        if (_exitFlow.IsBusy)
+        {
+            return;
+        }
+
         if (!_draft.Undo(_layout))
         {
             return;
         }
 
-        SaveLayout();
+        var saved = SaveLayout();
         RefreshCustomizeSurface();
         UpdateCustomizeFooter();
-        ShowCustomizeStatus(_draft.IsDirty ? CustomizeStatus.Dirty : CustomizeStatus.None);
+        if (saved)
+        {
+            ShowCustomizeStatus(_draft.IsDirty ? CustomizeStatus.Dirty : CustomizeStatus.None);
+        }
     }
 
     private void CustomizeRedo_Click(object sender, RoutedEventArgs e)
     {
+        if (_exitFlow.IsBusy)
+        {
+            return;
+        }
+
         if (!_draft.Redo(_layout))
         {
             return;
         }
 
-        SaveLayout();
+        var saved = SaveLayout();
         RefreshCustomizeSurface();
         UpdateCustomizeFooter();
-        ShowCustomizeStatus(_draft.IsDirty ? CustomizeStatus.Dirty : CustomizeStatus.None);
+        if (saved)
+        {
+            ShowCustomizeStatus(_draft.IsDirty ? CustomizeStatus.Dirty : CustomizeStatus.None);
+        }
     }
 
     private void CustomizeApply_Click(object sender, RoutedEventArgs e)
     {
-        SaveLayout();
-        _draft.AcceptBaseline();
-        _sessionBaseline = SettingsLayoutStore.Load();
-        UpdateCustomizeFooter();
-        ShowCustomizeStatus(CustomizeStatus.Applied);
-        ExitCustomizeMode();
+        if (!_exitFlow.BeginDirectApply(_customizeMode))
+        {
+            return;
+        }
+
+        ApplyCustomizeExit();
     }
 
     /// <summary>
@@ -203,41 +294,229 @@ public sealed partial class SettingsPage
     /// </summary>
     private async void CustomizeExit_Click(object sender, RoutedEventArgs e)
     {
-        if (_draft.IsDirty)
+        if (!_customizeMode || _customizeDialogOpen)
         {
-            var lang = AppContext.AppLang;
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Title = lang.CustomizeExitTitle,
-                Content = new TextBlock { Text = lang.CustomizeExitBody, TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = lang.CustomizeExitApply,
-                SecondaryButtonText = lang.CustomizeExitDiscard,
-                CloseButtonText = lang.Cancel,
-                DefaultButton = ContentDialogButton.Primary,
-            };
-
-            var result = await dialog.ShowAsync();
-            if (result == ContentDialogResult.Primary)
-            {
-                SaveLayout();
-                _draft.AcceptBaseline();
-            }
-            else if (result == ContentDialogResult.Secondary)
-            {
-                // Discard rewrites the whole layout, so the surface is redrawn
-                // the same way an undo is.
-                _draft.Discard(_layout);
-                SaveLayout();
-                RefreshCustomizeSurface();
-            }
-            else
-            {
-                return;
-            }
+            return;
         }
 
+        await RequestCustomizeExitAsync(CustomizeExitTrigger.ExitButton);
+    }
+
+    /// <summary>
+    /// The one exit path for toggle, footer exit, Esc and window close.
+    /// Clean drafts leave without a prompt; dirty drafts get the native
+    /// Apply / Discard / Cancel dialog. Persistence failures keep the session
+    /// alive and retryable instead of tearing down the draft.
+    /// </summary>
+    private async Task RequestCustomizeExitAsync(CustomizeExitTrigger trigger)
+    {
+        if (!_customizeMode || _customizeDialogOpen)
+        {
+            return;
+        }
+
+        var decision = _exitFlow.Request(trigger, active: true, dirty: HasPendingCustomizeState);
+        if (decision == CustomizeExitDecision.ExitImmediately)
+        {
+            CompleteCustomizeExit();
+            return;
+        }
+
+        if (decision == CustomizeExitDecision.Prompt)
+        {
+            await ShowExitPromptAsync();
+        }
+    }
+
+    private async Task ShowExitPromptAsync()
+    {
+        var lang = AppContext.AppLang;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = lang.CustomizeExitTitle,
+            Content = new TextBlock { Text = lang.CustomizeExitBody, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = lang.CustomizeExitApply,
+            SecondaryButtonText = lang.CustomizeExitDiscard,
+            CloseButtonText = lang.Cancel,
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        CustomizePromptResult result;
+        try
+        {
+            result = (await dialog.ShowAsync()) switch
+            {
+                ContentDialogResult.Primary => CustomizePromptResult.Apply,
+                ContentDialogResult.Secondary => CustomizePromptResult.Discard,
+                _ => CustomizePromptResult.Cancel,
+            };
+        }
+        catch (Exception ex)
+        {
+            AppContext.AppLogger.Error(ex, "settings customize exit dialog failed");
+            result = CustomizePromptResult.Cancel;
+        }
+
+        switch (_exitFlow.CompletePrompt(result))
+        {
+            case CustomizeExitCommit.Apply:
+                ApplyCustomizeExit();
+                break;
+            case CustomizeExitCommit.Discard:
+                DiscardCustomizeExit();
+                break;
+        }
+    }
+
+    private void ApplyCustomizeExit()
+    {
+        if (HasPendingCustomizeState)
+        {
+            if (!SaveLayout())
+            {
+                _exitFlow.CommitFailed();
+                return;
+            }
+
+            _draft.AcceptBaseline();
+        }
+
+        CompleteCustomizeExit();
+    }
+
+    private void DiscardCustomizeExit()
+    {
+        var baseline = _draft.CreateBaselineCopy();
+        string? error = null;
+        if (baseline is null || !SettingsLayoutStore.TrySave(baseline, out error))
+        {
+            _customizeSaveFailed = true;
+            AppContext.AppLogger.Warn(
+                "settings customize discard could not be saved: {0}",
+                baseline is null ? "no session baseline" : error ?? "unknown error");
+            _exitFlow.CommitFailed();
+            ShowCustomizeSaveFailed();
+            return;
+        }
+
+        LayoutDraft.CopyInto(_layout, baseline);
+        _customizeSaveFailed = false;
+        CompleteCustomizeExit();
+    }
+
+    private void CompleteCustomizeExit()
+    {
+        var closeWindow = _exitFlow.CommitSucceeded();
         ExitCustomizeMode();
+        if (closeWindow)
+        {
+            SettingsWindow.Instance?.CloseAfterCustomizeExit();
+        }
+    }
+
+    /// <summary>Esc leaves with the same rules; it never opts out of confirmation.</summary>
+    internal bool TryHandleEscape()
+    {
+        if (!_customizeMode || _customizeDialogOpen || _customizeAddMenuOpen)
+        {
+            return false;
+        }
+
+        // This handler is registered handledEventsToo, so it also receives the Escape
+        // that an open customize flyout has already consumed. While a menu is open
+        // that key only dismisses it; it must not also start the exit flow (a clean
+        // exit, or the save/discard/cancel prompt on a dirty or failed draft).
+        if (_openTreeNodeMenus > 0 || _optionListMenuOpen)
+        {
+            return true;
+        }
+
+        if (_exitFlow.IsBusy)
+        {
+            return true;
+        }
+
+        _ = RequestCustomizeExitAsync(CustomizeExitTrigger.Escape);
+        return true;
+    }
+
+    /// <summary>
+    /// Window close arrives before the window can disappear. Returning true
+    /// cancels this close; a dirty draft then opens the one exit prompt. A
+    /// clean draft lets the original close proceed.
+    /// </summary>
+    internal bool HandleWindowClosing()
+    {
+        if (!_customizeMode)
+        {
+            return false;
+        }
+
+        if (_customizeDialogOpen)
+        {
+            return true;
+        }
+
+        if (_exitFlow.IsBusy)
+        {
+            _exitFlow.NoteCloseRequest();
+            return true;
+        }
+
+        var decision = _exitFlow.Request(
+            CustomizeExitTrigger.WindowClose, active: true, dirty: HasPendingCustomizeState);
+        if (decision == CustomizeExitDecision.Prompt)
+        {
+            if (!DispatcherQueue.TryEnqueue(() => _ = ShowExitPromptAsync()))
+            {
+                _exitFlow.CompletePrompt(CustomizePromptResult.Cancel);
+            }
+
+            return true;
+        }
+
+        if (decision == CustomizeExitDecision.ExitImmediately)
+        {
+            _exitFlow.Reset();
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Called after the owner window has closed. Unresolved customize work
+    /// stays on this window and resumes the same exit flow: a dirty or failed
+    /// draft gets the existing prompt, and an edit dialog or prompt already on
+    /// screen is left in place. Nothing is saved, discarded or reset here.
+    /// Returns true only when this window has no customize state to hand off.
+    /// </summary>
+    internal bool PrepareForOwnerClose()
+    {
+        if (!_customizeMode)
+        {
+            return true;
+        }
+
+        if (_customizeDialogOpen)
+        {
+            return false;
+        }
+
+        if (_exitFlow.IsBusy)
+        {
+            _exitFlow.NoteCloseRequest();
+            return false;
+        }
+
+        if (!HasPendingCustomizeState)
+        {
+            return true;
+        }
+
+        _ = RequestCustomizeExitAsync(CustomizeExitTrigger.WindowClose);
+        return false;
     }
 
     /// <summary>Flips the page back to browsing and re-renders it.</summary>
@@ -256,11 +535,94 @@ public sealed partial class SettingsPage
         UpdateCustomizeToggleText();
     }
 
+    // ===== fixed pane bar (UI26) =====
+
+    /// <summary>
+    /// Below this pane width the three captioned bar buttons drop their
+    /// captions and keep their glyph, tooltip and UIA name. At the 560 DIP
+    /// window minimum with the sidebar expanded the pane is about 276 DIP
+    /// wide, so a permanently captioned row would push the title and the last
+    /// button out of the pane.
+    /// </summary>
+    private const double CustomizePaneCompactThreshold = 560;
+
+    private void CustomizePane_SizeChanged(object sender, SizeChangedEventArgs e)
+        => UpdateCustomizePaneBarLayout();
+
+    /// <summary>Swaps the pane bar between captioned and icon-only layouts.</summary>
+    private void UpdateCustomizePaneBarLayout()
+    {
+        var width = CustomizePane.ActualWidth;
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var visibility = width < CustomizePaneCompactThreshold ? Visibility.Collapsed : Visibility.Visible;
+        if (CustomizeShowHiddenText.Visibility == visibility
+            && CustomizeNewColumnText.Visibility == visibility
+            && CustomizeNewSectionText.Visibility == visibility)
+        {
+            return;
+        }
+
+        CustomizeShowHiddenText.Visibility = visibility;
+        CustomizeNewColumnText.Visibility = visibility;
+        CustomizeNewSectionText.Visibility = visibility;
+    }
+
+    private void CustomizeShowHiddenToggle_Click(object sender, RoutedEventArgs e)
+        => CustomizeOptionsControl.SetShowHidden(CustomizeShowHiddenToggle.IsChecked == true);
+
+    private void CustomizeRestoreHidden_Click(object sender, RoutedEventArgs e)
+    {
+        EditLayout(RestoreHiddenLayout, RebuildLocalizedContent);
+    }
+
+    private async void CustomizeNewColumn_Click(object sender, RoutedEventArgs e)
+        => await CreatePaneColumnInteractiveAsync();
+
+    private async void CustomizeNewSection_Click(object sender, RoutedEventArgs e)
+        => await CreateSectionInteractiveAsync();
+
+    /// <summary>
+    /// Opens a tree node's action menu from its trailing ⋯ button. The same
+    /// MenuFlyout is already the row's ContextFlyout, so right-click and the
+    /// button share one code path.
+    /// </summary>
+    /// <summary>Counts tree-node action menus that are open (trailing button or right-click).</summary>
+    private void TrackTreeNodeMenu(MenuFlyout menu)
+    {
+        menu.Opening += (_, _) => _openTreeNodeMenus++;
+        menu.Closed += (_, _) => { if (_openTreeNodeMenus > 0) _openTreeNodeMenus--; };
+    }
+
+    private void TreeNodeMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: TreeViewNode { Content: TreeViewNodeContent content } } anchor)
+        {
+            content.Edit.Menu.ShowAt(anchor);
+        }
+    }
+
     // ===== sidebar collapse =====
 
-    private void CollapseSidebar_Click(object sender, RoutedEventArgs e) => SetSidebarCollapsed(true);
+    private void CollapseSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        SetSidebarCollapsed(true);
+        // The clicked button is now collapsed. Hand keyboard focus to the
+        // control that reverses the gesture instead of letting the framework
+        // fall through to the next focusable control in the right-hand pane.
+        ExpandSidebarButton.Focus(FocusState.Programmatic);
+    }
 
-    private void ExpandSidebar_Click(object sender, RoutedEventArgs e) => SetSidebarCollapsed(false);
+    private void ExpandSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        SetSidebarCollapsed(false);
+        // The rail button disappears here too; keep focus in the revealed
+        // sidebar on its reciprocal collapse control, before the tree.
+        CollapseSidebarButton.Focus(FocusState.Programmatic);
+    }
 
     /// <summary>
     /// Collapses the tree to the arrow rail on the far left. The column keeps
@@ -310,6 +672,16 @@ public sealed partial class SettingsPage
 
         // Anchored to the button rather than opened contextually, so the menu
         // appears where the click was.
+        _addCategoryFlyout = flyout;
+        _customizeAddMenuOpen = true;
+        flyout.Closed += (_, _) =>
+        {
+            _customizeAddMenuOpen = false;
+            if (ReferenceEquals(_addCategoryFlyout, flyout))
+            {
+                _addCategoryFlyout = null;
+            }
+        };
         flyout.ShowAt(AddCategoryButton);
     }
 
@@ -352,6 +724,13 @@ public sealed partial class SettingsPage
         }
         iconChoices.SelectedIndex = 0;
 
+        var errorText = new TextBlock
+        {
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+        };
+
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -370,6 +749,7 @@ public sealed partial class SettingsPage
                         Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
                         TextWrapping = TextWrapping.Wrap,
                     },
+                    errorText,
                 },
             },
             PrimaryButtonText = lang.CustomizeAddTopLevel,
@@ -377,7 +757,31 @@ public sealed partial class SettingsPage
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        // Same clash rule the rename dialog uses: a new category must not wear
+        // a caption an existing category already shows. Re-adding the exact
+        // id of an existing user category is an update, not a clash.
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            var typed = nameBox.Text.Trim();
+            if (typed.Length == 0)
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            var updatingExisting = _layout.FindCategory("cat:" + typed) is not null;
+            var taken = Categories.Any(shown => string.Equals(shown, typed, StringComparison.Ordinal))
+                || _layout.CustomCategories.Any(category =>
+                    string.Equals(category.DisplayFor(ActiveLanguageKey), typed, StringComparison.Ordinal));
+            if (!updatingExisting && taken)
+            {
+                errorText.Text = string.Format(lang.CustomizeErrorNameTaken, typed);
+                errorText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+            }
+        };
+
+        if (await ShowCustomizeDialogAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -412,22 +816,5 @@ public sealed partial class SettingsPage
         ("\uE7C3", "Page"),
         ("\uE787", "Calendar"),
     ];
-
-    // ===== tree node inline edit =====
-
-    /// <summary>
-    /// The pencil on a custom folder node. It opens the same rename dialog as
-    /// the context menu, so there is one code path for one operation.
-    /// </summary>
-    private async void EditTreeNode_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is not TreeViewNode node
-            || node.Content is not TreeViewNodeContent { SectionId: { } id, IsSection: true })
-        {
-            return;
-        }
-
-        await RenameSectionInteractiveAsync(id, node.Content is TreeViewNodeContent content ? content.Text : string.Empty);
-    }
 
 }

@@ -18,6 +18,7 @@ public sealed partial class OptionStringControl : OptionControlBase
 {
     private bool _loading;
     private bool _pathMode;
+    private string _committedText = string.Empty;
     private bool _capturing;
     private static OptionStringControl? _activeCapture;
     private readonly HashSet<string> _pendingModifiers = new(StringComparer.OrdinalIgnoreCase);
@@ -54,7 +55,9 @@ public sealed partial class OptionStringControl : OptionControlBase
             AutomationProperties.SetName(ResetButton, resetName);
             ToolTipService.SetToolTip(ResetButton, resetName);
             ResetButton.Visibility = newValue.KeyCaptureEditable ? Visibility.Visible : Visibility.Collapsed;
-            InputColumn.Width = new GridLength(260);
+            Actions.Visibility = _pathMode || newValue.KeyCaptureEditable
+                ? Visibility.Visible : Visibility.Collapsed;
+            InputColumn.Width = _pathMode ? new GridLength(1, GridUnitType.Star) : new GridLength(260);
             InputBox.IsEnabled = newValue.IsEnabled;
             InputBox.IsReadOnly = newValue.ReadOnly;
             BrowseButton.IsEnabled = newValue.IsEnabled;
@@ -84,6 +87,7 @@ public sealed partial class OptionStringControl : OptionControlBase
                 {
                     InputBox.Text = string.Empty;
                 }
+                _committedText = InputBox.Text;
                 UpdatePathDisplay();
             }
             finally
@@ -110,10 +114,26 @@ public sealed partial class OptionStringControl : OptionControlBase
         InputBox.IsEnabled = enabled;
         BrowseButton.IsEnabled = enabled;
         OpenButton.IsEnabled = enabled;
+        DisplayButton.IsEnabled = enabled;
+        ResetButton.IsEnabled = enabled;
+        if (!enabled && _capturing)
+        {
+            StopKeyCapture();
+        }
     }
 
     private bool TryCommit()
     {
+        // Focus traversal and Enter followed by LostFocus are not new edits.
+        // In particular an untouched empty field must not create a config override.
+        if (_loading || Setting is null) return false;
+        var text = InputBox.Text;
+        if (text == _committedText)
+        {
+            UpdatePathDisplay();
+            return true;
+        }
+
         var (valid, error) = Validate();
         if (!valid)
         {
@@ -122,7 +142,8 @@ public sealed partial class OptionStringControl : OptionControlBase
             return false;
         }
         ErrorText.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
-        Setting?.Setter?.Invoke(InputBox.Text);
+        Setting.Setter?.Invoke(text);
+        _committedText = text;
         UpdatePathDisplay();
         return true;
     }
@@ -144,7 +165,7 @@ public sealed partial class OptionStringControl : OptionControlBase
 
     private void OnDisplayClick(object sender, RoutedEventArgs e)
     {
-        if (Setting?.KeyCaptureEditable == true)
+        if (Setting is { KeyCaptureEditable: true, IsEnabled: true })
         {
             StartKeyCapture();
         }
@@ -158,7 +179,7 @@ public sealed partial class OptionStringControl : OptionControlBase
 
     private void OnRowTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
     {
-        if (Setting?.KeyCaptureEditable == true
+        if (Setting is { KeyCaptureEditable: true, IsEnabled: true }
             && !(e.OriginalSource is DependencyObject source && IsDescendantOf(source, ResetButton)))
         {
             StartKeyCapture();
@@ -188,7 +209,7 @@ public sealed partial class OptionStringControl : OptionControlBase
 
     private void OnResetBindingClick(object sender, RoutedEventArgs e)
     {
-        if (Setting is { } option)
+        if (Setting is { IsEnabled: true } option)
         {
             option.KeyCaptureReset?.Invoke(option);
             if (option.Getter is Func<object?> func && func() is string value)
@@ -201,6 +222,10 @@ public sealed partial class OptionStringControl : OptionControlBase
     private void StartKeyCapture()
     {
         if (_capturing)
+        {
+            return;
+        }
+        if (Setting is not { KeyCaptureEditable: true, IsEnabled: true })
         {
             return;
         }
@@ -280,7 +305,7 @@ public sealed partial class OptionStringControl : OptionControlBase
 
     private void OnCapturedKey(object sender, KeyRoutedEventArgs e)
     {
-        if (!_capturing || Setting?.KeyCaptureEditable != true)
+        if (!_capturing || Setting is not { KeyCaptureEditable: true, IsEnabled: true })
         {
             return;
         }
@@ -306,7 +331,7 @@ public sealed partial class OptionStringControl : OptionControlBase
 
     private void OnCapturedPointer(object sender, PointerRoutedEventArgs e)
     {
-        if (!_capturing || Setting?.KeyCaptureEditable != true)
+        if (!_capturing || Setting is not { KeyCaptureEditable: true, IsEnabled: true })
         {
             return;
         }

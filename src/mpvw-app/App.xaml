@@ -8,6 +8,11 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
                 <ResourceDictionary Source="ms-appx:///Styles/Styles.xaml" />
+                <!-- The settings shell's own vocabulary (MPVW-UI-01). A separate
+                     dictionary so the five designed pages share one set of
+                     metrics without adding more keys to Styles.xaml, which is
+                     already the whole application's style file. -->
+                <ResourceDictionary Source="ms-appx:///Styles/SettingsShell.xaml" />
                 <ResourceDictionary Source="ms-appx:///Domains/Playback/CenterPlayerControlStyle.xaml" />
                 <ResourceDictionary Source="ms-appx:///Domains/Playback/CompactPlayerControlStyle.xaml" />
             </ResourceDictionary.MergedDictionaries>

@@ -3,16 +3,6 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:mpv_winui.Domains.Settings.Controls">
-    <StackPanel Spacing="{StaticResource MpvSpaceS}">
-        <TextBlock x:Name="Intro" TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-            <Button x:Name="RefreshCatalogButton" Click="RefreshCatalog_Click" />
-            <Button x:Name="CheckButton" Click="Check_Click" />
-        </StackPanel>
-        <TextBlock x:Name="CatalogVersion" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-        <TextBlock x:Name="TasksHint" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-        <InfoBar x:Name="Feedback" IsOpen="False" IsClosable="True" Severity="Warning" />
-        <StackPanel x:Name="Cards" Spacing="{StaticResource MpvSpaceS}" />
-        <TextBlock x:Name="ChainHint" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-    </StackPanel>
+    <!-- The page owns scrolling. Only the selected component builds a detail view. -->
+    <StackPanel x:Name="RootStack" Spacing="0" />
 </local:OptionControlBase>

@@ -59,13 +59,23 @@ public sealed class SettingDescriptorTests
         Assert.That(descriptor.IsGraphical, Is.True);
     }
 
-    [Test]
-    public void ManualGeneratedOptionKeepsItsConfigurationName()
+    [TestCase("Mpv_volume")]
+    [TestCase("Mpv_osd_bar")]
+    [TestCase("Mpv_demuxer")]
+    [TestCase("Mpv_input_builtin_bindings")]
+    [TestCase("Mpv_allow_delayed_peak_detect")]
+    [TestCase("Mpv_sub_filter_regex")]
+    public void GeneratedMpvOptionRemainsGraphicalOnItsDesignedPage(string key)
     {
-        var descriptor = SettingDescriptor.Describe("Mpv_audio_resample_filter_size", "audio-resample-filter-size");
+        var descriptor = SettingDescriptor.Describe(key, "mpv-option");
 
-        Assert.That(descriptor.Destination, Is.EqualTo(SettingDestination.ConfigurationFile));
-        Assert.That(descriptor.IsGraphical, Is.False);
-        Assert.That(descriptor.MpvName, Is.EqualTo("audio-resample-filter-size"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(SettingsBrowsePages.IsDesignedSettingKey(key), Is.True, key);
+            Assert.That(descriptor.Destination, Is.EqualTo(SettingDestination.SettingsPage), key);
+            Assert.That(descriptor.IsGraphical, Is.True, key);
+            Assert.That(descriptor.MpvName, Is.EqualTo("mpv-option"), key);
+        });
     }
+
 }

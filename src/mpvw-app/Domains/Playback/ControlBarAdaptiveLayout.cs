@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace mpv_winui.Domains.Playback;
 
@@ -101,24 +102,16 @@ internal static class ControlBarAdaptiveLayout
         };
 
     /// <summary>
-    /// The overflow menu's entries, in menu order: the control id, and whether
-    /// an explicit user-hide preference suppresses the entry.
+    /// The bottom-bar More menu's command catalogue, in menu order. The bool is
+    /// true when an explicit user-hide preference suppresses the entry.
     ///
-    /// One table for two readers. <c>MoreFlyout_Opening</c> builds the menu from
-    /// it and <see cref="HasOverflowContent"/> decides the More button from it,
-    /// which is what stops the button opening an empty menu. The flags are not
-    /// cosmetic: the transport entries ignore the hide preference (a hidden
-    /// previous/next is still offered, because unlike the movable icons there is
-    /// no settings toggle that means "never show me this"), while the movable
-    /// icons honour it, because there the preference is explicit.
-    ///
-    /// An entry with the flag set is only ever reachable through the tier, so it
-    /// has to be in <see cref="HiddenFromTier"/> or it can never be offered at
-    /// all. That is why this list stays short: it carries only what some tier
-    /// still takes off the bar. PiP, tracks, panel and full screen survive to
-    /// the narrowest tier, so entries for them were unreachable and are gone;
-    /// aspect is here because Minimal drops it to keep the right region at
-    /// three slots. ControlBarAdaptiveLayoutTests asserts the invariant.
+    /// The legacy width tiers (kept for the audio and compact branches) read the
+    /// subset they can hide. The video P0 resolver can demote every entry here
+    /// as a width falls, and it uses the same flags, so a player who hid a
+    /// movable icon is never offered it again by More. Fixed transport and
+    /// video-tool entries ignore that preference because those controls have no
+    /// user-hide switch. The slider is intentionally absent: the mute button is
+    /// the menu command and a second volume row would duplicate it.
     /// </summary>
     public static readonly (string Id, bool RespectsUserHide)[] OverflowEntries =
     [
@@ -130,7 +123,15 @@ internal static class ControlBarAdaptiveLayout
         ("previous", false),
         ("next", false),
         ("fullwindow", true),
-        ("music-lyrics", false),
+        ("tracks", true),
+        ("panel", true),
+        ("pip", true),
+        ("fullscreen", true),
+        ("equalizer", false),
+        ("delay", false),
+        ("ab-loop", false),
+        ("music-queue", true),
+        ("music-lyrics", true),
     ];
 
     /// <summary>Every control id the adaptive layout can hide (used by the overflow menu).</summary>
@@ -288,4 +289,387 @@ internal static class ControlBarAdaptiveLayout
             && string.Equals(id, VolumeSliderId, StringComparison.OrdinalIgnoreCase);
     }
 
+    // ===== Video P0: slot-based width solver =====
+
+    /// <summary>Root Grid horizontal padding in PlayerControl.xaml (4 DIP each side).</summary>
+    public const double VideoHorizontalInset = 8;
+    public const double VideoButtonWidth = 44;
+    public const double VideoPlayButtonWidth = 56;
+    public const double VideoVolumeSliderWidth = 88;
+    public const double VideoGutter = 12;
+    public const double VideoTightGutter = 6;
+
+    /// <summary>
+    /// Least-essential first. Only slots that are actually present in the
+    /// current custom order are removed, and <c>previous</c>/<c>next</c> leave
+    /// as a pair so the main play button does not drift off-centre. <c>play</c>
+    /// and <c>volume</c> are never width-demoted; the final fallback below the
+    /// main window's minimum width moves <c>panel</c> to More rather than
+    /// dropping it. User-hidden ids never enter this loop at all.
+    /// </summary>
+    public static readonly string[] VideoDemotionOrder =
+    [
+        "delay",
+        "equalizer",
+        "ab-loop",
+        "music-queue",
+        "aspect",
+        "rate",
+        "pip",
+        "random",
+        "fullwindow",
+        VolumeSliderId,
+        "tracks",
+        "skip-forward",
+        "skip-back",
+        "previous",
+        "next",
+        "fullscreen",
+        "panel",
+    ];
+
+    /// <summary>
+    /// Secondary video tools that are reachable but not resident on the normal
+    /// bar. They stay in More even when a wide desktop has room for every icon.
+    /// Exposing all of them at once is an explicit geometry-stress mode, not
+    /// the production presentation; normal playback would otherwise put 19
+    /// controls beside More on a 1132 DIP window.
+    /// </summary>
+    public static readonly string[] VideoMoreFirstIds =
+    [
+        "rate",
+        "equalizer",
+        "delay",
+        "ab-loop",
+    ];
+
+    /// <summary>Width of one visible slot at the fixed 44 DIP P0 hit target.</summary>
+    public static double VideoSlotWidth(string id) => id switch
+    {
+        "play" => VideoPlayButtonWidth,
+        VolumeSliderId => VideoVolumeSliderWidth,
+        _ => VideoButtonWidth,
+    };
+
+    /// <summary>
+    /// True when a more-menu row should exist for this id under the user's
+    /// explicit hide list. Non-movable fixed tools ignore that list.
+    /// </summary>
+    public static bool OffersInOverflow(string id, IReadOnlySet<string> userHidden)
+    {
+        foreach (var (entryId, respectsUserHide) in OverflowEntries)
+        {
+            if (!string.Equals(entryId, id, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            return !respectsUserHide || userHidden is null || !userHidden.Contains(id);
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Resolve one width for the normal video bar. The caller passes the ids in
+    /// the live CommandBars (so custom order and zone overrides are facts, not
+    /// assumptions). The result is deterministic at a width and only removes
+    /// items as the bar narrows, which is the boundary-round-trip contract.
+    /// </summary>
+    public static ControlBarVideoPlan ResolveVideo(
+        double width,
+        bool centered,
+        IReadOnlyList<string> leftIds,
+        IReadOnlyList<string> centerIds,
+        IReadOnlyList<string> rightIds,
+        IReadOnlySet<string>? userHidden = null,
+        bool showVideoTools = false,
+        string? playerStyle = null,
+        Func<string, bool>? isAvailable = null,
+        bool exposeAllVideoTools = false)
+    {
+        userHidden ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var all = leftIds.Concat(centerIds).Concat(rightIds);
+        var initiallyVisible = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in all)
+        {
+            if (IsInitiallyAvailable(id, userHidden, playerStyle, isAvailable))
+            {
+                initiallyVisible.Add(id);
+            }
+        }
+
+        // Normal video playback progressively discloses the four secondary
+        // video tools through More. They are seeded as already overflowed, so
+        // the same fit solver still decides their reachability and the menu
+        // cannot lose them. Tests/probes may ask for the dense all-on plan.
+        var initiallyOverflowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (showVideoTools && !exposeAllVideoTools)
+        {
+            foreach (var id in VideoMoreFirstIds)
+            {
+                if (initiallyVisible.Remove(id))
+                {
+                    initiallyOverflowed.Add(id);
+                }
+            }
+        }
+
+        if (double.IsNaN(width) || double.IsPositiveInfinity(width) || width <= 0)
+        {
+            var initialOverflow = OverflowIdsFor(initiallyOverflowed);
+            return BuildPlan(centered, leftIds, centerIds, rightIds, initiallyVisible,
+                initialOverflow, showVideoTools || initialOverflow.Count > 0, VideoGutter, true);
+        }
+
+        var roomy = TryResolve(width, centered, leftIds, centerIds, rightIds,
+            initiallyVisible, initiallyOverflowed, showVideoTools, VideoGutter);
+        var tight = TryResolve(width, centered, leftIds, centerIds, rightIds,
+            initiallyVisible, initiallyOverflowed, showVideoTools, VideoTightGutter);
+
+        // Prefer full-size spacing unless giving up 6 DIP of outer inset keeps a
+        // control on the bar (or is the only plan that fits).
+        return tight.Fits && (!roomy.Fits || tight.VisibleIds.Count > roomy.VisibleIds.Count)
+            ? tight
+            : roomy;
+    }
+
+    private static bool IsInitiallyAvailable(
+        string id,
+        IReadOnlySet<string> userHidden,
+        string? playerStyle,
+        Func<string, bool>? isAvailable)
+    {
+        if (userHidden.Contains(id))
+        {
+            return false;
+        }
+        if (string.Equals(id, VolumeSliderId, StringComparison.OrdinalIgnoreCase)
+            && (userHidden.Contains(VolumeId) || SkinHides(playerStyle ?? string.Empty, id)))
+        {
+            return false;
+        }
+        return isAvailable is null || isAvailable(id);
+    }
+
+    private static ControlBarVideoPlan TryResolve(
+        double width,
+        bool centered,
+        IReadOnlyList<string> leftIds,
+        IReadOnlyList<string> centerIds,
+        IReadOnlyList<string> rightIds,
+        IReadOnlySet<string> initiallyVisible,
+        IReadOnlySet<string> initiallyOverflowed,
+        bool showVideoTools,
+        double gutter)
+    {
+        var visible = new HashSet<string>(initiallyVisible, StringComparer.OrdinalIgnoreCase);
+        var demoted = new HashSet<string>(initiallyOverflowed, StringComparer.OrdinalIgnoreCase);
+
+        while (true)
+        {
+            var overflow = OverflowIdsFor(demoted);
+            var showMore = showVideoTools || overflow.Count > 0;
+            var leftWidth = WidthOf(leftIds, visible);
+            var rightWidth = WidthOf(rightIds, visible) + (showMore ? VideoButtonWidth : 0);
+            var centerWidth = WidthOf(centerIds, visible);
+            var fits = Fits(width, centered, leftWidth, rightWidth, centerWidth, gutter);
+
+            if (fits || !DemoteOne(visible, demoted, centered))
+            {
+                return BuildPlan(centered, leftIds, centerIds, rightIds, visible,
+                    overflow, showMore, gutter, fits);
+            }
+        }
+    }
+
+    private static List<string> OverflowIdsFor(IReadOnlySet<string> demoted)
+    {
+        var result = new List<string>();
+        foreach (var (id, _) in OverflowEntries)
+        {
+            if (demoted.Contains(id))
+            {
+                result.Add(id);
+            }
+        }
+        return result;
+    }
+
+    private static double WidthOf(IReadOnlyList<string> ids, IReadOnlySet<string> visible)
+    {
+        double total = 0;
+        foreach (var id in ids)
+        {
+            if (visible.Contains(id))
+            {
+                total += VideoSlotWidth(id);
+            }
+        }
+        return total;
+    }
+
+    /// <summary>
+    /// Geometry shared by the resolver and its boundary tests. For the centred
+    /// layout the two star columns are equal, so the auto-width middle is on
+    /// <c>width / 2</c>; both outer groups (including their outer gutter) must
+    /// fit that half after the middle takes its width. Classic puts fixed
+    /// groups at both edges with one star spacer between them.
+    /// </summary>
+    public static bool Fits(
+        double width,
+        bool centered,
+        double leftWidth,
+        double rightWidth,
+        double centerWidth,
+        double gutter)
+    {
+        var inner = width - VideoHorizontalInset;
+        if (centered)
+        {
+            var sideBudget = (inner - centerWidth) / 2;
+            return centerWidth >= 0
+                && leftWidth + gutter <= sideBudget + 1e-9
+                && rightWidth + gutter <= sideBudget + 1e-9;
+        }
+        return leftWidth + rightWidth + centerWidth + 2 * gutter <= inner + 1e-9;
+    }
+
+    private static bool DemoteOne(HashSet<string> visible, HashSet<string> demoted, bool centered)
+    {
+        foreach (var id in VideoDemotionOrder)
+        {
+            if (!visible.Contains(id))
+            {
+                continue;
+            }
+
+            if (centered && id is ("skip-back" or "skip-forward"))
+            {
+                // Secondary seek buttons bracket the primary CTA just like
+                // previous/next. Removing only one of them shifts the play
+                // button off the geometric midline (observed at 384-427 DIP).
+                var removed = visible.Remove("skip-back");
+                if (removed)
+                {
+                    demoted.Add("skip-back");
+                }
+                if (visible.Remove("skip-forward"))
+                {
+                    demoted.Add("skip-forward");
+                    removed = true;
+                }
+                if (removed)
+                {
+                    return true;
+                }
+                continue;
+            }
+
+            if (id is "previous" or "next")
+            {
+                var removed = visible.Remove("previous");
+                if (removed)
+                {
+                    demoted.Add("previous");
+                }
+                if (visible.Remove("next"))
+                {
+                    demoted.Add("next");
+                    removed = true;
+                }
+                if (removed)
+                {
+                    return true;
+                }
+                continue;
+            }
+
+            visible.Remove(id);
+            demoted.Add(id);
+            return true;
+        }
+        return false;
+    }
+
+    private static ControlBarVideoPlan BuildPlan(
+        bool centered,
+        IReadOnlyList<string> leftIds,
+        IReadOnlyList<string> centerIds,
+        IReadOnlyList<string> rightIds,
+        IReadOnlySet<string> visible,
+        IReadOnlyList<string> overflow,
+        bool showMore,
+        double gutter,
+        bool fits)
+    {
+        var visibleCopy = new HashSet<string>(visible, StringComparer.OrdinalIgnoreCase);
+        var overflowCopy = overflow.ToArray();
+        var leftWidth = WidthOf(leftIds, visibleCopy);
+        var centerWidth = WidthOf(centerIds, visibleCopy);
+        var rightWidth = WidthOf(rightIds, visibleCopy) + (showMore ? VideoButtonWidth : 0);
+        return new ControlBarVideoPlan(
+            centered, gutter, fits, showMore,
+            visibleCopy, overflowCopy, leftWidth, rightWidth, centerWidth);
+    }
+
+}
+
+/// <summary>Result of resolving one video bottom-bar width.</summary>
+internal sealed class ControlBarVideoPlan
+{
+    internal ControlBarVideoPlan(
+        bool centered,
+        double gutter,
+        bool fits,
+        bool showMore,
+        IReadOnlySet<string> visibleIds,
+        IReadOnlyList<string> overflowIds,
+        double leftWidth,
+        double rightWidth,
+        double centerWidth)
+    {
+        Centered = centered;
+        Gutter = gutter;
+        Fits = fits;
+        ShowMore = showMore;
+        VisibleIds = visibleIds;
+        OverflowIds = overflowIds;
+        LeftWidth = leftWidth;
+        RightWidth = rightWidth;
+        CenterWidth = centerWidth;
+    }
+
+    public bool Centered { get; }
+    public double Gutter { get; }
+    public bool Fits { get; }
+    public bool ShowMore { get; }
+    public IReadOnlySet<string> VisibleIds { get; }
+    public IReadOnlyList<string> OverflowIds { get; }
+    public double LeftWidth { get; }
+    public double RightWidth { get; }
+    public double CenterWidth { get; }
+}
+
+/// <summary>Pure marker clamping used by the progress-track overlays.</summary>
+internal static class ControlBarTimelineGeometry
+{
+    public static double MarkerLeft(double fraction, double trackWidth, double markerWidth)
+    {
+        if (double.IsNaN(fraction) || double.IsNaN(trackWidth) || double.IsNaN(markerWidth)
+            || trackWidth <= 0 || markerWidth <= 0)
+        {
+            return 0;
+        }
+        fraction = Math.Clamp(fraction, 0, 1);
+        var center = fraction * trackWidth;
+        return Math.Clamp(center - markerWidth / 2, 0, Math.Max(0, trackWidth - markerWidth));
+    }
+
+    public static double CenterTop(double canvasHeight, double markerHeight)
+    {
+        if (double.IsNaN(canvasHeight) || double.IsNaN(markerHeight) || canvasHeight <= markerHeight)
+        {
+            return 0;
+        }
+        return (canvasHeight - markerHeight) / 2;
+    }
 }

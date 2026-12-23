@@ -40,6 +40,12 @@ public sealed partial class SettingsPage
         nameof(AppContext.AppSetting.HdrAutoMode),
         nameof(AppContext.AppSetting.HdrAutoLog),
         NvidiaStatusKey,
+        Dlss5StatusKey,
+        Dlss5PickKey,
+        Dlss5ReprobeKey,
+        Dlss5StrengthKey,
+        Dlss5RateKey,
+        Dlss5UseKey,
     };
 
     /// <summary>
@@ -70,7 +76,9 @@ public sealed partial class SettingsPage
             ActionKind = OptionActionKind.None,
         };
 
-        var rows = new List<Option> { _nvidiaStatusRow };
+        var rows = new List<Option>();
+        rows.AddRange(BuildDlss5Options());
+        rows.Add(_nvidiaStatusRow);
         RefreshNvidiaStatus();
         return rows;
     }
@@ -87,7 +95,8 @@ public sealed partial class SettingsPage
     private bool NvidiaCardIsShowing(SettingsBrowsePage? page) => !_customizeMode
         && string.IsNullOrWhiteSpace(SearchBox?.Text)
         && page is not null
-        && page.Keys.Contains(NvidiaStatusKey, StringComparer.Ordinal);
+        && (page.Keys.Contains(NvidiaStatusKey, StringComparer.Ordinal)
+            || page.Keys.Contains(InterpStatusKey, StringComparer.Ordinal));
 
     /// <summary>
     /// Starts or stops the refresh to match what is on screen.
@@ -129,6 +138,11 @@ public sealed partial class SettingsPage
     /// </summary>
     private void RefreshNvidiaStatus()
     {
+        // The DLSS 5 row shares this refresh: it needs no mpv property, but it
+        // lives on the same card, and one timer is one thing to start and stop.
+        RefreshDlss5Status();
+        RefreshInterpolationStatus();
+
         if (_nvidiaStatusRow is not { } row)
         {
             return;
@@ -160,25 +174,7 @@ public sealed partial class SettingsPage
             return lang.SettingsNvidiaStatusUnavailable;
         }
 
-        var width = ReadInt(read, "video-params/w");
-        var snapshot = new NvidiaSnapshot(
-            FilterChain: Read(read, "vf"),
-            VideoLoaded: width is not null,
-            Width: width,
-            Height: ReadInt(read, "video-params/h"),
-            SourceGamma: Read(read, "video-params/gamma"),
-            SourceSigPeak: ReadDouble(read, "video-params/sig-peak"),
-            SourceMaxLuma: ReadDouble(read, "video-params/max-luma"),
-            TargetGamma: Read(read, "video-target-params/gamma"),
-            DisplayColorKind: NvidiaUserData.Unquote(Read(read, "user-data/mpvw/color-kind")),
-            // A hand-written vf line outranks both scripts -- but only when
-            // nothing is in the chain; see NvidiaReport.
-            FilterChainOwnedByConfig: MpvConfOverrides.IsUserOwned("vf"),
-            VsrRequested: NvidiaUserData.Flag(Read(read, "user-data/mpvw/vsr-auto"))
-                ?? AppContext.AppSetting.VsrAutoEnabled,
-            HdrRequest: NvidiaUserData.HdrMode(Read(read, "user-data/hdr-auto/mode"))
-                ?? ParseHdrRequest(AppContext.AppSetting.HdrAutoMode));
-
+        var snapshot = ReadNvidiaSnapshot(read);
         var report = NvidiaReport.Evaluate(snapshot);
         var text = string.Format(CultureInfo.CurrentCulture, lang.SettingsNvidiaStatusFormat,
             lang.SettingsVsrAuto, Describe(report.Vsr, report.VsrScale),
@@ -209,7 +205,29 @@ public sealed partial class SettingsPage
             lang.SettingsNvidiaStatusOutput, value);
     }
 
-    private static string Describe(NvidiaStatus status, double? scale)
+    internal static NvidiaSnapshot ReadNvidiaSnapshot(Func<string, string?> read)
+    {
+        var width = ReadInt(read, "video-params/w");
+        return new NvidiaSnapshot(
+            FilterChain: Read(read, "vf"),
+            VideoLoaded: width is not null,
+            Width: width,
+            Height: ReadInt(read, "video-params/h"),
+            SourceGamma: Read(read, "video-params/gamma"),
+            SourceSigPeak: ReadDouble(read, "video-params/sig-peak"),
+            SourceMaxLuma: ReadDouble(read, "video-params/max-luma"),
+            TargetGamma: Read(read, "video-target-params/gamma"),
+            DisplayColorKind: NvidiaUserData.Unquote(Read(read, "user-data/mpvw/color-kind")),
+            // A hand-written vf line outranks both scripts -- but only when
+            // nothing is in the chain; see NvidiaReport.
+            FilterChainOwnedByConfig: MpvConfOverrides.IsUserOwned("vf"),
+            VsrRequested: NvidiaUserData.Flag(Read(read, "user-data/mpvw/vsr-auto"))
+                ?? AppContext.AppSetting.VsrAutoEnabled,
+            HdrRequest: NvidiaUserData.HdrMode(Read(read, "user-data/hdr-auto/mode"))
+                ?? ParseHdrRequest(AppContext.AppSetting.HdrAutoMode));
+    }
+
+    internal static string Describe(NvidiaStatus status, double? scale)
     {
         var lang = AppContext.AppLang;
         return status switch

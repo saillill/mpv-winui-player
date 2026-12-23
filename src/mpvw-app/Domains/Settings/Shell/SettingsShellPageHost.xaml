@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="mpv_winui.Domains.Settings.Shell.SettingsShellPageHost"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        A designed settings page: captioned groups of cards.
+
+        There is deliberately no page title here. The breadcrumb above already
+        names the page, and drawing the title again (plus a "video settings"
+        caption under it) is the repetition this round removed: three headings
+        saying the same word in the first 120 DIP of one page.
+
+        No scrolling surface here on purpose either. The page already lives inside
+        the settings window's single BrowseHost scroll (one owner, one
+        scrollbar), and a second scroller inside it is what made a scroll gesture
+        ambiguous and let a click re-enter layout mid-scroll.
+    -->
+    <StackPanel x:Name="Root">
+        <StackPanel x:Name="GroupsHost" />
+    </StackPanel>
+</UserControl>

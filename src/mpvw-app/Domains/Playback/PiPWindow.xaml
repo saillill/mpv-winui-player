@@ -95,9 +95,9 @@
             Click="PiPSubtitleToggle_Click"
             Visibility="Collapsed">
             <FontIcon
-                FontFamily="{StaticResource MpvIconFontFamily}"
+                FontFamily="{StaticResource SymbolThemeFontFamily}"
                 FontSize="16"
-                Glyph="&#xF2E3;" />
+                Glyph="&#xF15F;" />
         </ToggleButton>
     </Grid>
 </Window>

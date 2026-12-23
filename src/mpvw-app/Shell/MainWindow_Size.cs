@@ -1,4 +1,5 @@
 using Microsoft.UI.Windowing;
+using mpv_winui.Domains.Playback;
 using Microsoft.UI.Xaml;
 using mpv_winui.Infrastructure.Common.View;
 using System;
@@ -92,6 +93,98 @@ namespace mpv_winui
 
         private int _x;
         private int _y;
+        // Track the width borrowed by the queue separately from the user's saved size.
+        internal int QueueExtraPixels { get; private set; }
+        private bool _restoreQueueWidth;
+
+        // The NavigationView template changes its top border at its width
+        // breakpoints even when the pane is hidden. Keep those breakpoints
+        // relative to the video, or a queue can change the image height.
+        private (double Compact, double Expanded)? _normalNavThresholds;
+
+        internal void SetQueueColumn(double width)
+        {
+            if (width == 0 && _normalNavThresholds is null) return;
+            var normal = _normalNavThresholds ?? (Compact: ShellNav.CompactModeThresholdWidth,
+                Expanded: ShellNav.ExpandedModeThresholdWidth);
+            if (width > 0)
+            {
+                _normalNavThresholds = normal;
+                ShellNav.ExpandedModeThresholdWidth = normal.Expanded + width;
+                ShellNav.CompactModeThresholdWidth = normal.Compact + width;
+            }
+            else
+            {
+                ShellNav.CompactModeThresholdWidth = normal.Compact;
+                ShellNav.ExpandedModeThresholdWidth = normal.Expanded;
+                _normalNavThresholds = null;
+            }
+        }
+
+        internal event Action? QueueSpaceChanged;
+        private bool _queueLayoutPending;
+        private bool _resizingQueue;
+
+        // AppWindow and XamlRoot can report the same transition in either
+        // order. Use the final presenter, work area and rasterization scale.
+        private void ScheduleQueueLayout()
+        {
+            if (_resizingQueue || _queueLayoutPending || (QueueSpaceChanged is null && !_restoreQueueWidth)) return;
+            _queueLayoutPending = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                _queueLayoutPending = false;
+                if (_restoreQueueWidth) RestoreQueueWidth();
+                QueueSpaceChanged?.Invoke();
+            });
+        }
+
+        internal void RestoreQueueWidth() => SetQueueWidth(0);
+
+        internal void SetQueueWidth(int requested)
+        {
+            var window = AppWindow;
+            _restoreQueueWidth = requested == 0 && QueueExtraPixels > 0;
+            if (window.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored })
+            {
+                // The restored bounds still include the old column. Never
+                // subtract it from a maximized, minimized or fullscreen size.
+                return;
+            }
+
+            var size = window.Size;
+            var previous = QueueExtraPixels;
+            try
+            {
+                var area = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Nearest).WorkArea;
+                var extra = QueueWindowLayout.ResolveExtra(window.Position.X, size.Width, previous,
+                    requested, area.X, area.Width);
+                if (extra == previous) return;
+
+                var baseWidth = Math.Max(MinPhysicalWidth(), size.Width - previous);
+                var target = new SizeInt32(baseWidth + extra, size.Height);
+                _resizingQueue = true;
+                QueueExtraPixels = extra;
+                window.Resize(target);
+                if (window.Size.Width != target.Width)
+                {
+                    // A host constraint rejected the expansion. Don't take the
+                    // missing pixels out of the video column.
+                    QueueExtraPixels = 0;
+                    window.Resize(new SizeInt32(baseWidth, size.Height));
+                }
+                _restoreQueueWidth = false;
+            }
+            catch (Exception ex)
+            {
+                QueueExtraPixels = previous;
+                AppContext.AppLogger.Error(ex, "Cannot adjust queue window width");
+            }
+            finally
+            {
+                _resizingQueue = false;
+            }
+        }
+
         private int _w;
         private int _h;
 
@@ -141,11 +234,12 @@ namespace mpv_winui
 
         private void Size_AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
         {
-            if (!args.DidSizeChange && !args.DidPositionChange)
+            if (!args.DidSizeChange && !args.DidPositionChange && !args.DidPresenterChange)
             {
                 return;
             }
 
+            ScheduleQueueLayout();
             if (sender.Presenter.Kind is AppWindowPresenterKind.Overlapped)
             {
                 var overlappedPresenter = AppWindow.Presenter.As<OverlappedPresenter>();
@@ -155,13 +249,13 @@ namespace mpv_winui
                     {
                         _x = sender.Position.X;
                         _y = sender.Position.Y;
-                        _w = sender.Size.Width;
+                        _w = Math.Max(1, sender.Size.Width - QueueExtraPixels);
                         _h = sender.Size.Height;
 
                         // The aspect fit listens here too: this is the only place
                         // that sees every size, and it is where the difference
                         // between the fit's own resize and the user's is decided.
-                        NoteWindowSize(sender.Size.Width, sender.Size.Height);
+                        NoteWindowSize(_w, _h);
                     }
                 }
             }
@@ -230,6 +324,7 @@ namespace mpv_winui
         private void RootGridXamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args)
         {
             this.SetWindowMinSize(GetMinLogicalWidth(), GetMinLogicalHeight());
+            ScheduleQueueLayout();
         }
     }
 }

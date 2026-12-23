@@ -88,6 +88,22 @@ Write-Host "==> Building the WinUI 3 app [$Configuration|$Platform]"
 dotnet build "$root\src\mpvw-app\mpv-winui.csproj" -c $Configuration -p:Platform=$Platform -p:GenerateAppxPackageOnBuild=false -p:AppxPackageSigningEnabled=false -v:m
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+# The DLSS 5 bridge is a separate process on purpose (a fault in a third-party
+# kernel must cost a preview, not the player), so it is built here and placed
+# beside mpvw.exe, which is where Dlss5BridgeSession looks for it. It uses the
+# same VS Build Tools toolset MSBuild above already needs; no extra prerequisite.
+if ($Platform -eq 'x64' -and (Test-Path -LiteralPath "$root\tools\dlss5-bridge\build.ps1")) {
+    Write-Host "==> Building dlss5-bridge [$Configuration|x64]"
+    & "$root\tools\dlss5-bridge\build.ps1" -Configuration $Configuration
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    $appOutput = "$root\src\mpvw-app\bin\$Platform\$Configuration\net10.0-windows10.0.26100.0\win-x64"
+    if (Test-Path -LiteralPath $appOutput) {
+        Copy-Item -LiteralPath "$root\tools\dlss5-bridge\build\dlss5-bridge.exe" -Destination $appOutput -Force
+        Write-Host "==> dlss5-bridge.exe staged into $appOutput"
+    }
+}
+
 # The mpv.conf test suite.
 #
 # This project did not compile for a while: MpvConfManager reached into

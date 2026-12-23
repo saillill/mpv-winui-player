@@ -626,7 +626,7 @@ def general_theme_meta(key: str) -> tuple[str, str, str]:
 # scattered into a guessed one.
 VIDEO_SUBTHEMES = [
     ("video-output", "IconVideoOutput", "视频输出与着色器",
-     "画面通过哪个后端输出、如何合成，以及 GPU 着色器的加载与缓存",
+     "显示后端与合成方式",
      ["vo", "gpu", "d3d11", "opengl", "vulkan", "egl", "glsl",
       "shader", "spirv", "angle", "libplacebo", "background", "display",
       "lut"]),
@@ -1436,7 +1436,7 @@ def folder_meta(key: str) -> tuple[str, str, str, str]:
 
 CAPTIONS = {
     "Video & rendering": ("视频渲染选项", "视频、缩放、滤镜等全部选项"),
-    "Colour & HDR": ("色彩与 HDR 选项", "色彩管理、色调映射等全部选项"),
+    "Colour & HDR": ("色彩与 HDR 选项", "HDR 输出、色彩管理与色调映射"),
     "Subtitles": ("字幕选项", "全部字幕相关选项"),
     "OSD": ("OSD 选项", "全部 OSD 相关选项"),
     "Audio": ("音频选项", "全部音频相关选项"),

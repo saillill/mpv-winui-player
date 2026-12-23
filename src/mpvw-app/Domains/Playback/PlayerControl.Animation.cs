@@ -43,15 +43,20 @@ namespace mpv_winui.Domains.Playback
     /// </summary>
     public sealed partial class PlayerControl
     {
+        private readonly PanelAnimationGuard _panelAnimation = new();
+
         private void StopPanelAnimations()
         {
+            // StopAnimation/Storyboard.Stop can still deliver a completion that
+            // was already queued. Revoke the generation before touching visuals
+            // so none of those callbacks can undo the state being installed.
+            _panelAnimation.Cancel();
             MotionBehaviors.Reset(ControlPanelGrid);
             ResetGradientVisual();
             // The host's height animation is a XAML-side one, so nothing about
             // resetting the composition visual stops it. Left running it would
             // still fire its Completed and collapse the host mid-show.
             StopPanelHostAnimation();
-            _panelAnimating = false;
         }
 
         /// <summary>
@@ -152,6 +157,7 @@ namespace mpv_winui.Domains.Playback
         /// easing class, so it is exact - see Curve above.
         /// </summary>
         private void AnimatePanelHostTo(
+            long generation,
             double to,
             TimeSpan duration,
             (Vector2 Control1, Vector2 Control2) curve,
@@ -180,6 +186,11 @@ namespace mpv_winui.Domains.Playback
             {
                 storyboard.Completed += (_, _) =>
                 {
+                    if (!_panelAnimation.IsCurrent(generation))
+                    {
+                        return;
+                    }
+
                     _panelHostStoryboard = null;
                     completed();
                 };
@@ -194,13 +205,12 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private void StartPanelAnimation(bool show)
         {
-            if (_panelAnimating && _panelAnimationShow == show)
+            if (!_panelAnimation.ShouldStart(show))
             {
                 return;
             }
 
-            _panelAnimating = true;
-            _panelAnimationShow = show;
+            var generation = _panelAnimation.Begin(show);
 
             if (show)
             {
@@ -237,6 +247,7 @@ namespace mpv_winui.Domains.Playback
                         ControlPanelGradient.Visibility = Visibility.Visible;
                         ControlPanelGradient.Height = 0;
                         AnimatePanelHostTo(
+                            generation,
                             _panelHostHeight,
                             FrameworkDuration(MotionTokens.FrameworkDurationMediumKey, MotionTokens.Medium),
                             Curve(MotionTokens.MoveControl1, MotionTokens.MoveControl2, EasingMode.EaseOut),
@@ -247,6 +258,7 @@ namespace mpv_winui.Domains.Playback
                 {
                     _panelHostHeight = ControlPanelGradient.ActualHeight;
                     AnimatePanelHostTo(
+                        generation,
                         0,
                         FrameworkDuration(MotionTokens.FrameworkDurationShortKey, MotionTokens.Short),
                         Curve(MotionTokens.ExitControl1, MotionTokens.ExitControl2, EasingMode.EaseIn),
@@ -264,7 +276,7 @@ namespace mpv_winui.Domains.Playback
                     ControlPanelGrid,
                     ControlPanelGradient,
                     MotionTokens.PlayerPanelOffset,
-                    () => PanelAnimationCompleted(true));
+                    () => PanelAnimationCompleted(generation, true));
             }
             else
             {
@@ -272,13 +284,17 @@ namespace mpv_winui.Domains.Playback
                     ControlPanelGrid,
                     ControlPanelGradient,
                     MotionTokens.PlayerPanelOffset,
-                    () => PanelAnimationCompleted(false));
+                    () => PanelAnimationCompleted(generation, false));
             }
         }
 
-        private void PanelAnimationCompleted(bool show)
+        private void PanelAnimationCompleted(long generation, bool show)
         {
-            _panelAnimating = false;
+            if (!_panelAnimation.Complete(generation, show))
+            {
+                return;
+            }
+
             MotionBehaviors.Reset(ControlPanelGrid);
             ResetGradientVisual();
 

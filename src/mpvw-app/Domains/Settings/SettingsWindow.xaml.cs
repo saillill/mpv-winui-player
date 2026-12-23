@@ -13,6 +13,7 @@ namespace mpv_winui.Domains.Settings;
 public sealed partial class SettingsWindow : BaseWindow
 {
     private Action<SettingsPage>? _showPageOnLoad;
+    private bool _allowCloseFromCustomize;
 
     /// <summary>The currently open settings window (used to own folder/file pickers).</summary>
     public static SettingsWindow? Instance { get; private set; }
@@ -25,6 +26,7 @@ public sealed partial class SettingsWindow : BaseWindow
         RootGrid.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(SearchFlyout_KeyDown), true);
 
         Closed += SettingsWindow_Closed;
+        AppWindow.Closing += SettingsWindow_Closing;
         AppContext.LanguageChanged += SettingsWindow_LanguageChanged;
         // Switching the search control's shape is driven by this window's own
         // width, which is the only width that decides it: the top bar lives in
@@ -108,7 +110,13 @@ public sealed partial class SettingsWindow : BaseWindow
             Instance = null;
         }
         _searchFlyout?.Hide();
+        // The hub is static: drop this page's handler before the window and its
+        // visual tree go away, so a verdict that arrives later cannot refresh a
+        // disposed page (round 17: 80004003 / E_POINTER).
+        (PageFrame.Content as SettingsPage)?.DetachDlss5Hub();
         Closed -= SettingsWindow_Closed;
+        AppWindow.Closing -= SettingsWindow_Closing;
+        _allowCloseFromCustomize = false;
         AppContext.LanguageChanged -= SettingsWindow_LanguageChanged;
         RootGrid.SizeChanged -= RootGrid_SizeChanged;
         MpvConfWatcher.Reloaded -= SettingsWindow_ConfigReloaded;
@@ -177,11 +185,67 @@ public sealed partial class SettingsWindow : BaseWindow
 
     private void SearchFlyout_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Escape && _searchFlyout?.IsOpen == true)
+        if (e.Key != Windows.System.VirtualKey.Escape)
+        {
+            return;
+        }
+
+        if (_searchFlyout?.IsOpen == true)
         {
             _searchFlyout.Hide();
             e.Handled = true;
+            return;
         }
+
+        if (PageFrame.Content is SettingsPage page && page.TryHandleEscape())
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the window alive while customize mode has an unresolved draft.
+    /// The page cancels this close, opens its one exit prompt, and closes the
+    /// window explicitly only after Apply/Discard persistence succeeds.
+    /// </summary>
+    private void SettingsWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_allowCloseFromCustomize)
+        {
+            _allowCloseFromCustomize = false;
+            return;
+        }
+
+        if (PageFrame.Content is SettingsPage page && page.HandleWindowClosing())
+        {
+            args.Cancel = true;
+        }
+    }
+
+    /// <summary>Closes after a confirmed customize exit has already settled the page.</summary>
+    internal void CloseAfterCustomizeExit()
+    {
+        _allowCloseFromCustomize = true;
+        Close();
+    }
+
+    /// <summary>
+    /// Called after the owner window has closed. A normal owner exit hands any
+    /// unresolved customize work to the page's one exit flow instead of
+    /// discarding it with this window. System shutdown is the exception: it
+    /// must be able to close immediately and must never be held up by a prompt.
+    /// </summary>
+    internal void CloseForShutdown(bool systemShutdown)
+    {
+        if (!systemShutdown
+            && PageFrame.Content is SettingsPage page
+            && !page.PrepareForOwnerClose())
+        {
+            return;
+        }
+
+        _allowCloseFromCustomize = true;
+        Close();
     }
 
     private Flyout CreateSearchFlyout()
@@ -228,7 +292,10 @@ public sealed partial class SettingsWindow : BaseWindow
 
     internal void ShowPlaybackDefaults() => ShowPage(page => page.ShowPlaybackDefaults());
 
-    internal void ShowComponentCenter() => ShowPage(page => page.ShowComponentCenter());
+    internal void ShowDlss5Detail() => ShowPage(page => page.ShowDlss5Detail());
+
+    internal void ShowComponentCenter(bool focusDlss5 = false) =>
+        ShowPage(page => page.ShowComponentCenter(focusDlss5));
 
     private void ShowPage(Action<SettingsPage> showPage)
     {

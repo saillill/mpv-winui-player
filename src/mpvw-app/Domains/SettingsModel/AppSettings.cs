@@ -645,6 +645,12 @@ namespace mpv_winui.Domains.SettingsModel
             set => _dataSetting.SetValue(nameof(FileAssociationExts), value);
         }
 
+        public string ControlBarProfiles
+        {
+            get => _dataSetting.GetValue(nameof(ControlBarProfiles), string.Empty);
+            set => _dataSetting.SetValue(nameof(ControlBarProfiles), value);
+        }
+
         public string ControlBarLayout
         {
             get => _dataSetting.GetValue(nameof(ControlBarLayout), "classic");

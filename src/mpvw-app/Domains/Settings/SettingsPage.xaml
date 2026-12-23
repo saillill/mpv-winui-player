@@ -9,6 +9,12 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <!-- Keep the focus accent on the native bottom rule, including NumberBox text fields. -->
+        <SolidColorBrush x:Key="TextControlBorderBrush" Color="{ThemeResource ControlStrokeColorDefault}" />
+        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="{ThemeResource ControlStrokeColorSecondary}" />
+        <StaticResource x:Key="TextControlBorderBrushFocused" ResourceKey="MpvSearchUnderlineBrush" />
+        <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0,0,0,2</Thickness>
         <!-- Mirrors OptionListViewItemStyle: section cards must sit in the
              same padded content area as the option cards, not inside the
              ListView's default 12px item chrome. -->
@@ -154,6 +160,10 @@
                     Margin="{StaticResource MpvBreadcrumbBarMargin}"
                     ColumnSpacing="{StaticResource MpvSpaceM}"
                     Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <BreadcrumbBar
                         x:Name="BrowseBreadcrumb"
                         HorizontalAlignment="Stretch"
@@ -173,7 +183,42 @@
                             </DataTemplate>
                         </BreadcrumbBar.ItemTemplate>
                     </BreadcrumbBar>
+
+                    <!-- The page's actions, at the end of the breadcrumb row.
+
+                         They used to be a permanent footer bar under the page:
+                         a strip the height of a button, empty on every page,
+                         carrying 重置当前分类 for the one category that has rows.
+                         Windows Settings puts this in an overflow at the end of
+                         the page's own header, and so does this page now: 自定义,
+                         重置本页 and 重置所有设置 are all here, one click from any
+                         page, and the reading column keeps the height. -->
+                    <Button
+                        x:Name="PageMenuButton"
+                        Grid.Column="1"
+                        MinWidth="0"
+                        Padding="{StaticResource MpvCompactButtonPadding}"
+                        VerticalAlignment="Center">
+                        <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE712;" />
+                        <Button.Flyout>
+                            <MenuFlyout x:Name="PageMenuFlyout" Opening="PageMenu_Opening" />
+                        </Button.Flyout>
+                    </Button>
                 </Grid>
+
+                <!-- Page feedback: a reset that finished, a save that failed, a
+                     dialog that could not open. It sits directly under the header
+                     so it belongs to the page rather than to a footer strip, and
+                     it collapses when there is nothing to say. -->
+                <InfoBar
+                    x:Name="PageStatusBar"
+                    Grid.Row="1"
+                    MaxWidth="{StaticResource MpvContentMaxWidth}"
+                    HorizontalAlignment="Stretch"
+                    Margin="{StaticResource MpvBreadcrumbBarMargin}"
+                    IsClosable="True"
+                    IsOpen="False"
+                    Severity="Informational" />
 
 
                 <!-- Sub-category overview: section cards shown instead of the
@@ -284,6 +329,17 @@
                                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                 </Grid>
                                 <ctl:OptionListControl x:Name="OptionsControl" ShowHeaders="False" />
+                                <!-- Designed pages: the five surfaces built from the
+                                     shared shell components. One host, replaced per
+                                     page, so a page visit does not add a second
+                                     scroll owner or a second set of rows to the
+                                     visual tree. Collapsed whenever the classic
+                                     list is showing. -->
+                                <ContentControl
+                                    x:Name="ShellHost"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    Visibility="Collapsed" />
                                 <TextBlock
                                     x:Name="SettingsEmpty"
                                     Style="{StaticResource MpvEmptyStateCaptionStyle}"
@@ -312,7 +368,7 @@
                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                     ItemContainerStyle="{StaticResource SectionCardListViewItemStyle}"
                                     Visibility="Collapsed" />
-                                <StackPanel x:Name="SupportHost" Margin="16,28,16,20" Spacing="{StaticResource MpvSpaceS}" />
+                                <StackPanel x:Name="SupportHost" Margin="0,0,0,72" Spacing="{StaticResource MpvSpaceS}" />
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>
@@ -370,9 +426,10 @@
                                 <ColumnDefinition Width="*" MaxWidth="{StaticResource MpvContentMaxWidth}" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- Left: categories (1st level) each holding their
-                                 folders (2nd level). Collapsible to the arrow
-                                 rail on the far left. -->
+                            <!-- Left: the layout structure — categories (1st
+                                 level) each holding their folders (2nd level).
+                                 Collapsible to the arrow rail on the far left.
+                                 Header stays fixed; only the tree scrolls. -->
                             <Border
                                 x:Name="SidebarPanel"
                                 Grid.Column="0"
@@ -384,62 +441,63 @@
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
                                         <RowDefinition Height="*" />
                                     </Grid.RowDefinitions>
 
-                                    <!-- Header: caption + "add" button. The
-                                         button opens a menu of what can be
-                                         added, rather than claiming a single
-                                         action it cannot honour. -->
+                                    <!-- Header: a caption that names the
+                                         structure, plus an "Add" menu button
+                                         that adds a folder or a sidebar
+                                         category. A compact restore button joins
+                                         the same fixed toolbar only while hidden
+                                         categories or folders can be brought
+                                         back; Collapsed removes it from layout. -->
                                     <Grid
                                         Grid.Row="0"
-                                        Margin="12,8,8,4"
-                                        ColumnSpacing="{StaticResource MpvSpaceCompact}">
+                                        Margin="12,8,8,8"
+                                        ColumnSpacing="{StaticResource MpvSpaceS}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock
                                             x:Name="TreeTitleText"
                                             Grid.Column="0"
                                             VerticalAlignment="Center"
-                                            FontSize="{StaticResource MpvPopupLabelFontSize}"
-                                            FontWeight="SemiBold"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <Button
-                                            x:Name="AddCategoryButton"
+                                            Style="{StaticResource MpvCustomizeGroupHeaderStyle}" />
+                                        <StackPanel
                                             Grid.Column="1"
-                                            MinWidth="0"
-                                            Padding="{StaticResource MpvCompactButtonPadding}"
-                                            Click="AddCategoryButton_Click">
-                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceCompact}">
-                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE710;" />
-                                                <TextBlock x:Name="AddCategoryButtonText" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button
-                                            x:Name="CollapseSidebarButton"
-                                            Grid.Column="2"
-                                            MinWidth="0"
-                                            Padding="{StaticResource MpvCompactButtonPadding}"
-                                            Click="CollapseSidebar_Click">
-                                            <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE76B;" />
-                                        </Button>
+                                            VerticalAlignment="Center"
+                                            Orientation="Horizontal"
+                                            Spacing="{StaticResource MpvSpaceS}">
+                                            <Button
+                                                x:Name="AddCategoryButton"
+                                                MinWidth="0"
+                                                Padding="{StaticResource MpvCompactButtonPadding}"
+                                                Click="AddCategoryButton_Click">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceXs}">
+                                                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE710;" />
+                                                    <TextBlock x:Name="AddCategoryButtonText" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button
+                                                x:Name="CustomizeRestoreHiddenButton"
+                                                MinWidth="0"
+                                                Padding="{StaticResource MpvCompactButtonPadding}"
+                                                Click="CustomizeRestoreHidden_Click"
+                                                Visibility="Collapsed">
+                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE72C;" />
+                                            </Button>
+                                            <Button
+                                                x:Name="CollapseSidebarButton"
+                                                MinWidth="0"
+                                                Padding="{StaticResource MpvCompactButtonPadding}"
+                                                Click="CollapseSidebar_Click">
+                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE76B;" />
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
 
-                                    <!-- Hint under the header, so "add" does not
-                                         have to explain itself in the caption. -->
-                                    <TextBlock
-                                        x:Name="TreeHintText"
-                                        Grid.Row="1"
-                                        Margin="12,0,12,8"
-                                        FontSize="{StaticResource MpvTransportTimeFontSize}"
-                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                        TextWrapping="Wrap" />
-
-                                    <ScrollViewer Grid.Row="2" Padding="4,0,4,8">
+                                    <ScrollViewer Grid.Row="1" Padding="4,0,4,8">
                                         <!-- The template is declared against
                                              TreeViewNode, which is what a TreeView
                                              over RootNodes actually hands its
@@ -464,21 +522,37 @@
                                             SelectionChanged="FolderTree_SelectionChanged">
                                             <TreeView.ItemTemplate>
                                                 <DataTemplate x:DataType="TreeViewNode">
+                                                    <!-- The row is the navigation
+                                                         target: the whole row
+                                                         selects the category or
+                                                         folder, and drag
+                                                         reorders it. Its trailing
+                                                         "more" button is a
+                                                         separate action surface
+                                                         (rename, new folder,
+                                                         move, hide, delete), so
+                                                         an action never reads as
+                                                         navigation and every
+                                                         node — built-in or user
+                                                         made — reaches the same
+                                                         menu. Hidden is named by
+                                                         a badge instead of
+                                                         fading the whole row, so
+                                                         the selection highlight
+                                                         stays legible. Long
+                                                         names wrap instead of
+                                                         being cut off. -->
                                                     <Grid
-                                                        MinHeight="32"
+                                                        MinHeight="36"
                                                         ColumnSpacing="{StaticResource MpvSpaceS}"
-                                                        ContextFlyout="{x:Bind local:TreeHelpers.MenuFor(Content), Mode=OneWay}"
-                                                        Opacity="{x:Bind local:TreeHelpers.OpacityFor(Content), Mode=OneWay}">
+                                                        ContextFlyout="{x:Bind local:TreeHelpers.MenuFor(Content), Mode=OneWay}">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="Auto" />
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <!-- Double-bar drag handle:
-                                                             the affordance itself
-                                                             signals the row can be
-                                                             reordered. -->
                                                         <FontIcon
                                                             Grid.Column="0"
                                                             VerticalAlignment="Center"
@@ -491,40 +565,35 @@
                                                             VerticalAlignment="Center"
                                                             FontSize="{StaticResource MpvInlineIconSize}"
                                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                            Glyph="{x:Bind local:TreeHelpers.GlyphFor(Content), Mode=OneWay}" />
+                                                            Glyph="{x:Bind local:TreeHelpers.GlyphFor(Content), Mode=OneWay}"
+                                                            Opacity="{x:Bind local:TreeHelpers.OpacityFor(Content), Mode=OneWay}" />
                                                         <TextBlock
                                                             Grid.Column="2"
                                                             VerticalAlignment="Center"
+                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                                                             Text="{x:Bind local:TreeHelpers.TextFor(Content), Mode=OneWay}"
-                                                            TextTrimming="CharacterEllipsis" />
-                                                        <!-- Custom folders only:
-                                                             an inline pencil, so the
-                                                             rename entry is visible
-                                                             instead of hidden in the
-                                                             context menu. The button
-                                                             carries no text of its
-                                                             own, so the rename
-                                                             caption is both its
-                                                             tooltip and its
-                                                             accessible name.
-                                                             The padding is not a
-                                                             scale step: it is
-                                                             sized so this button
-                                                             keeps the row height
-                                                             of the tree row it
-                                                             sits in. -->
-                                                        <Button
+                                                            TextWrapping="Wrap"
+                                                            Opacity="{x:Bind local:TreeHelpers.OpacityFor(Content), Mode=OneWay}" />
+                                                        <Border
                                                             Grid.Column="3"
+                                                            Style="{StaticResource MpvCustomizeHiddenBadgeStyle}"
+                                                            Visibility="{x:Bind local:TreeHelpers.HiddenVisibility(Content), Mode=OneWay}">
+                                                            <TextBlock
+                                                                Style="{StaticResource MpvCustomizeHiddenBadgeTextStyle}"
+                                                                Text="{x:Bind local:TreeHelpers.HiddenBadgeText(Content), Mode=OneWay}" />
+                                                        </Border>
+                                                        <Button
+                                                            Grid.Column="4"
                                                             MinWidth="0"
                                                             Padding="{StaticResource MpvTinyButtonPadding}"
+                                                            VerticalAlignment="Center"
                                                             Background="Transparent"
                                                             BorderThickness="0"
-                                                            AutomationProperties.Name="{x:Bind local:TreeHelpers.EditTip(Content), Mode=OneWay}"
-                                                            Click="EditTreeNode_Click"
+                                                            AutomationProperties.Name="{x:Bind local:TreeHelpers.MoreNameFor(Content), Mode=OneWay}"
+                                                            Click="TreeNodeMore_Click"
                                                             Tag="{x:Bind}"
-                                                            ToolTipService.ToolTip="{x:Bind local:TreeHelpers.EditTip(Content), Mode=OneWay}"
-                                                            Visibility="{x:Bind local:TreeHelpers.EditVisibility(Content), Mode=OneWay}">
-                                                            <FontIcon FontSize="{StaticResource MpvSectionCardChevronSize}" Glyph="&#xE70F;" />
+                                                            ToolTipService.ToolTip="{x:Bind local:TreeHelpers.MoreNameFor(Content), Mode=OneWay}">
+                                                            <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE712;" />
                                                         </Button>
                                                     </Grid>
                                                 </DataTemplate>
@@ -551,32 +620,98 @@
                                 <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE76C;" />
                             </Button>
 
-                            <!-- Right: the cards of whatever is selected on the
-                                 left. The pane's caption and its two create
-                                 actions live inside the control's own toolbar,
-                                 so they share one row instead of the caption
-                                 sitting on a row of its own above it.
+                            <!-- Right: the editing pane for whatever is selected
+                                 on the left. Its toolbar is now a fixed row of
+                                 the pane, not the first row of the scrolling
+                                 list: title and actions stay put while only the
+                                 cards scroll underneath. Before, the toolbar
+                                 scrolled away with the list and was rebuilt by
+                                 the list control on every edit.
 
-                                 Wrapped in a ScrollViewer because this pane,
-                                 unlike the browsing one, is given a finite
-                                 height (a star row of CustomizeHost) and the
-                                 list inside declines its own scrolling. Without
-                                 a host scroll the rows past the first screenful
-                                 were simply unreachable - visible in no state,
-                                 scrollable by no gesture. Same shape as
-                                 BrowseHost: one scrolling surface, 12px gutter,
-                                 no MaxWidth (the pane is already narrower than
-                                 the reading column). -->
-                            <ScrollViewer
+                                 The bar is responsive in code: when the pane is
+                                 too narrow for three captions plus a readable
+                                 title, the buttons drop their captions but keep
+                                 their glyphs, tooltips and UIA names. Long
+                                 folder titles wrap instead of pushing the
+                                 actions off the edge. -->
+                            <Grid
+                                x:Name="CustomizePane"
                                 Grid.Column="1"
                                 Margin="0,4,0,12"
-                                Padding="0"
-                                HorizontalScrollBarVisibility="Disabled"
-                                HorizontalScrollMode="Disabled">
-                                <ctl:OptionListControl
-                                    x:Name="CustomizeOptionsControl"
-                                    ShowHeaders="False" />
-                            </ScrollViewer>
+                                RowSpacing="{StaticResource MpvSpaceXs}"
+                                SizeChanged="CustomizePane_SizeChanged">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <Grid
+                                    x:Name="CustomizePaneBar"
+                                    Grid.Row="0"
+                                    MinHeight="40"
+                                    ColumnSpacing="{StaticResource MpvSpaceM}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        x:Name="CustomizePaneTitleText"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource MpvCustomizeGroupHeaderStyle}" />
+                                    <StackPanel
+                                        x:Name="CustomizePaneActions"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource MpvSpaceS}">
+                                        <ToggleButton
+                                            x:Name="CustomizeShowHiddenToggle"
+                                            MinWidth="0"
+                                            Padding="{StaticResource MpvCompactButtonPadding}"
+                                            Click="CustomizeShowHiddenToggle_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceXs}">
+                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE7B3;" />
+                                                <TextBlock x:Name="CustomizeShowHiddenText" />
+                                            </StackPanel>
+                                        </ToggleButton>
+                                        <Button
+                                            x:Name="CustomizeNewColumnButton"
+                                            MinWidth="0"
+                                            Padding="{StaticResource MpvCompactButtonPadding}"
+                                            Click="CustomizeNewColumn_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceXs}">
+                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE8A5;" />
+                                                <TextBlock x:Name="CustomizeNewColumnText" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button
+                                            x:Name="CustomizeNewSectionButton"
+                                            MinWidth="0"
+                                            Padding="{StaticResource MpvCompactButtonPadding}"
+                                            Click="CustomizeNewSection_Click">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceXs}">
+                                                <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE8F4;" />
+                                                <TextBlock x:Name="CustomizeNewSectionText" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- The one scrolling surface of this pane. It
+                                     holds only cards and group headings now
+                                     that the toolbar sits outside it. -->
+                                <ScrollViewer
+                                    x:Name="CustomizePaneScroll"
+                                    Grid.Row="1"
+                                    Padding="0"
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    HorizontalScrollMode="Disabled">
+                                    <ctl:OptionListControl
+                                        x:Name="CustomizeOptionsControl"
+                                        ShowHeaders="False" />
+                                </ScrollViewer>
+                            </Grid>
                         </Grid>
                     </Grid>
                 </Grid>
@@ -689,16 +824,20 @@
                         </StackPanel>
 
                         <!-- Customize footer: a different job, so a different
-                             set of buttons. Undo/redo step through the session
-                             as bare icons; apply keeps what is on screen and
-                             exits. There is deliberately no "don't save" button
-                             — closing asks the question, and offers discarding
-                             as one of its answers. -->
+                             set of buttons. It reads as the same toolbar
+                             system as the browse row and the pane bar: icon
+                             buttons are compact with tooltips and UIA names,
+                             a divider separates the history group (undo /
+                             redo) from the commit group (accent "Apply &
+                             exit" then the plain exit), and the row uses the
+                             same spacing token. There is deliberately no
+                             "don't save" button — closing asks the question,
+                             and offers discarding as one of its answers. -->
                         <StackPanel
                             x:Name="CustomizeActions"
                             HorizontalAlignment="Right"
                             Orientation="Horizontal"
-                            Spacing="{StaticResource MpvSpaceS}"
+                            Spacing="{StaticResource MpvSpaceM}"
                             VerticalAlignment="Center"
                             Visibility="Collapsed">
                             <Button
@@ -715,9 +854,13 @@
                                 Click="CustomizeRedo_Click">
                                 <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE7A6;" />
                             </Button>
+                            <Border
+                                x:Name="CustomizeHistoryDivider"
+                                Style="{StaticResource MpvCustomizeToolbarDividerStyle}" />
                             <Button
                                 x:Name="CustomizeApplyButton"
                                 MinWidth="116"
+                                Style="{StaticResource AccentButtonStyle}"
                                 Click="CustomizeApply_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
                                     <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE73E;" />

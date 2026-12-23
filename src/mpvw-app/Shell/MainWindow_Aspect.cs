@@ -73,6 +73,13 @@ namespace mpv_winui
         public static bool IsDragResizing { get; private set; }
 
         /// <summary>
+        /// Set by WM_QUERYENDSESSION before Windows closes the main window.
+        /// Cleared if a pending session end is cancelled, so only a real
+        /// system shutdown bypasses the settings window's customize handoff.
+        /// </summary>
+        private bool _systemShutdownRequested;
+
+        /// <summary>
         /// Called from the window's size-changed handler with every new size, so the
         /// fit can tell the user's resize from its own.
         /// </summary>
@@ -182,6 +189,16 @@ namespace mpv_winui
             const int WM_ENTERSIZEMOVE = 0x0231;
             const int WM_EXITSIZEMOVE = 0x0232;
             const int WM_ERASEBKGND = 0x0014;
+            const uint WM_QUERYENDSESSION = 0x0011;
+            const uint WM_ENDSESSION = 0x0016;
+
+            if (uMsg == WM_QUERYENDSESSION || uMsg == WM_ENDSESSION)
+            {
+                if (_aspectSelfReference?.TryGetTarget(out var owner) == true)
+                {
+                    owner._systemShutdownRequested = uMsg == WM_QUERYENDSESSION || wParam.Value != 0;
+                }
+            }
 
             // The frame WinUI 3 exposes while the window is being dragged is PURE BLACK,
             // and it is not this app's doing: the content is a DirectComposition swap

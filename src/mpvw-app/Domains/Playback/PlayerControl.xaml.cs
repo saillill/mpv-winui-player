@@ -175,10 +175,6 @@ namespace mpv_winui.Domains.Playback
 
         private const double OverlayMoveThreshold = 5.0;
 
-        private bool _panelAnimationShow;
-
-        private bool _panelAnimating;
-
         private readonly DispatcherTimer _positionUpdateTimer;
 
         private readonly object _positionLock = new();
@@ -289,6 +285,7 @@ namespace mpv_winui.Domains.Playback
 
             UpdatePiPBar();
 
+            ActualThemeChanged += (_, _) => ApplyBarBackground();
             this.Loaded += PlayerControl_Loaded;
 
             this.Unloaded += PlayerControl_Unloaded;
@@ -368,7 +365,6 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(AudioMiniButton, AppContext.AppLang.AudioMiniPlayer);
             ToolTipService.SetToolTip(MusicQueueButton, AppContext.AppLang.ShellNavQueue);
             ToolTipService.SetToolTip(MusicLyricsButton, AppContext.AppLang.PanelLyrics);
-            MusicQueueIcon.Data = FluentIcons.Geometry(FluentIcons.List);
 
             ToolTipService.SetToolTip(PlayPauseButton, AppContext.AppLang.Play);
 
@@ -411,6 +407,8 @@ namespace mpv_winui.Domains.Playback
             ToolTipService.SetToolTip(AbLoopButton, AppContext.AppLang.ControlBarIconAbLoop);
 
             AutomationProperties.SetName(AbLoopButton, AppContext.AppLang.ControlBarIconAbLoop);
+
+            UpdateAbLoopActionLabel();
 
             ToolTipService.SetToolTip(EqualizerButton, AppContext.AppLang.PanelEqualizer);
 
@@ -488,6 +486,13 @@ namespace mpv_winui.Domains.Playback
 
             AutomationProperties.SetName(MoreButton, AppContext.AppLang.ControlBarIconMore);
 
+            // This method just reset ShuffleButton's name to the generic "Shuffle"
+            // string; re-apply the real playback mode so the direct button and its
+            // video More row keep the same current-mode label after a language change.
+            if (_mediaPlayer is not null)
+            {
+                UpdatePlaybackModeUI();
+            }
         }
 
 
@@ -536,7 +541,8 @@ namespace mpv_winui.Domains.Playback
 
             }
 
-            else if (key == nameof(AppContext.AppSetting.ControlBarLayout)
+            else if (key == nameof(AppContext.AppSetting.ControlBarProfiles)
+                || key == nameof(AppContext.AppSetting.ControlBarLayout)
 
                 || key == nameof(AppContext.AppSetting.ControlBarHiddenIconsClassic)
 
@@ -552,7 +558,11 @@ namespace mpv_winui.Domains.Playback
 
             {
 
-                DispatcherQueue.TryEnqueue(ApplyControlBarStyle);
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    _profiles = null;
+                    ApplyControlBarStyle();
+                });
 
             }
 
@@ -596,7 +606,7 @@ namespace mpv_winui.Domains.Playback
 
 
 
-        private void TimeRemainingElement_PointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        private void TimeRemainingElement_Click(object sender, RoutedEventArgs e)
 
         {
 
@@ -605,8 +615,6 @@ namespace mpv_winui.Domains.Playback
             UpdateTimeToggleAccessibility();
 
             UpdateTimeTexts(MediaPlayer?.Position() ?? 0.0, MediaPlayer?.Duration() ?? 0.0);
-
-            e.Handled = true;
 
         }
 
@@ -618,9 +626,9 @@ namespace mpv_winui.Domains.Playback
 
             var hint = _showRemainingTime ? AppContext.AppLang.TimeShowTotal : AppContext.AppLang.TimeShowRemaining;
 
-            ToolTipService.SetToolTip(TimeRemainingElement, hint);
+            ToolTipService.SetToolTip(TimeRemainingButton, hint);
 
-            AutomationProperties.SetName(TimeRemainingElement, hint);
+            AutomationProperties.SetName(TimeRemainingButton, hint);
 
         }
 
@@ -691,6 +699,8 @@ namespace mpv_winui.Domains.Playback
 
 
                         UpdatePlaybackModeUI();
+
+                        UpdateAbLoopActionLabel();
 
                         UpdatePlaybackRateUI(value.PlaybackSpeed());
 
@@ -913,6 +923,8 @@ namespace mpv_winui.Domains.Playback
 
         {
             if (_appearancePreview) { RefreshAppearancePreview(); return; }
+            _profiles = null;
+            ApplyControlBarStyle();
 
             // Re-hook media events on every load: Unloaded removes them, so a
 
@@ -1007,7 +1019,7 @@ namespace mpv_winui.Domains.Playback
 
             VolumeSlider.LostFocus += VolumeSlider_LostFocus;
 
-            if (AppContext.AppSetting.EnableVideoPreview)
+            if (AppContext.AppSetting.EnableVideoPreview || AppContext.AppSetting.EnableVideoBuiltInPreview)
 
             {
 
@@ -1102,6 +1114,22 @@ namespace mpv_winui.Domains.Playback
 
 
 
+            ClearPlaybackRateSubmenuItems();
+
+            ClearPlaybackModeMenuItem();
+
+            ClearFullWindowMenuItem();
+
+            ClearFullScreenMenuItem();
+
+            ClearZoomFlyoutItems();
+
+            ClearZoomSubmenuItems();
+
+            ClearAbLoopMenuItem();
+
+
+
             ProgressSlider.ValueChanged -= OnPositionSliderValueChanged;
 
             ProgressSlider.PointerPressed -= ProgressSlider_PointerPressed;
@@ -1146,6 +1174,7 @@ namespace mpv_winui.Domains.Playback
 
             _hideDelayTimer.Tick -= HideDelayTimer_Tick;
 
+            StopPanelAnimations();
 
 
             RemoveEventListeners();
@@ -1195,6 +1224,8 @@ namespace mpv_winui.Domains.Playback
 
             _mediaPlayer?.SpeedChanged += PlaybackSession_SpeedChanged;
 
+            ObserveAbLoopPoints();
+
         }
 
 
@@ -1225,6 +1256,8 @@ namespace mpv_winui.Domains.Playback
 
             _mediaPlayer?.SpeedChanged -= PlaybackSession_SpeedChanged;
 
+            UnobserveAbLoopPoints();
+
         }
 
 
@@ -1249,76 +1282,112 @@ namespace mpv_winui.Domains.Playback
 
 
 
-        private void ZoomButton_Click(object sender, RoutedEventArgs e)
+        /// <summary>Native checkable entries in the direct zoom flyout, rebuilt
+        /// on every ZoomButton_Click; never used as a source of truth.</summary>
+        private readonly List<ToggleMenuFlyoutItem> _zoomFlyoutItems = [];
 
+        /// <summary>Native checkable clones in More → Zoom, rebuilt on every
+        /// MoreFlyout_Opening; cleared and detached with the rest of More.</summary>
+        private readonly List<ToggleMenuFlyoutItem> _zoomSubmenuItems = [];
+
+        private static void ClearZoomItems(List<ToggleMenuFlyoutItem> items, RoutedEventHandler onClick)
         {
+            foreach (var item in items)
+            {
+                item.Click -= onClick;
+            }
+            items.Clear();
+        }
 
+        private void ClearZoomFlyoutItems() => ClearZoomItems(_zoomFlyoutItems, ZoomSelectionMenu_Click);
+
+        private void ClearZoomSubmenuItems() => ClearZoomItems(_zoomSubmenuItems, ZoomSelectionMenu_Click);
+
+        /// <summary>The one live state read: mpv's own reported
+        /// video-aspect-override string, or null when unavailable.</summary>
+        private string? ReadZoomAspectReadback()
+        {
+            if (_mediaPlayer is null)
+            {
+                return null;
+            }
+
+            return _mediaPlayer.TryGetPropertyString(AspectRatioOverrideMenuState.PropertyName, out var raw)
+                ? raw
+                : null;
+        }
+
+        private void ZoomButton_Click(object sender, RoutedEventArgs e)
+        {
             ZoomSelectionFlyout.Items.Clear();
-
-            AddZoomOptions(ZoomSelectionFlyout.Items, ZoomSelectionMenu_Click);
-
-
+            AddZoomOptions(ZoomSelectionFlyout.Items, ZoomSelectionMenu_Click, _zoomFlyoutItems);
 
             if (sender is MenuFlyoutItem)
-
             {
-
                 ZoomSelectionFlyout.ShowAt(ZoomButton);
-
             }
-
         }
 
-
-
-        /// <summary>Single source of the aspect-ratio options shared by
-
-        /// the zoom flyout and the narrow-window overflow submenu.</summary>
-
-        internal static void AddZoomOptions(IList<MenuFlyoutItemBase> items, RoutedEventHandler onClick)
-
+        /// <summary>Single source of the aspect-ratio presets shared by the
+        /// direct zoom flyout and the narrow-window overflow submenu. Each row
+        /// is a native WinUI ToggleMenuFlyoutItem; its check is seeded from
+        /// mpv's live readback on every rebuild, never from a remembered click.
+        /// An unknown or custom override leaves every preset clear.</summary>
+        internal void AddZoomOptions(
+            IList<MenuFlyoutItemBase> items,
+            RoutedEventHandler onClick,
+            List<ToggleMenuFlyoutItem> owner)
         {
-
+            ClearZoomItems(owner, onClick);
+            var readback = ReadZoomAspectReadback();
             foreach (var (label, tag) in new[]
-
                      {
-
-                         (AppContext.AppLang.MoreZoomAuto, "no"),
-
-                         ("4:3", "4:3"),
-
-                         ("16:9", "16:9"),
-
-                         ("16:10", "16:10"),
-
+                         (AppContext.AppLang.MoreZoomAuto, AspectRatioOverrideMenuState.AutoTag),
+                         ("4:3", AspectRatioOverrideMenuState.Ratio43Tag),
+                         ("16:9", AspectRatioOverrideMenuState.Ratio169Tag),
+                         ("16:10", AspectRatioOverrideMenuState.Ratio1610Tag),
                      })
-
             {
-
-                var item = new MenuFlyoutItem { Text = label, Tag = tag };
-
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = label,
+                    Tag = tag,
+                    IsChecked = AspectRatioOverrideMenuState.IsChecked(readback, tag),
+                };
                 item.Click += onClick;
-
+                owner.Add(item);
                 items.Add(item);
-
             }
-
         }
-
-
 
         private void ZoomSelectionMenu_Click(object sender, RoutedEventArgs e)
-
         {
-
             if (sender is MenuFlyoutItemBase item && item.Tag is string ar)
-
             {
-
                 _mediaPlayer?.SetAspectRatio(ar);
-
+                SyncZoomOptionItems();
             }
+        }
 
+        /// <summary>Reconciles WinUI's pre-Click toggle with mpv's actual
+        /// readback: re-picking the same preset stays ticked; a failed or
+        /// unknown read leaves no preset ticked.</summary>
+        private void SyncZoomOptionItems()
+        {
+            var readback = ReadZoomAspectReadback();
+            SyncZoomItems(_zoomFlyoutItems, readback);
+            SyncZoomItems(_zoomSubmenuItems, readback);
+        }
+
+        private static void SyncZoomItems(List<ToggleMenuFlyoutItem> items, string? readback)
+        {
+            foreach (var item in items)
+            {
+                if (item.Tag is string tag)
+                {
+                    item.IsChecked = AspectRatioOverrideMenuState.IsChecked(readback, tag);
+                }
+            }
         }
 
 
@@ -1430,7 +1499,7 @@ namespace mpv_winui.Domains.Playback
             // The button no longer carries a Flyout, so the popup is opened here
             // instead of by the framework -- and it is opened after the lists
             // above have been filled, not before.
-            OpenTrackSelector(TrackSelectionButton);
+            OpenTrackSelector(_trackSelectorAnchor ?? TrackSelectionButton);
 
         }
 
@@ -1503,6 +1572,9 @@ namespace mpv_winui.Domains.Playback
             {
 
                 _mediaPlayer.PlaybackSpeed(speed);
+                // ToggleMenuFlyoutItem flips before Click; reconcile from the actual speed so
+                // re-selecting the active preset (no SpeedChanged) never leaves it unchecked.
+                UpdatePlaybackRateUI(_mediaPlayer.PlaybackSpeed());
 
             }
 
@@ -1534,7 +1606,7 @@ namespace mpv_winui.Domains.Playback
 
         {
 
-            foreach (var item in PlaybackRateFlyout.Items)
+            foreach (var item in PlaybackRateFlyout.Items.Concat<MenuFlyoutItemBase>(_playbackRateSubmenuItems))
 
             {
 
@@ -1669,6 +1741,7 @@ namespace mpv_winui.Domains.Playback
                 InvalidateChapterCache();
 
                 UpdateChapterMarks(force: true);
+                UpdateAbLoopMarks();
 
                 var duration = MediaPlayer?.Duration() ?? 0.0;
 
@@ -2127,7 +2200,7 @@ namespace mpv_winui.Domains.Playback
 
                 UpdateTimeTexts(requested, duration);
 
-                if (AppContext.AppSetting.EnableVideoPreview && ProgressSlider.Maximum > 0)
+                if (PreviewAvailable && ProgressSlider.Maximum > 0)
 
                 {
 
@@ -2236,6 +2309,7 @@ namespace mpv_winui.Domains.Playback
             if (!_isDragging) UpdateProgressSliderValue(position, duration);
 
             UpdateTimeTexts(position, duration);
+            UpdateAbLoopMarks();
 
             OnPositionChanged?.Invoke();
 
@@ -2305,89 +2379,63 @@ namespace mpv_winui.Domains.Playback
 
 
 
+        /// <summary>
+        /// Active fullscreen state as presented by FullScreenButton's glyph. Only
+        /// UpdateFullScreenUI writes it; the video More toggle reads and re-syncs
+        /// to this same field, so the two surfaces cannot disagree.
+        /// </summary>
+        private bool _fullScreenActive;
+
+        /// <summary>
+        /// Active full-window state as presented by FullWindowButton's glyph.
+        /// Only UpdateFullWindowUI writes it; the video More toggle reads and
+        /// re-syncs to this same field.
+        /// </summary>
+        private bool _fullWindowActive;
+
         private void UpdateFullScreenUI(bool enabled)
-
         {
-
-            if (enabled)
-
-            {
-
-                VisualStateManager.GoToState(this, "FullScreenState", false);
-
-            }
-
-            else
-
-            {
-
-                VisualStateManager.GoToState(this, "NonFullScreenState", false);
-
-            }
-
+            var changed = _fullScreenActive != enabled;
+            _fullScreenActive = enabled;
+            if (changed) ApplyControlBarStyle();
+            VisualStateManager.GoToState(this, _fullScreenActive ? "FullScreenState" : "NonFullScreenState", false);
+            SyncFullScreenMenuItem();
         }
 
         private void UpdateFullWindowUI(bool enabled)
-
         {
-
-            if (enabled)
-
-            {
-
-                VisualStateManager.GoToState(this, "FullWindowState", false);
-
-            }
-
-            else
-
-            {
-
-                VisualStateManager.GoToState(this, "NonFullWindowState", false);
-
-            }
-
+            _fullWindowActive = enabled;
+            VisualStateManager.GoToState(this, _fullWindowActive ? "FullWindowState" : "NonFullWindowState", false);
+            SyncFullWindowMenuItem();
         }
 
-
-
-        private void UpdatePlaybackModeUI()
-
+        /// <summary>
+        /// The current playback mode as the bar presents it: the PlayerControl
+        /// visual-state name whose glyph setter shows the mode, and the localized
+        /// label. The direct ShuffleButton and its video More entry both read this
+        /// one answer, so the four-state cycle cannot be described two ways.
+        /// </summary>
+        private (string StateName, string Label) PlaybackModePresentation()
         {
-
             var lang = mpv_winui.AppContext.AppLang;
-
-            string stateName;
-
-            string label;
-
             if (MediaPlayer?.Shuffle() == true)
             {
-                stateName = "ModeShuffle";
-                label = lang.MoreShuffle;
+                return ("ModeShuffle", lang.MoreShuffle);
             }
-            else
+
+            return MediaPlayer?.GetRepeatState() switch
             {
-                switch (MediaPlayer?.GetRepeatState())
-                {
-                    case RepeatState.All:
-                        stateName = "ModeSequence";
-                        label = lang.ControlBarModeSequence;
-                        break;
+                RepeatState.All => ("ModeSequence", lang.ControlBarModeSequence),
+                RepeatState.One => ("ModeRepeatOne", lang.ControlBarModeRepeatOne),
+                _ => ("ModeNoRepeat", lang.ControlBarModeNoRepeat),
+            };
+        }
 
-                    case RepeatState.One:
-                        stateName = "ModeRepeatOne";
-                        label = lang.ControlBarModeRepeatOne;
-                        break;
+        private string PlaybackModeLabel() => PlaybackModePresentation().Label;
 
-                    default:
-                        stateName = "ModeNoRepeat";
-                        label = lang.ControlBarModeNoRepeat;
-                        break;
-                }
-            }
-
-
+        private void UpdatePlaybackModeUI()
+        {
+            var (stateName, label) = PlaybackModePresentation();
 
             VisualStateManager.GoToState(this, stateName, false);
 
@@ -2395,6 +2443,12 @@ namespace mpv_winui.Domains.Playback
 
             AutomationProperties.SetName(ShuffleButton, label);
 
+            // The overflow row is a second presentation of the same cycle: its
+            // text is the current-mode label, so it follows every state change.
+            if (_playbackModeMenuItem is { } overflowItem)
+            {
+                overflowItem.Text = label;
+            }
         }
 
 
@@ -2509,11 +2563,8 @@ namespace mpv_winui.Domains.Playback
 
                     default:
 
-                        // Medium and high volume share one glyph (the bundled
-
-                        // font has no distinct fourth step), so both ranges
-
-                        // land in VolumeState2.
+                        // Medium and high volume retain their established shared
+                        // system Volume2 glyph, so both ranges land in VolumeState2.
 
                         VisualStateManager.GoToState(this, "VolumeState2", useTransitions);
 
@@ -2536,6 +2587,7 @@ namespace mpv_winui.Domains.Playback
             UpdateToolbarVisibility(e.NewSize.Width);
 
             UpdateChapterMarks();
+            UpdateAbLoopMarks();
 
             // The peek card is a share of the bar, so it has to be re-sized with it - the
             // track-change path is the only other caller and it does not run on a resize.
@@ -2872,4 +2924,3 @@ namespace mpv_winui.Domains.Playback
     }
 
 }
-

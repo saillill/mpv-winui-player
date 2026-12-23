@@ -34,6 +34,8 @@ public sealed class OptionEditText
     public string RenameCaption { get; private set; } = "Rename…";
     public string DragHandleTip { get; private set; } = "Drag to reorder";
     public string EditTip { get; private set; } = "Rename this entry";
+    /// <summary>Badge text that names a hidden row or folder instead of only fading it.</summary>
+    public string HiddenBadge { get; private set; } = "Hidden";
 
     /// <summary>
     /// Caption of the row's hide entry. It flips to "show again" once the row is
@@ -62,6 +64,19 @@ public sealed class OptionEditText
     /// </summary>
     internal Action<object, string>? RowAction { get; set; }
 
+    /// <summary>
+    /// Raised when a customize menu built here opens (true) or closes (false).
+    /// The page's Escape handler is registered handledEventsToo, so it has to
+    /// know that an open menu owns Escape before it decides to leave the mode.
+    /// </summary>
+    public event Action<bool>? MenuOpenChanged;
+
+    private void TrackMenu(MenuFlyout menu)
+    {
+        menu.Opening += (_, _) => MenuOpenChanged?.Invoke(true);
+        menu.Closed += (_, _) => MenuOpenChanged?.Invoke(false);
+    }
+
     /// <summary>Pulls the current language into the captions.</summary>
     /// <param name="hiddenByUser">
     /// True when the row is hidden by the user, which turns the hide entry into
@@ -86,6 +101,7 @@ public sealed class OptionEditText
         RenameCaption = lang.CustomizeRename;
         DragHandleTip = lang.CustomizeDragHandleTip;
         EditTip = lang.CustomizeRename;
+        HiddenBadge = lang.CustomizeHiddenBadge;
         BuildRowMenu();
     }
 
@@ -122,6 +138,7 @@ public sealed class OptionEditText
         Add(HideToggleCaption, "ToggleRowHidden_Click");
 
         RowMenu = menu;
+        TrackMenu(menu);
     }
 
     /// <summary>
@@ -140,7 +157,9 @@ public sealed class OptionEditText
         Action? rename,
         Action? delete,
         Action? toggleHide = null,
-        bool isHidden = false)
+        bool isHidden = false,
+        Action? moveUp = null,
+        Action? moveDown = null)
     {
         // MenuFlyoutItem derives from MenuFlyoutItemBase, and so does the
         // separator, so the list is typed as the base to hold both.
@@ -158,6 +177,24 @@ public sealed class OptionEditText
         {
             var item = new MenuFlyoutItem { Text = RenameCaption };
             item.Click += (_, _) => rename();
+            items.Add(item);
+        }
+
+        // Folder reordering by menu was already available on the folder
+        // heading inside the card pane; the tree node's own menu offers the
+        // same two operations so moving a folder never depends on which pane
+        // it happens to be reached from. Categories keep drag reorder only.
+        if (moveUp is not null)
+        {
+            var item = new MenuFlyoutItem { Text = MoveUpCaption };
+            item.Click += (_, _) => moveUp();
+            items.Add(item);
+        }
+
+        if (moveDown is not null)
+        {
+            var item = new MenuFlyoutItem { Text = MoveDownCaption };
+            item.Click += (_, _) => moveDown();
             items.Add(item);
         }
 
@@ -194,5 +231,6 @@ public sealed class OptionEditText
         {
             Menu.Items.Add(item);
         }
+        TrackMenu(Menu);
     }
 }

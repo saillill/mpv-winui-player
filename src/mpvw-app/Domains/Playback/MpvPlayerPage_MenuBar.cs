@@ -6,6 +6,7 @@ using mpv_winui.Platform.FileSystem;
 using mpv_winui.Domains.Menu.Service;
 using mpv_winui.Domains.Menu.MenuEditor;
 using mpv_winui.Domains.Menu;
+using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Domains.Settings.Controls;
 using System;
 using System.Collections.Generic;
@@ -136,6 +137,11 @@ namespace mpv_winui.Domains.Playback
             RegisterMenuAction("edit-menu-menubar", p =>
             {
                 p.ShowMenuEditorWindow(MenuBarService.Instance.FilePath, MenuType.Menubar);
+                return Task.CompletedTask;
+            });
+            RegisterMenuAction("edit-menu-scenes", p =>
+            {
+                p.ShowSceneMenuEditorWindow();
                 return Task.CompletedTask;
             });
             RegisterMenuAction("edit-menu-mpv", p =>
@@ -567,6 +573,22 @@ namespace mpv_winui.Domains.Playback
             if (App.Window is MainWindow window)
             {
                 window.OpenMenuEditorWindow(filePath, type);
+            }
+        }
+
+        /// <summary>
+        /// Opens the scene editor on the scene the user just right-clicked.
+        ///
+        /// <para>"Edit this menu" belongs in the menu it edits — that is the
+        /// whole point of the entry — so the scene is passed in rather than left
+        /// for the user to pick again. The window is the same one the conf
+        /// editors use; the page switches modes on its parameter.</para>
+        /// </summary>
+        private void ShowSceneMenuEditorWindow(SceneKind? scene = null)
+        {
+            if (App.Window is MainWindow window)
+            {
+                window.OpenSceneMenuEditorWindow(scene ?? SceneKind.PlayerView);
             }
         }
 

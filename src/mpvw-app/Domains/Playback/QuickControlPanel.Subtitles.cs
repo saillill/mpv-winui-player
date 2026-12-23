@@ -13,6 +13,18 @@ public sealed partial class QuickControlPanel
     private void BuildPanelSubtitles(StackPanel root)
     {
         var lang = AppContext.AppLang;
+        if (MediaPlayer?.GetSubtitleTracks() is { Count: > 0 } tracks)
+        {
+            var choices = new List<(string, string)> { ("no", lang.Off) };
+            foreach (var track in tracks)
+            {
+                var id = track.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                choices.Add((id, $"{id}  {track.Lang}  {track.Title}  {track.Codec}".Trim()));
+            }
+            root.Children.Add(PanelGroup(
+                PanelChoiceRow(lang.QuickMainSub, ChoiceOption("sid", "auto"), choices.ToArray()),
+                PanelChoiceRow(lang.QuickSecondSub, ChoiceOption("secondary-sid", "no"), choices.ToArray())));
+        }
         var fontField = ChoiceOption("sub-font", "sans-serif");
         var currentFont = fontField.CurrentValue;
         var fonts = new List<string>
@@ -127,12 +139,14 @@ public sealed partial class QuickControlPanel
             margin.ResetCommand();
         };
         root.Children.Add(PanelGroup(
+            lang.SettingsGroupSubtitleText,
             PanelSection(FieldLabel(lang.SettingsSubFont, fontField.IsMpvConfManaged()), _panelFontBox),
             PanelSection(FieldLabel(lang.SettingsSubFontSize, sizeField.IsMpvConfManaged()), sizeBox),
             PanelButtonRow(bold, italic)));
 
-        root.Children.Add(PanelOptionCard(PanelSliderRow(
-            lang.SettingsSubDelay, NumberOption("sub-delay", QuickControlDefaults.SubDelay), -10, 10, 0.1)));
+        root.Children.Add(PanelGroup(
+            lang.SettingsSubtitleSyncSection,
+            PanelSliderRow(lang.SettingsSubDelay, NumberOption("sub-delay", QuickControlDefaults.SubDelay), -10, 10, 0.1)));
 
         Button PadButton(string glyph, string name, Action click, bool configOwned, bool isKnown)
         {
@@ -162,7 +176,8 @@ public sealed partial class QuickControlPanel
         positionControls.Children.Add(directions);
         Grid.SetColumn(resetPos, 1);
         positionControls.Children.Add(resetPos);
-        root.Children.Add(PanelOptionCard(
-            PanelSection(FieldLabel(lang.SettingsSubPos, positionOwned || marginOwned), positionControls)));
+        root.Children.Add(PanelExpander(
+            lang.SettingsSubPos,
+            PanelOptionCard(PanelSection(FieldLabel(lang.SettingsSubPos, positionOwned || marginOwned), positionControls))));
     }
 }

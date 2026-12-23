@@ -15,6 +15,10 @@ public partial class OptionTemplateSelector : DataTemplateSelector
     /// inside it, instead of navigating to a page.</summary>
     public DataTemplate? SectionExpanderTemplate { get; set; }
 
+    /// <summary>Search-only path caption. A clickable path opens its real
+    /// detail page; a plain one marks matches that stay editable in place.</summary>
+    public DataTemplate? SearchPathTemplate { get; set; }
+
     public DataTemplate BooleanTemplate { get; set; } = null!;
     public DataTemplate TextTemplate { get; set; } = null!;
     public DataTemplate IntegerTemplate { get; set; } = null!;
@@ -64,6 +68,11 @@ public partial class OptionTemplateSelector : DataTemplateSelector
         if (item is SectionHeaderItem)
         {
             return SectionHeaderTemplate;
+        }
+
+        if (item is SearchPathHeaderItem && SearchPathTemplate is not null)
+        {
+            return SearchPathTemplate;
         }
 
         // Before the generic Option case: a folded section arrives as its own

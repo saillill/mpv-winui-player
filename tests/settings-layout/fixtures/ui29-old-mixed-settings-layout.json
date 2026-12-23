@@ -1,0 +1,110 @@
+{
+  "version": 2,
+  "order": [
+    "ThemeType",
+    "CurrentLanguage",
+    "CheckForUpdates"
+  ],
+  "entries": {
+    "ThemeType": {
+      "SectionId": "sec:DeskBoard"
+    },
+    "TitleBar": {
+      "SectionId": "sec:DeskBoard"
+    },
+    "CurrentLanguage": {
+      "SectionId": "sec:DeskBoard"
+    },
+    "EnableDebugLog": {
+      "SectionId": "sec:ToolsBoard"
+    },
+    "ActionExportConfig": {
+      "SectionId": "sec:ToolsBoard"
+    },
+    "OsdLevel": {
+      "SectionId": "sec:OsdBoard"
+    },
+    "OsdTest": {
+      "Label": "Osd test renamed",
+      "Scope": "all",
+      "SectionId": "sec:OsdBoard"
+    },
+    "V2": {
+      "SectionId": "sec:VideoOne"
+    },
+    "Hwdec": {
+      "Hidden": true
+    },
+    "V1": {
+      "Label": "Old key not in UI28 world"
+    },
+    "section-label:SectionAudioOutput": {
+      "Label": "Sound out",
+      "Scope": "all"
+    },
+    "category-label:desktop": {
+      "Label": "My general",
+      "Scope": "all"
+    },
+    "category-label:tools": {
+      "Label": "My about",
+      "Scope": "all"
+    },
+    "category-label:osd": {
+      "Label": "My shortcuts",
+      "Scope": "all"
+    }
+  },
+  "categoryOrder": [
+    "osd",
+    "video",
+    "tools",
+    "desktop",
+    "cat:mine",
+    "appearance"
+  ],
+  "hiddenCategories": [
+    "audio"
+  ],
+  "sectionOrder": [],
+  "hiddenSections": [],
+  "customSections": [
+    {
+      "Id": "sec:DeskBoard",
+      "CategoryKey": "desktop",
+      "Name": "DeskBoard"
+    },
+    {
+      "Id": "sec:ToolsBoard",
+      "CategoryKey": "tools",
+      "Name": "ToolsBoard"
+    },
+    {
+      "Id": "sec:OsdBoard",
+      "CategoryKey": "osd",
+      "Name": "OsdBoard"
+    },
+    {
+      "Id": "sec:VideoOne",
+      "CategoryKey": "video",
+      "Name": "VideoOne"
+    },
+    {
+      "Id": "sec:OldEmpty",
+      "CategoryKey": "desktop",
+      "Name": "OldEmpty"
+    },
+    {
+      "Id": "sec:MyFolder",
+      "CategoryKey": "cat:mine",
+      "Name": "MyFolder"
+    }
+  ],
+  "customCategories": [
+    {
+      "id": "cat:mine",
+      "name": "My category",
+      "glyph": "\uE8B7"
+    }
+  ]
+}

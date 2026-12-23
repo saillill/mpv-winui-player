@@ -89,6 +89,10 @@ public sealed partial class SettingsPage
 
     private void WireCustomizeEvents(Controls.OptionListControl list)
     {
+        // Card/heading menus live inside the list control; while one is open Esc must
+        // only dismiss it, not also start the leave-customize flow.
+        list.CustomizeMenuOpenChanged += open => _optionListMenuOpen = open;
+
         list.HideRequested += option => EditLayout(
             () => SetHidden(option, true),
             RebuildLocalizedContent);
@@ -139,11 +143,9 @@ public sealed partial class SettingsPage
             () => MoveRowToSection(optionKey, sectionId),
             RequestDeferredRebuild);
 
-        list.CreateSectionRequested += async () => await CreateSectionInteractiveAsync();
-
-        // A column groups cards here and nowhere else, so it is created as a
-        // pane-only section: no sidebar node grows out of it.
-        list.CreateColumnRequested += async () => await CreatePaneColumnInteractiveAsync();
+        // The pane's structural actions (new folder, new column, show hidden)
+        // now live on the page's fixed pane bar, so those handlers call the
+        // page methods directly; the list control only renders rows.
 
         list.RenameRowRequested += async (optionKey, current) => await RenameRowInteractiveAsync(optionKey, current);
 
@@ -221,7 +223,7 @@ public sealed partial class SettingsPage
             DefaultButton = ContentDialogButton.Close,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await ShowCustomizeDialogAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -301,7 +303,7 @@ public sealed partial class SettingsPage
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await ShowCustomizeDialogAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -421,7 +423,7 @@ public sealed partial class SettingsPage
             }
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await ShowCustomizeDialogAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -441,27 +443,7 @@ public sealed partial class SettingsPage
     /// unidentifiable entry behind.
     /// </summary>
     private void ApplyRowRename(string optionKey, string label, string description, bool allLanguages)
-    {
-        var entry = _layout.EntryFor(optionKey);
-
-        entry.Label = string.IsNullOrEmpty(label) ? null : label;
-        entry.Description = string.IsNullOrEmpty(description) ? null : description;
-
-        if (entry.Label is null && entry.Description is null)
-        {
-            // Nothing overridden: drop scope too so the file stays clean.
-            entry.Scope = null;
-            entry.Language = null;
-        }
-        else
-        {
-            entry.Scope = allLanguages ? RenameScopes.All : RenameScopes.Current;
-            entry.Language = allLanguages ? null : ActiveLanguageKey;
-        }
-
-        _layout.Prune(optionKey);
-        SaveLayout();
-    }
+        => RenameRow(optionKey, label, description, allLanguages);
 
     /// <summary>
     /// Renames a folder. The folder's id — which every row points at — is left
@@ -476,7 +458,6 @@ public sealed partial class SettingsPage
         // the same scope choice as a row. A folder the user created has no
         // built-in text, so its name is pure content and always applies.
         var builtIn = SettingsSections.CaptionFor(sectionId) is not null;
-        var custom = _layout.FindSection(sectionId);
 
         var labelBox = new TextBox
         {
@@ -528,45 +509,19 @@ public sealed partial class SettingsPage
             DefaultButton = ContentDialogButton.Primary,
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await ShowCustomizeDialogAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
 
         var name = labelBox.Text.Trim();
-        if (string.IsNullOrEmpty(name))
-        {
-            return;
-        }
 
+        // RenameSection owns the built-in/user-folder split and the clear rules
+        // (an empty name restores a built-in folder, as the hint promises).
         EditLayout(
-            () =>
-            {
-                if (custom is not null)
-                {
-                    custom.DisplayName = string.Equals(name, custom.Name, StringComparison.Ordinal) ? null : name;
-                }
-                else
-                {
-                    // Built-in folder: reuse the row-style override entry so one
-                    // mechanism covers rows and folders alike.
-                    var entry = _layout.EntryFor(SectionEntryKey(sectionId));
-                    entry.Label = string.Equals(name, currentCaption, StringComparison.Ordinal) ? null : name;
-                    entry.Scope = scopeToggle?.IsOn == true ? RenameScopes.All : RenameScopes.Current;
-                    entry.Language = scopeToggle?.IsOn == true ? null : ActiveLanguageKey;
-                    _layout.Prune(SectionEntryKey(sectionId));
-                }
-
-                SaveLayout();
-            },
+            () => RenameSection(sectionId, name, scopeToggle?.IsOn == true),
             RequestDeferredRebuild);
     }
-
-    /// <summary>
-    /// Key a built-in folder's rename override is stored under. Prefixed so it
-    /// cannot collide with a real option key.
-    /// </summary>
-    private static string SectionEntryKey(string sectionId) => "section-label:" + sectionId;
 
     /// <summary>
     /// Renames a sidebar category, reached from the pane's own menu or from the
@@ -587,7 +542,7 @@ public sealed partial class SettingsPage
         var lang = AppContext.AppLang;
 
         var custom = _layout.FindCategory(categoryKey);
-        var builtInCaption = SettingsSections.CategoryCaptionFor(categoryKey);
+        var builtInCaption = BuiltInCategoryCaption(categoryKey);
         if (custom is null && builtInCaption is null)
         {
             return;
@@ -679,7 +634,7 @@ public sealed partial class SettingsPage
             }
         };
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        if (await ShowCustomizeDialogAsync(dialog) != ContentDialogResult.Primary)
         {
             return;
         }
@@ -687,84 +642,82 @@ public sealed partial class SettingsPage
         var name = labelBox.Text.Trim();
 
         EditLayout(
-            () =>
-            {
-                if (custom is not null)
-                {
-                    // The user's own text, so it applies in every language;
-                    // DisplayName carries it without disturbing the id or the
-                    // original name.
-                    custom.DisplayName = string.Equals(name, custom.Name, StringComparison.Ordinal) ? null : name;
-                }
-                else
-                {
-                    var entry = _layout.EntryFor(CategoryEntryKey(categoryKey));
-
-                    // Empty, or typed back to the built-in caption, means "no
-                    // override": clearing it is how the user gets the app's own
-                    // name back, which is what the placeholder promises.
-                    entry.Label = name.Length == 0 || string.Equals(name, builtInCaption, StringComparison.Ordinal)
-                        ? null
-                        : name;
-                    entry.Scope = scopeToggle?.IsOn == true ? RenameScopes.All : RenameScopes.Current;
-                    entry.Language = scopeToggle?.IsOn == true ? null : ActiveLanguageKey;
-                    _layout.Prune(CategoryEntryKey(categoryKey));
-                }
-
-                SaveLayout();
-            },
+            () => RenameCategory(categoryKey, name, scopeToggle?.IsOn == true),
             RequestDeferredRebuild);
     }
 
-    /// <summary>Current display name of a folder, honouring any rename.</summary>
-    private string SectionDisplayName(string sectionId, string fallbackCaption)
+    private async void OnCustomizeToggleClick(object sender, RoutedEventArgs e)
     {
-        if (LabelOverrides.ResolveLabel(
-                _layout.Entries.TryGetValue(SectionEntryKey(sectionId), out var e) ? e : null,
-                ActiveLanguageKey) is { } renamed && !string.IsNullOrEmpty(renamed))
+        if (CustomizeToggle.IsChecked == true)
         {
-            return renamed;
+            if (_customizeMode)
+            {
+                return;
+            }
+
+            if (_exitFlow.IsBusy)
+            {
+                CustomizeToggle.IsChecked = false;
+                return;
+            }
+
+            EnterCustomizeMode();
+            return;
         }
 
-        return _layout.FindSection(sectionId)?.DisplayFor(ActiveLanguageKey) ?? fallbackCaption;
+        if (!_customizeMode)
+        {
+            return;
+        }
+
+        // The toggle is a real exit gesture, not a shortcut around the dirty
+        // confirmation: it uses the same gate as the footer button, Esc and
+        // window close. If the user cancels (or persistence fails), the next
+        // visual frame checks it again because the mode is still active.
+        await RequestCustomizeExitAsync(CustomizeExitTrigger.Toggle);
+        if (_customizeMode)
+        {
+            CustomizeToggle.IsChecked = true;
+        }
     }
 
-    private void OnCustomizeToggleClick(object sender, RoutedEventArgs e)
+    /// <summary>Opens one fresh customize session and its bookmark-manager surface.</summary>
+    private void EnterCustomizeMode()
     {
-        var entering = CustomizeToggle.IsChecked == true;
-        _customizeMode = entering;
-        OptionsControl.CustomizeMode = entering;
-        CustomizeOptionsControl.CustomizeMode = entering;
+        _customizeMode = true;
+        OptionsControl.CustomizeMode = true;
+        CustomizeOptionsControl.CustomizeMode = true;
 
         // Customize mode swaps the flat card list for the bookmark-manager
         // surface: a folder tree on the left, the selected node's cards on the
         // right. Leaving it swaps back, which is why both hosts are toggled
         // here rather than left to the option list.
-        CustomizeRoot.Visibility = entering ? Visibility.Visible : Visibility.Collapsed;
-        BrowseHost.Visibility = entering ? Visibility.Collapsed : Visibility.Visible;
+        CustomizeRoot.Visibility = Visibility.Visible;
+        BrowseHost.Visibility = Visibility.Collapsed;
 
         // The tree lists the same categories the NavigationView pane does, so
         // while it is up the pane is redundant: two identical sidebars read as
         // a bug. The pane returns on exit, so the page's own navigation is
         // untouched.
-        CategoryNav.IsPaneVisible = !entering;
+        CategoryNav.IsPaneVisible = false;
 
-        if (entering)
+        BeginCustomizeSession();
+        ApplyCustomizeChrome();
+        SettingsWindow.Instance?.UpdateNavigationState(CanGoBack);
+
+        // A fresh session starts expanded: a collapsed rail with no cards
+        // on screen would look empty. In a narrow window, though, the 272 DIP
+        // tree would leave the card pane too thin to read, so the same fresh
+        // entry begins on the 44 DIP arrow rail instead; the expand button is
+        // right there and brings the full tree back.
+        SetSidebarCollapsed(false);
+        if (XamlRoot?.Size.Width is > 0 and < 680)
         {
-            BeginCustomizeSession();
-            ApplyCustomizeChrome();
-
-            // A fresh session starts expanded: a collapsed rail with no cards
-            // on screen would look empty.
-            SetSidebarCollapsed(false);
-        }
-        else
-        {
-            EndCustomizeSession();
+            SetSidebarCollapsed(true);
         }
 
-        // Rebuild either way: entering the mode is what attaches the pane's own
-        // edit menus and fills the tree, and leaving it is what drops them.
+        // Entering the mode attaches the pane's own edit menus and fills the
+        // tree; leaving it goes through CompleteCustomizeExit -> rebuild.
         RebuildLocalizedContent();
         UpdateCustomizeToggleText();
     }
@@ -776,19 +729,50 @@ public sealed partial class SettingsPage
         var lang = AppContext.AppLang;
         CustomizeScopeBar.Title = lang.CustomizeScopeBannerTitle;
         CustomizeScopeBar.Message = $"{lang.CustomizeReadOnlyNotice} {lang.CustomizeScopeLanguageNote}";
-        AddCategoryButtonText.Text = lang.CustomizeAddTopLevel;
-        ToolTipService.SetToolTip(AddCategoryButton, lang.CustomizeAddTopLevelHint);
-        TreeHintText.Text = lang.CustomizeAddTopLevelHint;
+
+        // Sidebar header: the caption names the structure, the button says what
+        // it does ("Add") and its tooltip names the two things the menu offers.
+        // The old hint line under the header repeated both and was removed.
+        TreeTitleText.Text = lang.CustomizeTreeTitle;
+        AddCategoryButtonText.Text = lang.CustomizeTreeAdd;
+        ToolTipService.SetToolTip(AddCategoryButton, lang.CustomizeTreeAddHint);
         ToolTipService.SetToolTip(CollapseSidebarButton, lang.CustomizeCollapseSidebarTip);
         ToolTipService.SetToolTip(ExpandSidebarButton, lang.CustomizeExpandSidebarTip);
+        ToolTipService.SetToolTip(CustomizeRestoreHiddenButton, lang.CustomizeRestoreCategories);
 
-        // The "add" button is a glyph plus a TextBlock, and the two sidebar
-        // arrows and the toolbar switch are icon-only: none of them exposes a
-        // UIA name on its own, so the tooltip text doubles as the accessible
-        // name or a screen reader announces them all as "button".
-        AutomationProperties.SetName(AddCategoryButton, lang.CustomizeAddTopLevel);
+        // Glyph + TextBlock buttons and icon-only buttons expose no composed
+        // UIA name on their own, so every toolbar control is named explicitly.
+        // The narrow-pane mode hides only the captions; these names and the
+        // tooltips stay, so the buttons remain identifiable at any width.
+        AutomationProperties.SetName(AddCategoryButton, lang.CustomizeTreeAddHint);
         AutomationProperties.SetName(CollapseSidebarButton, lang.CustomizeCollapseSidebarTip);
         AutomationProperties.SetName(ExpandSidebarButton, lang.CustomizeExpandSidebarTip);
+        AutomationProperties.SetName(CustomizeRestoreHiddenButton, lang.CustomizeRestoreCategories);
+
+        // The restore entry exists only when either paired hidden list has an
+        // item. Collapsed removes its layout slot entirely, so a clean layout
+        // pays no reserved column or gap. It is a regular header Button outside
+        // the compact-caption logic, keeping it visible and Tab-reachable even
+        // at the narrow pane width.
+        CustomizeRestoreHiddenButton.Visibility = HasHiddenLayoutEntries ? Visibility.Visible : Visibility.Collapsed;
+
+        // Fixed pane bar (outside the scroller): the title is what the selected
+        // tree node is, and these three controls are the pane's structural and
+        // visibility actions. They used to be built inside the scrolling list.
+        CustomizeShowHiddenText.Text = lang.CustomizeShowHidden;
+        ToolTipService.SetToolTip(CustomizeShowHiddenToggle, lang.CustomizeShowHiddenHint);
+        AutomationProperties.SetName(CustomizeShowHiddenToggle, lang.CustomizeShowHidden);
+        CustomizeShowHiddenToggle.IsChecked = CustomizeOptionsControl.ShowHidden;
+
+        CustomizeNewColumnText.Text = lang.CustomizeNewColumn;
+        ToolTipService.SetToolTip(CustomizeNewColumnButton, lang.CustomizeNewColumnHint);
+        AutomationProperties.SetName(CustomizeNewColumnButton, lang.CustomizeNewColumn);
+
+        CustomizeNewSectionText.Text = lang.CustomizeNewSubmenu;
+        ToolTipService.SetToolTip(CustomizeNewSectionButton, lang.CustomizeNewSubmenuHint);
+        AutomationProperties.SetName(CustomizeNewSectionButton, lang.CustomizeNewSubmenu);
+
+        UpdateCustomizePaneBarLayout();
 
         // The footer is a different set of jobs while customizing, so the
         // browsing buttons step aside rather than sitting next to controls that

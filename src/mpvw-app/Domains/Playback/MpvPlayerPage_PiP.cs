@@ -58,6 +58,12 @@ public sealed partial class MpvPlayerPage
         pipWindow.ShowPiP(width, height);
         UpdatePiPPanelScale();
 
+        // The PiP window has its own taskbar button, therefore its own hover
+        // preview, therefore its own three buttons - driving the same player.
+        // The main window is hidden on the next line, which discards its own
+        // toolbar; it is re-added when the main window comes back.
+        UpdatePiPTaskbarThumbnails();
+
         if (App.Window is MainWindow mainWindow)
         {
             mainWindow.HideForPiP();
@@ -91,6 +97,10 @@ public sealed partial class MpvPlayerPage
         {
             mainWindow.RestoreFromPiP();
         }
+
+        // The main window's taskbar button comes back with it, so its toolbar has
+        // to be re-added; the PiP window keeps its own until it is hidden.
+        ReattachMainTaskbarThumbnails();
 
         // Defer sizing until the main window is shown and PlayerView has been
         // re-measured: running UpdateMainViewSize while the window was still
@@ -187,6 +197,11 @@ public sealed partial class MpvPlayerPage
         {
             pipWindow.VideoPanel.CompositionScaleChanged -= PiPView_CompositionScaleChanged;
             pipWindow.Detach();
+
+            // The toolbar's COM object and its window subclass belong to this
+            // window's handle, so they are released before the window goes.
+            DisposePiPTaskbarThumbnails();
+
             pipWindow.CloseForTeardown();
             _pipWindow = null;
         }

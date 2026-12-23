@@ -407,3 +407,13 @@ _cloud/
 # checkers police it like any other document.
 # ---------------------------------------------------------------
 /archive/
+
+# The DLSS 5 bridge is compiled by build.ps1 (and staged next to mpvw.exe).
+# Its build output, including the contract stub, is never source: the stub is a
+# test fixture, not a payload, and neither binary is covered by this repository's
+# licence.
+/tools/dlss5-bridge/build/
+# The DLSS 5 host's build output. Same reason: the exe is a build product, and
+# the payload it needs beside it (ReShade, the add-ons, the NGX runtimes) is
+# never in the repository.
+/tools/dlss5-host/build/

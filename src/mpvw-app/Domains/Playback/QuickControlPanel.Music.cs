@@ -52,13 +52,17 @@ public sealed partial class QuickControlPanel
             }),
             false,
             () => MpvConfOverrides.IsUserOwned("loop-file") || MpvConfOverrides.IsUserOwned("loop-playlist"));
-        root.Children.Add(PanelGroup(PanelToggleButton(lang.MoreShuffle, "\uEF37", shuffle),
+        root.Children.Add(PanelGroup(
+            lang.SettingsCategoryPlayback,
+            PanelToggleButton(lang.MoreShuffle, "\uEF37", shuffle),
             PanelChoiceRow(lang.MoreRepeat, repeat,
             ("off", lang.OsdLoopOff),
             ("all", lang.OsdLoopPlaylist),
             ("one", lang.OsdLoopFile))));
 
-        root.Children.Add(PanelGroup(PanelSliderRow(
+        root.Children.Add(PanelGroup(
+            lang.MoreSettings,
+            PanelSliderRow(
             lang.PanelSpeed, NumberOption("speed", QuickControlDefaults.Speed), 0.5, 2, 0.1),
             PanelChoiceRow(
             lang.SettingsAudioGapless, ChoiceOption("gapless-audio", "weak", isAdvanced: true),
@@ -72,7 +76,9 @@ public sealed partial class QuickControlPanel
     {
         var lang = AppContext.AppLang;
         var device = ChoiceOption("audio-device", "auto", isAdvanced: true);
-        root.Children.Add(PanelGroup(PanelSection(
+        root.Children.Add(PanelGroup(
+            lang.PanelQuality,
+            PanelSection(
             FieldLabel(lang.SettingsAudioDevice, device.IsMpvConfManaged()),
             PanelAudioDeviceSelector(device)),
             PanelToggleButton(lang.SettingsAudioExclusive, "\uEB43", BooleanOption("audio-exclusive", isAdvanced: true)),
@@ -83,7 +89,9 @@ public sealed partial class QuickControlPanel
             ("48000", "48 kHz"),
             ("96000", "96 kHz"),
             ("192000", "192 kHz"))));
-        root.Children.Add(PanelGroup(PanelChoiceRow(
+        root.Children.Add(PanelGroup(
+            lang.SettingsReplaygain,
+            PanelChoiceRow(
             lang.SettingsReplaygain, ChoiceOption("replaygain", "no", isAdvanced: true),
             ("no", lang.OptionValueOff),
             ("track", lang.OptionValueReplaygainTrack),
@@ -91,8 +99,9 @@ public sealed partial class QuickControlPanel
             PanelSliderRow(lang.PanelRgPreamp, NumberOption("replaygain-preamp", 0, isAdvanced: true), -10, 10, 0.1),
             PanelToggleButton(
                 lang.PanelRgClip, "\uF194", BooleanOption("replaygain-clip", isAdvanced: true))));
-        root.Children.Add(PanelOptionCard(PanelSliderRow(
-            lang.SettingsAudioDelay, NumberOption("audio-delay", QuickControlDefaults.AudioDelay), -10, 10, 0.1)));
+        root.Children.Add(PanelGroup(
+            lang.SettingsAudioDelay,
+            PanelSliderRow(lang.SettingsAudioDelay, NumberOption("audio-delay", QuickControlDefaults.AudioDelay), -10, 10, 0.1)));
     }
 
     /// <summary>Equalizer page: preset, the ten bands, and the level offset.</summary>
@@ -110,7 +119,9 @@ public sealed partial class QuickControlPanel
             value => ChangePanelEqualizer(live => new EqualizerState(value, live.Gains)),
             true,
             () => MpvConfOverrides.IsUserOwned("af"));
-        root.Children.Add(PanelOptionCard(PanelSliderRow(lang.PanelEqPreamp, preamp, -12, 12, 0.5)));
+        root.Children.Add(PanelGroup(
+            lang.PanelEqPreamp,
+            PanelSliderRow(lang.PanelEqPreamp, preamp, -12, 12, 0.5)));
     }
 
     /// <summary>
@@ -133,7 +144,7 @@ public sealed partial class QuickControlPanel
             choices[i] = (track.Index.ToString(CultureInfo.InvariantCulture), label);
         }
 
-        root.Children.Add(PanelOptionCard(PanelChoiceRow(
-            lang.ControlBarIconTracks, ChoiceOption("aid", "auto"), choices)));
+        root.Children.Add(PanelGroup(
+            PanelChoiceRow(lang.AudioTracks, ChoiceOption("aid", "auto"), choices)));
     }
 }

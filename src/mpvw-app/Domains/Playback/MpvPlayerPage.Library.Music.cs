@@ -1362,6 +1362,9 @@ namespace mpv_winui.Domains.Playback
             card.MoreRequested -= Card_MoreRequested;
             card.MoreRequested += Card_MoreRequested;
 
+            card.ContextMenuRequested -= Card_ContextMenuRequested;
+            card.ContextMenuRequested += Card_ContextMenuRequested;
+
             card.SelectionRequested -= Card_SelectionRequested;
             card.SelectionRequested += Card_SelectionRequested;
         }

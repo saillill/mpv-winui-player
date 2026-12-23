@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <utility>
 #include <dxgi1_2.h>
+#include <d3dcompiler.h>
 #include <winrt/Windows.Security.Cryptography.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -34,10 +35,28 @@ using namespace winrt;
 using namespace Microsoft::UI::Xaml::Controls;
 using namespace Windows::Foundation::Collections;
 
+#ifdef max
+#undef max
+#endif
+#ifdef min
+#undef min
+#endif
+
+#pragma comment(lib, "d3d11.lib")
+#pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "d3dcompiler.lib")
+
 namespace winrt::mpv_winrt::implementation
 {
     namespace
     {
+        // The only way to reach the bytes behind an IBuffer. Same declaration
+        // MpvPreviewer uses; the interface is not projected by C++/WinRT.
+        struct __declspec(uuid("905a0fef-bc53-11df-8c49-001e4fc686da")) IBufferByteAccess : ::IUnknown
+        {
+            virtual HRESULT __stdcall Buffer(BYTE** value) = 0;
+        };
+
         // ---- MediaInfo, loaded on demand -----------------------------------
         //
         // Not linked. MediaInfo.dll is a runtime payload beside mpvw.exe
@@ -241,6 +260,7 @@ namespace winrt::mpv_winrt::implementation
     void MpvPlayer::Destroy()
     {
         StopEventThread();
+        DetachDlss5HdrPreview();
         std::lock_guard shaderLock(m_shaderMutex);
         if (m_mpv)
         {
@@ -493,6 +513,16 @@ namespace winrt::mpv_winrt::implementation
             L"mpv-winrt",
             winrt::hstring(text));
         m_logMessageEvent(message);
+    }
+
+    void MpvPlayer::EmitDlss5Log(std::wstring const& text)
+    {
+        if (!m_logMessageEvent)
+        {
+            return;
+        }
+        m_logMessageEvent(winrt::make<implementation::MpvLogEventArgs>(
+            L"info", L"mpv-winrt", winrt::hstring(text)));
     }
 
     void MpvPlayer::HandleMpvEvent(mpv_event* event)
@@ -1011,6 +1041,320 @@ namespace winrt::mpv_winrt::implementation
     {
         m_playlistChangedEvent.remove(token);
     }
+    namespace
+    {
+        // One row of RGB0/RGBA into BGRA, which is what the overlay takes.
+        void CopySwapRedBlue(const BYTE* row, BYTE* out, int width)
+        {
+            for (int x = 0; x < width; ++x)
+            {
+                out[x * 4 + 0] = row[x * 4 + 2];
+                out[x * 4 + 1] = row[x * 4 + 1];
+                out[x * 4 + 2] = row[x * 4 + 0];
+                out[x * 4 + 3] = 0xFF;
+            }
+        }
+
+        // Which HDR transfer function the video output is using, or empty for
+        // SDR. Read from mpv's own video-out-params text rather than assumed:
+        // the same player runs in SDR or HDR depending on the filters and the
+        // display, and the frames differ accordingly.
+        std::string OutputTransferOf(const std::string& outputParams)
+        {
+            const auto key = outputParams.find("\"gamma\"");
+            if (key == std::string::npos)
+            {
+                return {};
+            }
+            const auto colon = outputParams.find('"', key + 7);
+            if (colon == std::string::npos)
+            {
+                return {};
+            }
+            const auto end = outputParams.find('"', colon + 1);
+            if (end == std::string::npos || end - colon > 12)
+            {
+                return {};
+            }
+            const std::string gamma = outputParams.substr(colon + 1, end - colon - 1);
+            if (gamma == "pq" || gamma == "st2084")
+            {
+                return "PQ";
+            }
+            if (gamma == "hlg")
+            {
+                return "HLG";
+            }
+            return {};
+        }
+
+        // Area-average reduction of an 8-bit 4-channel image. Spans are integer
+        // source ranges, so the common case (a 2x upscaled output) is an exact
+        // 2x2 box: no aliasing, no colour shift, and the result is what the
+        // picture at this size has, not a resampled guess.
+        void DownscaleAreaBgra(const BYTE* source, int sourceWidth, int sourceHeight, int sourceStride,
+                               BYTE* destination, int destinationWidth, int destinationHeight, bool swapRedBlue)
+        {
+            std::vector<uint32_t> xStart(static_cast<size_t>(destinationWidth));
+            std::vector<uint32_t> xCount(static_cast<size_t>(destinationWidth));
+            for (int x = 0; x < destinationWidth; ++x)
+            {
+                uint32_t begin = static_cast<uint32_t>((static_cast<uint64_t>(x) * sourceWidth) / destinationWidth);
+                uint32_t end = static_cast<uint32_t>((static_cast<uint64_t>(x + 1) * sourceWidth) / destinationWidth);
+                if (end <= begin)
+                {
+                    end = begin + 1;
+                }
+                xStart[x] = begin;
+                xCount[x] = end - begin;
+            }
+
+            std::vector<uint32_t> columns(static_cast<size_t>(sourceWidth) * 3);
+            for (int y = 0; y < destinationHeight; ++y)
+            {
+                uint32_t rowBegin = static_cast<uint32_t>((static_cast<uint64_t>(y) * sourceHeight) / destinationHeight);
+                uint32_t rowEnd = static_cast<uint32_t>((static_cast<uint64_t>(y + 1) * sourceHeight) / destinationHeight);
+                if (rowEnd <= rowBegin)
+                {
+                    rowEnd = rowBegin + 1;
+                }
+
+                std::fill(columns.begin(), columns.end(), 0u);
+                for (uint32_t sy = rowBegin; sy < rowEnd; ++sy)
+                {
+                    const BYTE* row = source + static_cast<size_t>(sy) * sourceStride;
+                    uint32_t* acc = columns.data();
+                    for (int x = 0; x < sourceWidth; ++x)
+                    {
+                        acc[x * 3 + 0] += row[x * 4 + 0];
+                        acc[x * 3 + 1] += row[x * 4 + 1];
+                        acc[x * 3 + 2] += row[x * 4 + 2];
+                    }
+                }
+
+                BYTE* out = destination + static_cast<size_t>(y) * destinationWidth * 4;
+                for (int x = 0; x < destinationWidth; ++x)
+                {
+                    uint64_t sum[3] = {0, 0, 0};
+                    for (uint32_t k = 0; k < xCount[x]; ++k)
+                    {
+                        const uint32_t* acc = columns.data() + static_cast<size_t>(xStart[x] + k) * 3;
+                        sum[0] += acc[0];
+                        sum[1] += acc[1];
+                        sum[2] += acc[2];
+                    }
+                    const uint64_t samples = static_cast<uint64_t>(xCount[x]) * (rowEnd - rowBegin);
+                    const uint64_t half = samples / 2;
+                    // Source order is B,G,R for bgr0/bgra and R,G,B for rgb0/rgba;
+                    // the destination is always B,G,R,A.
+                    const int red = swapRedBlue ? 0 : 2;
+                    const int blue = swapRedBlue ? 2 : 0;
+                    out[x * 4 + 0] = static_cast<BYTE>((sum[blue] + half) / samples);
+                    out[x * 4 + 1] = static_cast<BYTE>((sum[1] + half) / samples);
+                    out[x * 4 + 2] = static_cast<BYTE>((sum[red] + half) / samples);
+                    out[x * 4 + 3] = 0xFF;
+                }
+            }
+        }
+    }
+
+    // One presented frame, read out of mpv in process and delivered in the size
+    // and layout the caller asked for.
+    //
+    // Why screenshot-raw and not the file command the DLSS 5 preview used to
+    // use: "screenshot-to-file" plus PNG encoding and decoding costs tens of
+    // milliseconds per frame at 1080p and writes to disk at playback rate.
+    // mpv_command_node keeps the frame in memory and hands back a byte array.
+    //
+    // Why "subtitles": mpv draws subtitles into its own video output, so they
+    // are part of the picture the user sees. The processed frame replaces that
+    // picture, therefore it has to carry them; the app's UI never is (this mode
+    // excludes the OSD, and the capture happens inside mpv, not on the screen).
+    //
+    // Why a target size, and why the frame is inspected before it is copied:
+    // a screenshot is whatever the video output is currently producing, not what
+    // the source file contains. With the player's own chain mounted - NVIDIA VSR
+    // upscaling and RTX HDR are two d3d11vpp filters - that output is 3840x2160
+    // in PQ (BT.2020), i.e. four times the pixels and in a transfer function an
+    // 8-bit SDR overlay cannot show. Copying it as if it were 1920x1080 BGRA is
+    // exactly the defect that made round 15's picture stripe and wash out, so:
+    // the reported size is what was copied, HDR output is refused rather than
+    // shown as SDR, and a larger frame is reduced to the requested size here
+    // instead of being handed on under a wrong label.
+    bool MpvPlayer::TryGrabPicture(winrt::Windows::Storage::Streams::IBuffer const& destination,
+                                   bool includeSubtitles, uint32_t targetWidth, uint32_t targetHeight,
+                                   uint32_t& width, uint32_t& height, winrt::hstring& error)
+    {
+        width = 0;
+        height = 0;
+        error = L"";
+        if (!m_mpv)
+        {
+            error = L"mpv is not running";
+            return false;
+        }
+        if (!destination)
+        {
+            error = L"no destination buffer";
+            return false;
+        }
+
+        mpv_node items[2]{};
+        mpv_node_list list{};
+        mpv_node args{};
+        items[0].format = MPV_FORMAT_STRING;
+        items[0].u.string = const_cast<char*>("screenshot-raw");
+        items[1].format = MPV_FORMAT_STRING;
+        items[1].u.string = const_cast<char*>(includeSubtitles ? "subtitles" : "video");
+        list.num = 2;
+        list.values = items;
+        list.keys = nullptr;
+        args.format = MPV_FORMAT_NODE_ARRAY;
+        args.u.list = &list;
+
+        mpv_node result{};
+        int rc = mpv_command_node(m_mpv, &args, &result);
+        if (rc < 0)
+        {
+            error = winrt::to_hstring(mpv_error_string(rc));
+            return false;
+        }
+
+        int frameWidth = 0;
+        int frameHeight = 0;
+        int frameStride = 0;
+        std::string frameFormat;
+        void* frameData = nullptr;
+        size_t frameDataBytes = 0;
+        if (result.format == MPV_FORMAT_NODE_MAP && result.u.list)
+        {
+            auto* map = result.u.list;
+            for (int i = 0; i < map->num; ++i)
+            {
+                const char* key = map->keys ? map->keys[i] : "";
+                mpv_node& value = map->values[i];
+                if (!strcmp(key, "w") && value.format == MPV_FORMAT_INT64)
+                {
+                    frameWidth = static_cast<int>(value.u.int64);
+                }
+                else if (!strcmp(key, "h") && value.format == MPV_FORMAT_INT64)
+                {
+                    frameHeight = static_cast<int>(value.u.int64);
+                }
+                else if (!strcmp(key, "stride") && value.format == MPV_FORMAT_INT64)
+                {
+                    frameStride = static_cast<int>(value.u.int64);
+                }
+                else if (!strcmp(key, "format") && value.format == MPV_FORMAT_STRING)
+                {
+                    frameFormat = value.u.string ? value.u.string : "";
+                }
+                else if (!strcmp(key, "data") && value.format == MPV_FORMAT_BYTE_ARRAY && value.u.ba)
+                {
+                    frameData = value.u.ba->data;
+                    frameDataBytes = value.u.ba->size;
+                }
+            }
+        }
+
+        const bool straightBgra = frameFormat == "bgr0" || frameFormat == "bgra";
+        const bool straightRgba = frameFormat == "rgb0" || frameFormat == "rgba";
+        if (frameWidth <= 0 || frameHeight <= 0 || frameStride < frameWidth * 4 || !frameData
+            || frameDataBytes < static_cast<size_t>(frameStride) * static_cast<size_t>(frameHeight)
+            || !(straightBgra || straightRgba))
+        {
+            error = winrt::to_hstring("screenshot-raw returned an unusable frame (" + frameFormat + ")");
+            mpv_free_node_contents(&result);
+            return false;
+        }
+
+        // The output's transfer function decides whether these bytes are a
+        // picture this overlay can show. mpv reports the whole output state in
+        // video-out-params; a PQ or HLG transfer means the 8-bit screenshot is
+        // HDR-encoded and would read as a washed-out picture, so it is refused
+        // instead of displayed under a wrong label.
+        std::string outputState;
+        if (char* value = mpv_get_property_string(m_mpv, "video-out-params"))
+        {
+            outputState = value;
+            mpv_free(value);
+        }
+        const auto transfer = OutputTransferOf(outputState);
+        if (!transfer.empty())
+        {
+            error = winrt::to_hstring("mpv is outputting " + transfer + " (HDR); the enhancement needs an SDR frame");
+            mpv_free_node_contents(&result);
+            return false;
+        }
+
+        // Never upscale here: mpv already scaled the picture. A caller asking for
+        // more than the frame has gets the frame's own size instead of a padded
+        // or stretched copy.
+        int dstWidth = static_cast<int>(targetWidth);
+        int dstHeight = static_cast<int>(targetHeight);
+        if (dstWidth <= 0 || dstHeight <= 0 || dstWidth > frameWidth || dstHeight > frameHeight)
+        {
+            dstWidth = frameWidth;
+            dstHeight = frameHeight;
+        }
+
+        const uint64_t needed = static_cast<uint64_t>(dstWidth) * dstHeight * 4;
+        if (destination.Capacity() < needed)
+        {
+            error = winrt::to_hstring("the destination buffer is too small for " + std::to_string(dstWidth)
+                                      + "x" + std::to_string(dstHeight));
+            mpv_free_node_contents(&result);
+            return false;
+        }
+
+        BYTE* target = nullptr;
+        auto byteAccess = destination.as<IBufferByteAccess>();
+        if (FAILED(byteAccess->Buffer(&target)) || !target)
+        {
+            error = L"the destination buffer has no storage";
+            mpv_free_node_contents(&result);
+            return false;
+        }
+
+        const BYTE* source = static_cast<const BYTE*>(frameData);
+        if (dstWidth == frameWidth && dstHeight == frameHeight)
+        {
+            for (int y = 0; y < frameHeight; ++y)
+            {
+                const BYTE* row = source + static_cast<size_t>(y) * frameStride;
+                BYTE* out = target + static_cast<size_t>(y) * frameWidth * 4;
+                if (straightBgra)
+                {
+                    memcpy(out, row, static_cast<size_t>(frameWidth) * 4);
+                    if (frameFormat == "bgr0")
+                    {
+                        // bgr0's fourth byte is padding, not alpha: an overlay
+                        // drawn from it must not inherit whatever mpv left there.
+                        for (int x = 0; x < frameWidth; ++x)
+                        {
+                            out[x * 4 + 3] = 0xFF;
+                        }
+                    }
+                }
+                else
+                {
+                    CopySwapRedBlue(row, out, frameWidth);
+                }
+            }
+        }
+        else
+        {
+            DownscaleAreaBgra(source, frameWidth, frameHeight, frameStride, target, dstWidth, dstHeight,
+                              straightRgba);
+        }
+
+        destination.Length(static_cast<uint32_t>(needed));
+        mpv_free_node_contents(&result);
+        width = static_cast<uint32_t>(dstWidth);
+        height = static_cast<uint32_t>(dstHeight);
+        return true;
+    }
+
     void MpvPlayer::UpdateSize(uint32_t width, uint32_t height)
     {
         if (!m_mpv)
@@ -1772,14 +2116,17 @@ namespace winrt::mpv_winrt::implementation
         // attach paths; must run on the panel's UI thread.
         void SetSwapChainOnPanel(winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel const& panel, IDXGISwapChain* swapChain)
         {
-            winrt::com_ptr<IDXGISwapChain2> swapChain2{nullptr};
-            if (S_OK == swapChain->QueryInterface(swapChain2.put()))
+            if (swapChain)
             {
-                DXGI_MATRIX_3X2_F inverseScale{};
-                inverseScale._11 = 1.0f / panel.CompositionScaleX();
-                inverseScale._22 = 1.0f / panel.CompositionScaleY();
-                swapChain2->SetMatrixTransform(&inverseScale);
-            };
+                winrt::com_ptr<IDXGISwapChain2> swapChain2{nullptr};
+                if (S_OK == swapChain->QueryInterface(swapChain2.put()))
+                {
+                    DXGI_MATRIX_3X2_F inverseScale{};
+                    inverseScale._11 = 1.0f / panel.CompositionScaleX();
+                    inverseScale._22 = 1.0f / panel.CompositionScaleY();
+                    swapChain2->SetMatrixTransform(&inverseScale);
+                };
+            }
 
             winrt::com_ptr<ISwapChainPanelNative> nativePanel{nullptr};
             if (panel.try_as(nativePanel))
@@ -1788,6 +2135,763 @@ namespace winrt::mpv_winrt::implementation
                 nativePanel->SetSwapChain(swapChain);
             }
         }
+
+        const char* kHdrPreviewShader = R"(
+struct VSOut { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+VSOut VSMain(uint id : SV_VertexID)
+{
+    float2 uv = float2(id == 1 ? 2.0 : 0.0, id == 2 ? 2.0 : 0.0);
+    VSOut o;
+    o.pos = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0);
+    o.uv = uv;
+    return o;
+}
+Texture2D Source : register(t0);
+SamplerState Linear : register(s0);
+float4 PSMain(VSOut i) : SV_TARGET { return Source.Sample(Linear, i.uv); }
+)";
+
+        struct R10SampleStats
+        {
+            uint32_t max = 0;
+            uint32_t min = 1023;
+            uint32_t nonBlack = 0;
+            uint32_t samples = 0;
+            double mean = 0.0;
+        };
+
+        R10SampleStats SampleR10(const BYTE* pixels, int width, int height, int rowPitch)
+        {
+            R10SampleStats stats;
+            if (!pixels || width <= 0 || height <= 0)
+            {
+                return stats;
+            }
+            const int stepX = std::max(1, width / 64);
+            const int stepY = std::max(1, height / 36);
+            uint64_t sum = 0;
+            for (int y = 0; y < height; y += stepY)
+            {
+                const auto* row = reinterpret_cast<const uint32_t*>(
+                    pixels + static_cast<size_t>(y) * rowPitch);
+                for (int x = 0; x < width; x += stepX)
+                {
+                    const uint32_t value = row[x];
+                    const uint32_t r = value & 0x3FFu;
+                    const uint32_t g = (value >> 10) & 0x3FFu;
+                    const uint32_t b = (value >> 20) & 0x3FFu;
+                    const uint32_t pixelMax = std::max({r, g, b});
+                    stats.max = std::max(stats.max, pixelMax);
+                    stats.min = std::min(stats.min, pixelMax);
+                    if (pixelMax > 4)
+                    {
+                        ++stats.nonBlack;
+                    }
+                    sum += r + g + b;
+                    ++stats.samples;
+                }
+            }
+            if (stats.samples > 0)
+            {
+                stats.mean = static_cast<double>(sum) / (static_cast<double>(stats.samples) * 3.0);
+            }
+            return stats;
+        }
+
+        std::wstring DescribeR10Stats(const R10SampleStats& stats)
+        {
+            wchar_t text[192]{};
+            swprintf_s(text, L"min=%u max=%u mean=%.2f nonBlack=%u/%u",
+                       stats.min, stats.max, stats.mean, stats.nonBlack, stats.samples);
+            return text;
+        }
+
+        const wchar_t* SwapEffectName(DXGI_SWAP_EFFECT effect)
+        {
+            switch (effect)
+            {
+                case DXGI_SWAP_EFFECT_FLIP_DISCARD: return L"flip-discard";
+                case DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL: return L"flip-sequential";
+                case DXGI_SWAP_EFFECT_DISCARD: return L"discard";
+                case DXGI_SWAP_EFFECT_SEQUENTIAL: return L"sequential";
+                default: return L"other";
+            }
+        }
+
+        std::string HdrGammaOf(const std::string& params)
+        {
+            const auto key = params.find("\"gamma\"");
+            if (key == std::string::npos)
+            {
+                return {};
+            }
+            const auto colon = params.find('"', key + 7);
+            if (colon == std::string::npos)
+            {
+                return {};
+            }
+            const auto end = params.find('"', colon + 1);
+            if (end == std::string::npos)
+            {
+                return {};
+            }
+            return params.substr(colon + 1, end - colon - 1);
+        }
+
+        void DownscaleAreaR10(const BYTE* source, int sourceWidth, int sourceHeight, int sourceStride,
+                              BYTE* destination, int destinationWidth, int destinationHeight)
+        {
+            for (int y = 0; y < destinationHeight; ++y)
+            {
+                const int y0 = static_cast<int>((static_cast<int64_t>(y) * sourceHeight) / destinationHeight);
+                int y1 = static_cast<int>((static_cast<int64_t>(y + 1) * sourceHeight) / destinationHeight);
+                if (y1 <= y0)
+                {
+                    y1 = y0 + 1;
+                }
+
+                for (int x = 0; x < destinationWidth; ++x)
+                {
+                    const int x0 = static_cast<int>((static_cast<int64_t>(x) * sourceWidth) / destinationWidth);
+                    int x1 = static_cast<int>((static_cast<int64_t>(x + 1) * sourceWidth) / destinationWidth);
+                    if (x1 <= x0)
+                    {
+                        x1 = x0 + 1;
+                    }
+
+                    uint64_t r = 0, g = 0, b = 0, a = 0;
+                    uint64_t count = 0;
+                    for (int sy = y0; sy < y1; ++sy)
+                    {
+                        const auto* row = reinterpret_cast<const uint32_t*>(
+                            source + static_cast<size_t>(sy) * sourceStride);
+                        for (int sx = x0; sx < x1; ++sx)
+                        {
+                            const uint32_t value = row[sx];
+                            r += value & 0x3FFu;
+                            g += (value >> 10) & 0x3FFu;
+                            b += (value >> 20) & 0x3FFu;
+                            a += (value >> 30) & 0x3u;
+                            ++count;
+                        }
+                    }
+
+                    const uint32_t outR = static_cast<uint32_t>((r + count / 2) / count);
+                    const uint32_t outG = static_cast<uint32_t>((g + count / 2) / count);
+                    const uint32_t outB = static_cast<uint32_t>((b + count / 2) / count);
+                    const uint32_t outA = static_cast<uint32_t>((a + count / 2) / count);
+                    auto* row = reinterpret_cast<uint32_t*>(
+                        destination + static_cast<size_t>(y) * destinationWidth * 4);
+                    row[x] = outR | (outG << 10) | (outB << 20) | (outA << 30);
+                }
+            }
+        }
+
+        void ForceOpaqueR10(BYTE* pixels, size_t pixelCount)
+        {
+            auto* words = reinterpret_cast<uint32_t*>(pixels);
+            for (size_t i = 0; i < pixelCount; ++i)
+            {
+                words[i] |= 0xC0000000u;
+            }
+        }
+
+        void ScaleR10Bilinear(const BYTE* source, int sourceWidth, int sourceHeight, int sourceStride,
+                              BYTE* destination, int destinationWidth, int destinationHeight)
+        {
+            for (int y = 0; y < destinationHeight; ++y)
+            {
+                const double fy = ((y + 0.5) * sourceHeight / destinationHeight) - 0.5;
+                const int y0 = std::clamp(static_cast<int>(std::floor(fy)), 0, sourceHeight - 1);
+                const int y1 = std::clamp(y0 + 1, 0, sourceHeight - 1);
+                const double wy = std::clamp(fy - y0, 0.0, 1.0);
+                const auto* row0 = reinterpret_cast<const uint32_t*>(
+                    source + static_cast<size_t>(y0) * sourceStride);
+                const auto* row1 = reinterpret_cast<const uint32_t*>(
+                    source + static_cast<size_t>(y1) * sourceStride);
+                auto* out = reinterpret_cast<uint32_t*>(
+                    destination + static_cast<size_t>(y) * destinationWidth * 4);
+                for (int x = 0; x < destinationWidth; ++x)
+                {
+                    const double fx = ((x + 0.5) * sourceWidth / destinationWidth) - 0.5;
+                    const int x0 = std::clamp(static_cast<int>(std::floor(fx)), 0, sourceWidth - 1);
+                    const int x1 = std::clamp(x0 + 1, 0, sourceWidth - 1);
+                    const double wx = std::clamp(fx - x0, 0.0, 1.0);
+                    const uint32_t p00 = row0[x0], p10 = row0[x1], p01 = row1[x0], p11 = row1[x1];
+                    uint32_t channels[3]{};
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const double v00 = (p00 >> (c * 10)) & 0x3FFu;
+                        const double v10 = (p10 >> (c * 10)) & 0x3FFu;
+                        const double v01 = (p01 >> (c * 10)) & 0x3FFu;
+                        const double v11 = (p11 >> (c * 10)) & 0x3FFu;
+                        const double top = v00 + (v10 - v00) * wx;
+                        const double bottom = v01 + (v11 - v01) * wx;
+                        const double value = top + (bottom - top) * wy;
+                        channels[c] = static_cast<uint32_t>(std::clamp(std::lround(value), 0L, 1023L));
+                    }
+                    out[x] = channels[0] | (channels[1] << 10) | (channels[2] << 20) | 0xC0000000u;
+                }
+            }
+        }
+
+        bool PanelPixelSize(winrt::Microsoft::UI::Xaml::Controls::SwapChainPanel const& panel,
+                            int& width, int& height)
+        {
+            if (!panel)
+            {
+                return false;
+            }
+            const float dipWidth = static_cast<float>(panel.ActualWidth());
+            const float dipHeight = static_cast<float>(panel.ActualHeight());
+            const float scaleX = static_cast<float>(panel.CompositionScaleX());
+            const float scaleY = static_cast<float>(panel.CompositionScaleY());
+            if (!std::isfinite(dipWidth) || !std::isfinite(dipHeight)
+                || !std::isfinite(scaleX) || !std::isfinite(scaleY)
+                || dipWidth <= 0 || dipHeight <= 0 || scaleX <= 0 || scaleY <= 0)
+            {
+                return false;
+            }
+            width = std::max(1, static_cast<int>(std::lround(dipWidth * scaleX)));
+            height = std::max(1, static_cast<int>(std::lround(dipHeight * scaleY)));
+            return true;
+        }
+
+        bool EnsureHdrPreview(MpvPlayer::HdrPreviewState& preview,
+                              int sourceWidth, int sourceHeight,
+                              int targetWidth, int targetHeight)
+        {
+            if (preview.device && preview.swapChain
+                && preview.sourceWidth == sourceWidth && preview.sourceHeight == sourceHeight
+                && preview.targetWidth == targetWidth && preview.targetHeight == targetHeight)
+            {
+                return true;
+            }
+
+            const auto panel = preview.panel;
+            preview = {};
+            preview.panel = panel;
+            D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
+            D3D_FEATURE_LEVEL got{};
+            if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+                                         D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 2,
+                                         D3D11_SDK_VERSION, preview.device.put(), &got,
+                                         preview.context.put())))
+            {
+                return false;
+            }
+
+            winrt::com_ptr<IDXGIDevice> dxgiDevice;
+            winrt::com_ptr<IDXGIAdapter> adapter;
+            winrt::com_ptr<IDXGIFactory2> factory;
+            if (FAILED(preview.device->QueryInterface(IID_PPV_ARGS(dxgiDevice.put())))
+                || FAILED(dxgiDevice->GetAdapter(adapter.put()))
+                || FAILED(adapter->GetParent(IID_PPV_ARGS(factory.put()))))
+            {
+                return false;
+            }
+
+            DXGI_SWAP_CHAIN_DESC1 desc{};
+            desc.Width = static_cast<UINT>(targetWidth);
+            desc.Height = static_cast<UINT>(targetHeight);
+            desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+            desc.Stereo = FALSE;
+            desc.SampleDesc.Count = 1;
+            desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            desc.BufferCount = 2;
+            desc.Scaling = DXGI_SCALING_STRETCH;
+            desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+            desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+            if (FAILED(factory->CreateSwapChainForComposition(preview.device.get(), &desc, nullptr,
+                                                              preview.swapChain.put())))
+            {
+                return false;
+            }
+
+            winrt::com_ptr<IDXGISwapChain3> swapChain3;
+            if (SUCCEEDED(preview.swapChain->QueryInterface(IID_PPV_ARGS(swapChain3.put()))))
+            {
+                preview.colorSpaceResult =
+                    swapChain3->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
+            }
+
+            D3D11_TEXTURE2D_DESC td{};
+            td.Width = static_cast<UINT>(targetWidth);
+            td.Height = static_cast<UINT>(targetHeight);
+            td.MipLevels = 1;
+            td.ArraySize = 1;
+            td.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+            td.SampleDesc.Count = 1;
+            td.Usage = D3D11_USAGE_DEFAULT;
+            td.BindFlags = 0;
+            if (FAILED(preview.device->CreateTexture2D(&td, nullptr, preview.blitTexture.put())))
+            {
+                return false;
+            }
+
+            D3D11_TEXTURE2D_DESC readbackDesc = td;
+            readbackDesc.Usage = D3D11_USAGE_STAGING;
+            readbackDesc.BindFlags = 0;
+            readbackDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            if (FAILED(preview.device->CreateTexture2D(&readbackDesc, nullptr,
+                                                       preview.readbackTexture.put())))
+            {
+                return false;
+            }
+            D3D11_TEXTURE2D_DESC probeDesc = readbackDesc;
+            probeDesc.Width = 64;
+            probeDesc.Height = 64 * 5;
+            if (FAILED(preview.device->CreateTexture2D(&probeDesc, nullptr,
+                                                       preview.probeTexture.put())))
+            {
+                return false;
+            }
+
+            preview.cpuTarget.resize(static_cast<size_t>(targetWidth) * targetHeight * 4);
+            preview.sourceWidth = sourceWidth;
+            preview.sourceHeight = sourceHeight;
+            preview.targetWidth = targetWidth;
+            preview.targetHeight = targetHeight;
+            return true;
+        }
+    }
+
+    bool MpvPlayer::TryGrabHdrPicture(winrt::Windows::Storage::Streams::IBuffer const& destination,
+                                      bool includeSubtitles, uint32_t targetWidth, uint32_t targetHeight,
+                                      uint32_t& width, uint32_t& height, hstring& error)
+    {
+        (void)includeSubtitles; // mpv's display chain already contains its subtitle layer.
+        width = 0;
+        height = 0;
+        error = L"";
+        if (!m_mpv)
+        {
+            error = L"mpv is not running";
+            return false;
+        }
+        IDXGISwapChain* chain = m_swapChain.load();
+        if (!chain)
+        {
+            error = L"mpv has no display swap chain yet";
+            return false;
+        }
+
+        std::string outputState;
+        if (char* value = mpv_get_property_string(m_mpv, "video-out-params"))
+        {
+            outputState = value;
+            mpv_free(value);
+        }
+        const auto gamma = HdrGammaOf(outputState);
+        if (gamma == "hlg")
+        {
+            error = L"HLG output is not supported by the HDR preview; use PQ or SDR";
+            return false;
+        }
+        if (gamma != "pq" && gamma != "st2084")
+        {
+            error = L"mpv is not outputting PQ HDR";
+            return false;
+        }
+
+        DXGI_SWAP_CHAIN_DESC1 swapDesc{};
+        winrt::com_ptr<IDXGISwapChain1> chain1;
+        if (FAILED(chain->QueryInterface(IID_PPV_ARGS(chain1.put())))
+            || FAILED(chain1->GetDesc1(&swapDesc)))
+        {
+            error = L"the display swap chain is unavailable";
+            return false;
+        }
+        if (swapDesc.Format != DXGI_FORMAT_R10G10B10A2_UNORM)
+        {
+            error = L"the display swap chain is not 10-bit";
+            return false;
+        }
+
+        UINT index = 0;
+        winrt::com_ptr<IDXGISwapChain3> chain3;
+        if (SUCCEEDED(chain->QueryInterface(IID_PPV_ARGS(chain3.put()))))
+        {
+            index = chain3->GetCurrentBackBufferIndex();
+        }
+        const UINT count = swapDesc.BufferCount > 0 ? swapDesc.BufferCount : 2;
+        const UINT presented = (index + count - 1) % count;
+        winrt::com_ptr<ID3D11Texture2D> frame;
+        if (FAILED(chain->GetBuffer(presented, IID_PPV_ARGS(frame.put()))) || !frame)
+        {
+            error = L"the presented HDR buffer could not be read";
+            return false;
+        }
+
+        D3D11_TEXTURE2D_DESC frameDesc{};
+        frame->GetDesc(&frameDesc);
+        winrt::com_ptr<ID3D11Device> device;
+        frame->GetDevice(device.put());
+        winrt::com_ptr<ID3D11DeviceContext> context;
+        device->GetImmediateContext(context.put());
+        if (!device || !context || frameDesc.Width == 0 || frameDesc.Height == 0)
+        {
+            error = L"the HDR frame has no display device";
+            return false;
+        }
+
+        D3D11_TEXTURE2D_DESC stagingDesc = frameDesc;
+        stagingDesc.BindFlags = 0;
+        stagingDesc.Usage = D3D11_USAGE_STAGING;
+        stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        winrt::com_ptr<ID3D11Texture2D> staging;
+        if (FAILED(device->CreateTexture2D(&stagingDesc, nullptr, staging.put())))
+        {
+            error = L"the HDR readback texture could not be created";
+            return false;
+        }
+        context->CopyResource(staging.get(), frame.get());
+        D3D11_MAPPED_SUBRESOURCE map{};
+        if (FAILED(context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &map)))
+        {
+            error = L"the HDR frame could not be mapped";
+            return false;
+        }
+
+        auto sourceStats = SampleR10(static_cast<const BYTE*>(map.pData),
+                                     static_cast<int>(frameDesc.Width), static_cast<int>(frameDesc.Height),
+                                     static_cast<int>(map.RowPitch));
+        // FLIP_DISCARD does not define the buffer that was already presented.
+        // If that buffer sampled black, try the current back buffer as the
+        // second candidate before deciding this is a genuinely dark frame.
+        bool usedFallback = false;
+        if (sourceStats.max == 0 && index != presented)
+        {
+            context->Unmap(staging.get(), 0);
+            winrt::com_ptr<ID3D11Texture2D> currentFrame;
+            if (SUCCEEDED(chain->GetBuffer(index, IID_PPV_ARGS(currentFrame.put()))) && currentFrame)
+            {
+                usedFallback = true;
+                context->CopyResource(staging.get(), currentFrame.get());
+                if (SUCCEEDED(context->Map(staging.get(), 0, D3D11_MAP_READ, 0, &map)))
+                {
+                    sourceStats = SampleR10(static_cast<const BYTE*>(map.pData),
+                                            static_cast<int>(frameDesc.Width), static_cast<int>(frameDesc.Height),
+                                            static_cast<int>(map.RowPitch));
+                }
+                else
+                {
+                    error = L"the HDR fallback frame could not be mapped";
+                    return false;
+                }
+            }
+            else
+            {
+                error = L"the fallback HDR buffer could not be read";
+                return false;
+            }
+        }
+        const bool sourceBlack = sourceStats.max == 0;
+        if (m_hdrCaptureLogCounter++ % 60 == 0 || sourceBlack != m_hdrLastSourceBlack)
+        {
+            wchar_t log[320]{};
+            swprintf_s(log,
+                       L"DLSS 5 HDR capture: effect=%s count=%u index=%u presented=%u fallback=%s size=%ux%u %s",
+                       SwapEffectName(swapDesc.SwapEffect), count, index, presented,
+                       usedFallback ? L"current" : L"none",
+                       frameDesc.Width, frameDesc.Height, DescribeR10Stats(sourceStats).c_str());
+            EmitDlss5Log(log);
+        }
+        m_hdrLastSourceBlack = sourceBlack;
+
+        int dstWidth = static_cast<int>(targetWidth);
+        int dstHeight = static_cast<int>(targetHeight);
+        if (dstWidth <= 0 || dstHeight <= 0 || dstWidth > static_cast<int>(frameDesc.Width)
+            || dstHeight > static_cast<int>(frameDesc.Height))
+        {
+            dstWidth = static_cast<int>(frameDesc.Width);
+            dstHeight = static_cast<int>(frameDesc.Height);
+        }
+        const uint64_t needed = static_cast<uint64_t>(dstWidth) * dstHeight * 4;
+        if (!destination || destination.Capacity() < needed)
+        {
+            context->Unmap(staging.get(), 0);
+            error = L"the destination buffer is too small for the HDR frame";
+            return false;
+        }
+
+        BYTE* target = nullptr;
+        auto access = destination.as<IBufferByteAccess>();
+        if (FAILED(access->Buffer(&target)) || !target)
+        {
+            context->Unmap(staging.get(), 0);
+            error = L"the destination buffer has no storage";
+            return false;
+        }
+
+        if (dstWidth == static_cast<int>(frameDesc.Width) && dstHeight == static_cast<int>(frameDesc.Height))
+        {
+            for (int y = 0; y < dstHeight; ++y)
+            {
+                memcpy(target + static_cast<size_t>(y) * dstWidth * 4,
+                       static_cast<const BYTE*>(map.pData) + static_cast<size_t>(y) * map.RowPitch,
+                       static_cast<size_t>(dstWidth) * 4);
+            }
+        }
+        else
+        {
+            DownscaleAreaR10(static_cast<const BYTE*>(map.pData), static_cast<int>(frameDesc.Width),
+                             static_cast<int>(frameDesc.Height), static_cast<int>(map.RowPitch),
+                             target, dstWidth, dstHeight);
+        }
+        context->Unmap(staging.get(), 0);
+        destination.Length(static_cast<uint32_t>(needed));
+        width = static_cast<uint32_t>(dstWidth);
+        height = static_cast<uint32_t>(dstHeight);
+        return true;
+    }
+
+    bool MpvPlayer::AttachDlss5HdrPreview(SwapChainPanel const& panel, uint32_t width, uint32_t height)
+    {
+        std::lock_guard lock(m_hdrPreviewMutex);
+        if (!panel || width == 0 || height == 0)
+        {
+            return false;
+        }
+        int targetWidth = static_cast<int>(width);
+        int targetHeight = static_cast<int>(height);
+        if (!PanelPixelSize(panel, targetWidth, targetHeight))
+        {
+            EmitDlss5Log(L"DLSS 5 HDR panel: size/scale not ready; falling back to frame size");
+        }
+        m_hdrPreview.panel = panel;
+        if (!EnsureHdrPreview(m_hdrPreview, static_cast<int>(width), static_cast<int>(height),
+                              targetWidth, targetHeight))
+        {
+            return false;
+        }
+        m_hdrPreview.panel = panel;
+        SetSwapChainOnPanel(panel, m_hdrPreview.swapChain.get());
+        wchar_t log[320]{};
+        swprintf_s(log,
+                   L"DLSS 5 HDR panel: source=%ux%u target=%dx%d panelDIP=%.1fx%.1f scale=%.3fx%.3f",
+                   width, height, targetWidth, targetHeight, panel.ActualWidth(), panel.ActualHeight(),
+                   panel.CompositionScaleX(), panel.CompositionScaleY());
+        EmitDlss5Log(log);
+        if (FAILED(m_hdrPreview.colorSpaceResult))
+        {
+            wchar_t csLog[128]{};
+            swprintf_s(csLog, L"DLSS 5 HDR presenter: SetColorSpace1 failed 0x%08X",
+                       static_cast<unsigned>(m_hdrPreview.colorSpaceResult));
+            EmitDlss5Log(csLog);
+        }
+        return true;
+    }
+
+    bool MpvPlayer::PresentDlss5HdrFrame(winrt::Windows::Storage::Streams::IBuffer const& frame,
+                                         uint32_t width, uint32_t height)
+    {
+        std::lock_guard lock(m_hdrPreviewMutex);
+        if (!frame || width == 0 || height == 0)
+        {
+            return false;
+        }
+        int targetWidth = static_cast<int>(width);
+        int targetHeight = static_cast<int>(height);
+        if (PanelPixelSize(m_hdrPreview.panel, targetWidth, targetHeight))
+        {
+            // The panel is the authority, not the 1920x804 processing frame.
+        }
+        else
+        {
+            if (m_hdrPreview.targetWidth > 0 && m_hdrPreview.targetHeight > 0)
+            {
+                targetWidth = m_hdrPreview.targetWidth;
+                targetHeight = m_hdrPreview.targetHeight;
+            }
+            else
+            {
+                EmitDlss5Log(L"DLSS 5 HDR panel: no usable panel size for present");
+                return false;
+            }
+        }
+        const bool swapChainChanged =
+            !m_hdrPreview.swapChain
+            || m_hdrPreview.sourceWidth != static_cast<int>(width)
+            || m_hdrPreview.sourceHeight != static_cast<int>(height)
+            || m_hdrPreview.targetWidth != targetWidth
+            || m_hdrPreview.targetHeight != targetHeight;
+        if (!EnsureHdrPreview(m_hdrPreview, static_cast<int>(width), static_cast<int>(height),
+                              targetWidth, targetHeight))
+        {
+            return false;
+        }
+        if (swapChainChanged)
+        {
+            SetSwapChainOnPanel(m_hdrPreview.panel, m_hdrPreview.swapChain.get());
+            wchar_t log[256]{};
+            swprintf_s(log, L"DLSS 5 HDR panel: resized target=%dx%d", targetWidth, targetHeight);
+            EmitDlss5Log(log);
+            if (FAILED(m_hdrPreview.colorSpaceResult))
+            {
+                wchar_t csLog[128]{};
+                swprintf_s(csLog, L"DLSS 5 HDR presenter: SetColorSpace1 failed 0x%08X",
+                           static_cast<unsigned>(m_hdrPreview.colorSpaceResult));
+                EmitDlss5Log(csLog);
+            }
+        }
+        auto* preview = &m_hdrPreview;
+        BYTE* pixels = nullptr;
+        auto access = frame.as<IBufferByteAccess>();
+        if (FAILED(access->Buffer(&pixels)) || !pixels)
+        {
+            EmitDlss5Log(L"DLSS 5 HDR present: frame has no storage");
+            return false;
+        }
+        const auto outputStats = SampleR10(pixels, static_cast<int>(width), static_cast<int>(height),
+                                           static_cast<int>(width) * 4);
+        const int presentIndex = m_hdrPresentLogCounter++;
+        if (presentIndex % 60 == 0)
+        {
+            EmitDlss5Log(L"DLSS 5 HDR output: " + DescribeR10Stats(outputStats));
+        }
+        const size_t targetBytes = static_cast<size_t>(targetWidth) * targetHeight * 4;
+        if (targetWidth == static_cast<int>(width) && targetHeight == static_cast<int>(height))
+        {
+            // The app already prepared this exact target size on its frame-loop
+            // thread. Keep the UI handoff to a direct upload + GPU copy; only
+            // force opaque alpha in place (a small integer pass).
+            ForceOpaqueR10(pixels, static_cast<size_t>(width) * height);
+            preview->context->UpdateSubresource(preview->blitTexture.get(), 0, nullptr, pixels,
+                                                width * 4, 0);
+        }
+        else
+        {
+            if (preview->cpuTarget.size() != targetBytes)
+            {
+                preview->cpuTarget.resize(targetBytes);
+            }
+            BYTE* target = preview->cpuTarget.data();
+            if (targetWidth <= static_cast<int>(width)
+                && targetHeight <= static_cast<int>(height))
+            {
+                DownscaleAreaR10(pixels, static_cast<int>(width), static_cast<int>(height),
+                                 static_cast<int>(width) * 4, target, targetWidth, targetHeight);
+            }
+            else
+            {
+                ScaleR10Bilinear(pixels, static_cast<int>(width), static_cast<int>(height),
+                                 static_cast<int>(width) * 4, target, targetWidth, targetHeight);
+            }
+            ForceOpaqueR10(target, static_cast<size_t>(targetWidth) * targetHeight);
+            preview->context->UpdateSubresource(preview->blitTexture.get(), 0, nullptr, target,
+                                                static_cast<UINT>(targetWidth) * 4, 0);
+        }
+
+        winrt::com_ptr<ID3D11Texture2D> backBuffer;
+        if (FAILED(preview->swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.put()))) || !backBuffer)
+        {
+            EmitDlss5Log(L"DLSS 5 HDR presenter: back buffer unavailable");
+            return false;
+        }
+        preview->context->CopyResource(backBuffer.get(), preview->blitTexture.get());
+
+        // Cheap per-frame probe of the real GPU back buffer before Present.
+        // The full-frame staging Map was another UI-thread stall at 3168x1121;
+        // keep five small probes every frame and a full readback only on
+        // warm-up and low-frequency diagnostics. Sampling five regions avoids
+        // mistaking a dark centre of a normal scene for an all-black buffer.
+        const int probeWidth = std::min(64, targetWidth);
+        const int probeHeight = std::min(64, targetHeight);
+        const int probeCentersX[5] = {targetWidth / 2, targetWidth / 4, targetWidth / 4,
+                                      targetWidth * 3 / 4, targetWidth * 3 / 4};
+        const int probeCentersY[5] = {targetHeight / 2, targetHeight / 4, targetHeight * 3 / 4,
+                                      targetHeight / 4, targetHeight * 3 / 4};
+        for (int region = 0; region < 5; ++region)
+        {
+            D3D11_BOX probeBox{};
+            probeBox.left = static_cast<UINT>(std::clamp(probeCentersX[region] - probeWidth / 2,
+                                                         0, targetWidth - probeWidth));
+            probeBox.top = static_cast<UINT>(std::clamp(probeCentersY[region] - probeHeight / 2,
+                                                        0, targetHeight - probeHeight));
+            probeBox.front = 0;
+            probeBox.right = probeBox.left + static_cast<UINT>(probeWidth);
+            probeBox.bottom = probeBox.top + static_cast<UINT>(probeHeight);
+            probeBox.back = 1;
+            preview->context->CopySubresourceRegion(preview->probeTexture.get(), 0, 0, region * 64, 0,
+                                                    backBuffer.get(), 0, &probeBox);
+        }
+        D3D11_MAPPED_SUBRESOURCE probeMapped{};
+        if (FAILED(preview->context->Map(preview->probeTexture.get(), 0, D3D11_MAP_READ,
+                                         0, &probeMapped)))
+        {
+            EmitDlss5Log(L"DLSS 5 HDR presenter: final probe could not be mapped");
+            return false;
+        }
+        const auto probeStats = SampleR10(static_cast<const BYTE*>(probeMapped.pData),
+                                          probeWidth, 64 * 5, static_cast<int>(probeMapped.RowPitch));
+        preview->context->Unmap(preview->probeTexture.get(), 0);
+        auto finalBlack = probeStats.max == 0;
+        if (finalBlack && outputStats.max > 0)
+        {
+            wchar_t log[256]{};
+            swprintf_s(log, L"DLSS 5 HDR final probe black: target=%dx%d %s",
+                       targetWidth, targetHeight, DescribeR10Stats(probeStats).c_str());
+            EmitDlss5Log(log);
+            EmitDlss5Log(L"DLSS 5 HDR presenter: final back buffer became black; holding original");
+            return false;
+        }
+
+        const bool fullReadbackDue = preview->readbackCountdown > 0 || presentIndex % 60 == 0;
+        if (preview->readbackCountdown > 0)
+        {
+            preview->readbackCountdown--;
+        }
+        if (fullReadbackDue)
+        {
+            // Full-frame diagnostic / long black-scene check, low-frequency
+            // after warm-up. The 64x64 GPU probe above already guards each frame.
+            preview->context->CopyResource(preview->readbackTexture.get(), backBuffer.get());
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            if (FAILED(preview->context->Map(preview->readbackTexture.get(), 0, D3D11_MAP_READ,
+                                             0, &mapped)))
+            {
+                EmitDlss5Log(L"DLSS 5 HDR presenter: final back buffer could not be mapped");
+                return false;
+            }
+            const auto finalStats = SampleR10(static_cast<const BYTE*>(mapped.pData),
+                                              targetWidth, targetHeight, static_cast<int>(mapped.RowPitch));
+            preview->context->Unmap(preview->readbackTexture.get(), 0);
+            finalBlack = finalStats.max == 0;
+            if (presentIndex < 2 || presentIndex % 60 == 0 || finalBlack != m_hdrLastFinalBlack)
+            {
+                wchar_t log[320]{};
+                swprintf_s(log, L"DLSS 5 HDR final backbuffer: source=%s target=%dx%d %s",
+                           outputStats.max > 0 ? L"nonblack" : L"black", targetWidth, targetHeight,
+                           DescribeR10Stats(finalStats).c_str());
+                EmitDlss5Log(log);
+            }
+        }
+        m_hdrLastFinalBlack = finalBlack;
+        if (outputStats.max > 0 && finalBlack)
+        {
+            EmitDlss5Log(L"DLSS 5 HDR presenter: final back buffer became black; holding original");
+            return false;
+        }
+        const HRESULT presentResult = preview->swapChain->Present(0, 0);
+        if (FAILED(presentResult))
+        {
+            wchar_t log[128]{};
+            swprintf_s(log, L"DLSS 5 HDR present failed: 0x%08X", static_cast<unsigned>(presentResult));
+            EmitDlss5Log(log);
+            return false;
+        }
+        return true;
+    }
+
+    void MpvPlayer::DetachDlss5HdrPreview()
+    {
+        std::lock_guard lock(m_hdrPreviewMutex);
+        if (m_hdrPreview.panel && m_hdrPreview.swapChain)
+        {
+            SetSwapChainOnPanel(m_hdrPreview.panel, nullptr);
+        }
+        m_hdrPreview = MpvPlayer::HdrPreviewState{};
     }
 
     void MpvPlayer::AttachSwapChain(SwapChainPanel const& panel)

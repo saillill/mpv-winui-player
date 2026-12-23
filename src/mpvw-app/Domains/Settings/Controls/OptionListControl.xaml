@@ -173,87 +173,101 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Customize mode's 2nd-level row: a section (column) the user can
-             move or hide as a unit, exactly like a sidebar category. -->
+        <!-- Customize mode's folder heading inside the card pane. Windows
+             Settings labels a group with a caption, not a second card: a
+             bordered card here read as another draggable row and repeated the
+             pane title and the tree selection. The heading stays flat, names
+             a hidden folder with the same badge the tree uses, and keeps the
+             folder's actions (rename, move, hide/restore, delete) behind one
+             "more" button. -->
         <DataTemplate x:Key="CustomizeSectionTemplate" x:DataType="ctl:SectionHeaderItem">
-            <Border
-                Margin="{StaticResource MpvOptionRowMarginXl}"
-                Padding="12,8,12,8"
-                HorizontalAlignment="Stretch"
-                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="4">
-                <Grid ColumnSpacing="{StaticResource MpvSpaceM}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <FontIcon
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        FontSize="{StaticResource MpvSectionHeaderIconSize}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Glyph="&#xE8A5;" />
-                    <!-- Same element as SectionHeaderTemplate above (a section
-                         caption), so it takes the same style rather than
-                         restating its own size and weight. -->
+            <Grid
+                MinHeight="32"
+                Margin="{StaticResource MpvCustomizeGroupHeaderMargin}"
+                ColumnSpacing="{StaticResource MpvSpaceS}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    FontSize="{StaticResource MpvSectionHeaderIconSize}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="&#xE8B7;" />
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource MpvCustomizeGroupHeaderStyle}"
+                    Text="{x:Bind Caption, Mode=OneTime}" />
+                <Border
+                    Grid.Column="2"
+                    Style="{StaticResource MpvCustomizeHiddenBadgeStyle}"
+                    Visibility="{x:Bind HiddenBadgeVisibility, Mode=OneTime}">
                     <TextBlock
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource MpvSectionHeaderStyle}"
-                        Margin="0"
-                        Text="{x:Bind Caption, Mode=OneTime}"
-                        TextWrapping="Wrap" />
-                    <Button
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Bind Edit.MoreAutomationName, Mode=OneTime}"
-                        ToolTipService.ToolTip="{x:Bind Edit.SectionMoreTip, Mode=OneTime}">
-                        <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE712;" />
-                        <Button.Flyout>
-                            <MenuFlyout>
-                                <MenuFlyoutItem Click="RenameSection_Click" Text="{x:Bind Edit.RenameCaption, Mode=OneTime}" />
-                                <MenuFlyoutSeparator />
-                                <MenuFlyoutItem Click="SectionMoveUp_Click" Text="{x:Bind Edit.MoveUpCaption, Mode=OneTime}" />
-                                <MenuFlyoutItem Click="SectionMoveDown_Click" Text="{x:Bind Edit.MoveDownCaption, Mode=OneTime}" />
-                                <MenuFlyoutSeparator />
-                                <!-- One slot for both directions: the caption
-                                     comes from the folder's state, so a hidden
-                                     folder offers a way back instead of
-                                     offering to hide itself again. -->
-                                <MenuFlyoutItem Click="SectionHide_Click" Text="{x:Bind HideToggleCaption, Mode=OneTime}" />
-                                <!-- Only a folder the user made can be deleted;
-                                     IsCustom gates it so no built-in section is
-                                     ever offered a destructive action. -->
-                                <MenuFlyoutItem
-                                    Click="SectionDelete_Click"
-                                    Text="{x:Bind Edit.DeleteSectionCaption, Mode=OneTime}"
-                                    Visibility="{x:Bind DeleteVisibility, Mode=OneTime}" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
-                </Grid>
-            </Border>
+                        Style="{StaticResource MpvCustomizeHiddenBadgeTextStyle}"
+                        Text="{x:Bind HiddenBadgeText, Mode=OneTime}" />
+                </Border>
+                <Button
+                    Grid.Column="3"
+                    MinWidth="0"
+                    Padding="{StaticResource MpvTinyButtonPadding}"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    AutomationProperties.Name="{x:Bind Edit.MoreAutomationName, Mode=OneTime}"
+                    ToolTipService.ToolTip="{x:Bind Edit.SectionMoreTip, Mode=OneTime}">
+                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE712;" />
+                    <Button.Flyout>
+                        <MenuFlyout Opening="CustomizeInlineMenu_Opening" Closed="CustomizeInlineMenu_Closed">
+                            <MenuFlyoutItem Click="RenameSection_Click" Text="{x:Bind Edit.RenameCaption, Mode=OneTime}" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Click="SectionMoveUp_Click" Text="{x:Bind Edit.MoveUpCaption, Mode=OneTime}" />
+                            <MenuFlyoutItem Click="SectionMoveDown_Click" Text="{x:Bind Edit.MoveDownCaption, Mode=OneTime}" />
+                            <MenuFlyoutSeparator />
+                            <!-- One slot for both directions: the caption
+                                 comes from the folder's state, so a hidden
+                                 folder offers a way back instead of
+                                 offering to hide itself again. -->
+                            <MenuFlyoutItem Click="SectionHide_Click" Text="{x:Bind HideToggleCaption, Mode=OneTime}" />
+                            <!-- Only a folder the user made can be deleted;
+                                 IsCustom gates it so no built-in section is
+                                 ever offered a destructive action. -->
+                            <MenuFlyoutItem
+                                Click="SectionDelete_Click"
+                                Text="{x:Bind Edit.DeleteSectionCaption, Mode=OneTime}"
+                                Visibility="{x:Bind DeleteVisibility, Mode=OneTime}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
         </DataTemplate>
 
-        <!-- A bare separator card between the folder's own members and the
-             cards that live outside every folder, so the two groups read as
-             different things instead of one long run. -->
+        <!-- A labelled rule separates the folder's own members from the cards
+             that live outside every folder. The old centred caption floated
+             between two empty star columns; a leading caption with a single
+             theme divider aligns it with the group headings it sits among. -->
         <DataTemplate x:Key="CustomizeSplitterTemplate" x:DataType="ctl:SectionHeaderItem">
-            <Grid Margin="{StaticResource MpvSplitterMargin}">
+            <Grid
+                Margin="{StaticResource MpvCustomizeSplitterMargin}"
+                ColumnSpacing="{StaticResource MpvSpaceS}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock
-                    Grid.Column="1"
+                    Grid.Column="0"
                     VerticalAlignment="Center"
                     Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{x:Bind Caption, Mode=OneTime}" />
+                <Border
+                    Grid.Column="1"
+                    Height="1"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
             </Grid>
         </DataTemplate>
 
@@ -262,27 +276,28 @@
              until the "show hidden" switch is on, at which point it comes back
              faded so it reads as set aside rather than present. -->
         <DataTemplate x:Key="CustomizeTemplate" x:DataType="ctl:Option">
+            <!-- One WinUI settings card: same surface, stroke, corner and type
+                 ramp as the browsing rows, so entering customize mode does
+                 not switch to a different-looking list. The drag handle and
+                 text dim together when the row is hidden, while the state
+                 badge and both action buttons stay crisp. Label/description
+                 remain the built-in localized text (or the user's override);
+                 the inline pencil is the quick rename, the ⋯ button and the
+                 right-click menu share the same rename / hide-or-restore
+                 entries. The key stays as the third, tertiary diagnostic
+                 line only this mode shows. -->
             <Border
-                MinHeight="{StaticResource MpvSectionCardMinHeight}"
-                Margin="{StaticResource MpvOptionRowMargin}"
-                Padding="12,12,12,12"
-                HorizontalAlignment="Stretch"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                ContextFlyout="{x:Bind Edit.RowMenu, Mode=OneWay}"
-                CornerRadius="4"
-                Opacity="{x:Bind CardOpacity, Mode=OneWay}">
+                Style="{StaticResource MpvCustomizeCardStyle}"
+                ContextFlyout="{x:Bind Edit.RowMenu, Mode=OneWay}">
                 <Grid ColumnSpacing="{StaticResource MpvSpaceM}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Double-bar drag handle: the row's own affordance for
-                         "this can be dragged". -->
                     <FontIcon
                         Grid.Column="0"
                         VerticalAlignment="Top"
@@ -290,17 +305,16 @@
                         FontSize="{StaticResource MpvInlineIconSize}"
                         Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                         Glyph="&#xE76F;"
+                        Opacity="{x:Bind CardOpacity, Mode=OneWay}"
                         ToolTipService.ToolTip="{x:Bind Edit.DragHandleTip, Mode=OneWay}" />
 
-                    <StackPanel Grid.Column="1" Spacing="{StaticResource MpvSpaceCompact}">
-                        <!-- Label/description are the built-in localized text
-                             (or the user's own override); editing them opens
-                             the rename dialog, which stores an override instead
-                             of touching the language files. -->
+                    <StackPanel
+                        Grid.Column="1"
+                        Spacing="{StaticResource MpvSpaceCompact}"
+                        Opacity="{x:Bind CardOpacity, Mode=OneWay}">
                         <StackPanel Spacing="{StaticResource MpvSpaceXxs}">
                             <TextBlock
                                 Style="{StaticResource BodyTextBlockStyle}"
-                                FontWeight="SemiBold"
                                 Text="{x:Bind Label, Mode=OneWay}"
                                 TextWrapping="Wrap" />
                             <TextBlock
@@ -309,11 +323,6 @@
                                 Text="{x:Bind Description, Mode=OneWay}"
                                 TextWrapping="Wrap" />
                         </StackPanel>
-                        <!-- The setting's own key, shown only in customize mode
-                             as the diagnostic under the card's real name. It
-                             used to be set to 11px, below the 12px regular
-                             floor the type guidance cites for legible UI text;
-                             Caption is 12/16. -->
                         <TextBlock
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
@@ -321,11 +330,20 @@
                             TextWrapping="Wrap" />
                     </StackPanel>
 
-                    <!-- The inline pencil is the rename gesture: the row's
-                         name is the one thing about a card the user owns.
-                         Everything else sits behind the ⋯ menu. -->
-                    <Button
+                    <!-- The hidden state is named, not just faded. It sits in
+                         its own column outside the dimmed text so "Hidden"
+                         stays legible while the row recedes. -->
+                    <Border
                         Grid.Column="2"
+                        Style="{StaticResource MpvCustomizeHiddenBadgeStyle}"
+                        Visibility="{x:Bind HiddenBadgeVisibility, Mode=OneWay}">
+                        <TextBlock
+                            Style="{StaticResource MpvCustomizeHiddenBadgeTextStyle}"
+                            Text="{x:Bind Edit.HiddenBadge, Mode=OneWay}" />
+                    </Border>
+
+                    <Button
+                        Grid.Column="3"
                         MinWidth="0"
                         Padding="{StaticResource MpvCompactButtonPadding}"
                         VerticalAlignment="Top"
@@ -338,7 +356,7 @@
                     </Button>
 
                     <Button
-                        Grid.Column="3"
+                        Grid.Column="4"
                         MinWidth="0"
                         Padding="{StaticResource MpvCompactButtonPadding}"
                         VerticalAlignment="Top"
@@ -346,15 +364,11 @@
                         ToolTipService.ToolTip="{x:Bind Edit.MoreTip, Mode=OneWay}">
                         <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE712;" />
                         <Button.Flyout>
-                            <!-- Customizing a row means re-labelling it, hiding
-                                 it, or moving it. Nothing here creates or
-                                 retypes an mpv key: the set of rows belongs to
-                                 the app, only their presentation is the user's.
-
-                                 Text-only, matching the card's right-click
-                                 menu: one row offering two menus that look
-                                 different reads as two different menus. -->
-                            <MenuFlyout>
+                            <!-- Text-only, matching the card's right-click
+                                 menu. Nothing here creates or retypes an mpv
+                                 key: the set of rows belongs to the app, only
+                                 their presentation is the user's. -->
+                            <MenuFlyout Opening="CustomizeInlineMenu_Opening" Closed="CustomizeInlineMenu_Closed">
                                 <MenuFlyoutItem Click="RenameRow_Click" Text="{x:Bind Edit.RenameCaption, Mode=OneWay}" />
                                 <MenuFlyoutSeparator />
                                 <!-- One slot for both directions: the caption
@@ -496,6 +510,57 @@
             </Button>
         </DataTemplate>
 
+        <!-- Search result path. The path is a compact secondary caption above
+             the existing SettingsCard rows, not a second card. A clickable path
+             is a normal focusable Button with an accessible name and tooltip;
+             a non-navigable path is plain text and the matching rows stay
+             directly editable below it. Text wraps so a shallow window never
+             forces horizontal scrolling or clips the path. -->
+        <DataTemplate x:Key="SearchPathTemplate" x:DataType="ctl:SearchPathHeaderItem">
+            <Grid Margin="0,8,0,4">
+                <Button
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="{StaticResource MpvCompactButtonPadding}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="SearchPath_Click"
+                    Tag="{x:Bind}"
+                    AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneTime}"
+                    ToolTipService.ToolTip="{x:Bind AccessibleName, Mode=OneTime}"
+                    Visibility="{x:Bind NavigateVisibility, Mode=OneTime}">
+                    <Grid ColumnSpacing="{StaticResource MpvSpaceS}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind DisplayText, Mode=OneTime}"
+                            TextWrapping="Wrap" />
+                        <FontIcon
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            FontSize="{StaticResource MpvShellChevronSize}"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE76C;" />
+                    </Grid>
+                </Button>
+                <TextBlock
+                    Margin="{StaticResource MpvCompactButtonPadding}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind DisplayText, Mode=OneTime}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind DirectVisibility, Mode=OneTime}" />
+            </Grid>
+        </DataTemplate>
+
         <ctl:OptionTemplateSelector
             x:Key="TemplateSelector"
             ActionTemplate="{StaticResource ActionTemplate}"
@@ -513,6 +578,7 @@
             SectionCardTemplate="{StaticResource SectionCardTemplate}"
             SectionExpanderTemplate="{StaticResource SectionExpanderTemplate}"
             SectionHeaderTemplate="{StaticResource SectionHeaderTemplate}"
+            SearchPathTemplate="{StaticResource SearchPathTemplate}"
             ShaderListTemplate="{StaticResource ShaderListTemplate}"
             TextListTemplate="{StaticResource TextListTemplate}"
             TextTemplate="{StaticResource TextTemplate}" />
@@ -533,100 +599,14 @@
     </UserControl.Resources>
 
     <Grid x:Name="Root">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <!-- Auto, not *: this control is measured inside the page's single
-                 scrolling surface, which hands it infinite height. A star row
-                 under an infinite constraint does not mean "fill what is left",
-                 it degenerates - and the ListView in it then reports the height
-                 of its viewport rather than of its items, so the rows past that
-                 point are neither shown nor counted in the scroll extent. The
-                 page has nothing to scroll to and the last card is cut off by
-                 the footer. Auto measures the list at its own content height,
-                 which is what a non-scrolling list needs to participate in an
-                 outer scroll. -->
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- Customize-mode-only toolbar. The pane's own caption sits on the
-             left; the right side carries the two structural gestures plus the
-             switch that makes hidden rows reachable again.
-
-             The two create buttons are NOT the same thing:
-               * 分栏 is a grouping bar that lives only in this card pane — it
-                 never becomes a sidebar node, so a user who merely wants to
-                 stack cards up does not grow the tree.
-               * 二级菜单 is a real 2nd-level folder: it appears here AND as a
-                 child node of the category in the sidebar.
-             Creating a new option from an mpv key is deliberately NOT offered:
-             the customize surface manages the layout of the rows that exist
-             (rename, hide, reorder), not the set of rows. -->
-        <Grid
-            x:Name="CustomizeBar"
-            Grid.Row="0"
-            MinHeight="40"
-            Margin="0,4,0,4"
-            ColumnSpacing="{StaticResource MpvSpaceS}"
-            Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <TextBlock
-                x:Name="PaneTitleText"
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                FontSize="{StaticResource MpvShellTitleFontSize}"
-                FontWeight="SemiBold"
-                TextTrimming="CharacterEllipsis" />
-
-            <ToggleButton
-                x:Name="ShowHiddenToggle"
-                Grid.Column="1"
-                VerticalAlignment="Center"
-                Click="ShowHiddenToggle_Click">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE7B3;" />
-                    <TextBlock x:Name="ShowHiddenToggleText" />
-                </StackPanel>
-            </ToggleButton>
-
-            <Button
-                x:Name="NewColumnButton"
-                Grid.Column="2"
-                VerticalAlignment="Center"
-                Click="CreateColumn_Click">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE8A5;" />
-                    <TextBlock x:Name="NewColumnButtonText" />
-                </StackPanel>
-            </Button>
-
-            <Button
-                x:Name="NewSectionButton"
-                Grid.Column="3"
-                VerticalAlignment="Center"
-                Click="CreateSection_Click">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE8F4;" />
-                    <TextBlock x:Name="NewSectionButtonText" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <!-- No horizontal padding. The host (SettingsPage's BrowseHost) owns
-             the column's single 12px gutter, so adding one here too put the
-             option cards 12px right of the breadcrumb and footer above and
-             below them. The vertical padding is gone as well: this list no
-             longer scrolls on its own, it is measured at its own height inside
-             the page's single scroll, so an inset here would print as a gap
-             before the section cards rather than as scroll breathing room. -->
+        <!-- One owner for the list. The customize toolbar that used to live in
+             this control now sits in the page's fixed pane bar (UI26), so the
+             control is back to one job: rendering the rows. No row definitions
+             are needed any more: the ListView is measured at its own content
+             height inside the host's single scrolling surface, exactly as the
+             Auto row described before. -->
         <ListView
             x:Name="OptionListView"
-            Grid.Row="1"
             Padding="0"
             ScrollViewer.VerticalScrollMode="Disabled"
             ScrollViewer.VerticalScrollBarVisibility="Disabled"

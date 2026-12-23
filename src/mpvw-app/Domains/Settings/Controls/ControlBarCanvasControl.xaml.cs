@@ -1,11 +1,11 @@
-using mpv_winui.Domains.SettingsModel;
-using mpv_winui.Infrastructure.Controls;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using mpv_winui.Domains.Playback;
 using mpv_winui.Infrastructure.Common.View;
+using mpv_winui.Infrastructure.Controls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,955 +13,326 @@ using Windows.Foundation;
 
 namespace mpv_winui.Domains.Settings.Controls;
 
-/// <summary>
-/// Control-bar strip for the layout cards, rendered from the real bar state
-/// as one horizontal row split into the real bar's forced zone frames
-/// (原版: left transport + right cluster, no center frame; 居中: left cluster |
-/// centered transport | right cluster) with the same glyphs and fonts as the
-/// real bar (all icons use the bundled Fluent font). Each movable frame ends with a
-/// "+" card placeholder: it never collapses to a dot, and clicking it pops up
-/// that frame's addable (hidden) buttons — one click adds the button to the
-/// frame. There is no persistent drawer. Collapsed the strip is view-only
-/// (frames + icons + "+" placeholders); expanded (SetEditable) it shows a ✕ on
-/// every movable cell and enables dragging: drag onto another cell swaps them
-/// (对调), drop into a gap inserts with neighbours compacting, dragging out of
-/// the strip hides the button. Cells are cached per id and the zones use
-/// RepositionThemeTransition, so hide/show/reorder slide instead of jumping.
-/// </summary>
+/// <summary>One isolated draft per dialog. Only the owner's Apply action commits it.</summary>
 public sealed partial class ControlBarCanvasControl : OptionControlBase
 {
-    private const double CellSize = 30;
-    private const double DragThreshold = 5;
-    private const double HoldMilliseconds = 250;
-    private const double GhostScale = 1.2;
-    private const string IndicatorTag = "fixed:indicator";
-    private const string AddTag = "fixed:add";
+    private readonly PlayerControl _preview = PlayerControl.CreateAppearancePreview();
+    private BarProfiles _original = null!;
+    private BarProfile _draft = BarProfile.Default;
+    private BarMode _mode;
+    private bool _updating;
+    private bool Inherited => _mode == BarMode.Fullscreen && Inherit.IsChecked == true;
+    internal BarProfiles Result => _original.Replace(_mode, _draft, Inherited);
 
-    private readonly DispatcherQueueTimer _holdTimer;
-    private readonly Dictionary<string, Border> _cellCache = [];
-    private readonly Dictionary<FrameworkElement, Rect> _boundsCache = [];
-    private bool _holdElapsed;
-    private bool _editable;
+    public ControlBarCanvasControl() => InitializeComponent();
 
-    private string _style = "classic";
-    private readonly List<string> _shown = [];   // movable ids in display order
-    private readonly List<string> _hidden = [];  // movable ids hidden
-    private readonly List<string> _custom = [];  // saved custom order
-    private readonly List<(int Zone, bool Fixed, string Id)> _barOrder = [];
-    private readonly Dictionary<string, int> _zoneOf = []; // per-id zone (0/2); 1 is the fixed transport
-
-    private string? _dragSourceId;
-    private bool _dragActive;
-    private bool _movedBeyondThreshold;
-    private Point _dragStart;
-    private Point _lastPointer;
-    private Border? _ghost;
-    private Border? _dragSourceCell;
-    private Border? _dropIndicator;
-    private Panel? _dropIndicatorParent;
-    private int _lastIndicatorIndex = -1;
-    private MenuFlyout? _openFlyout;
-
-    public ControlBarCanvasControl()
+    internal void Open(BarProfiles original, BarMode mode)
     {
-        InitializeComponent();
-        RootPanel.AddHandler(PointerPressedEvent, new PointerEventHandler(OnPointerPressed), true);
-        RootPanel.AddHandler(PointerMovedEvent, new PointerEventHandler(OnPointerMoved), true);
-        RootPanel.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnPointerReleased), true);
-        RootPanel.AddHandler(PointerCanceledEvent, new PointerEventHandler(OnPointerReleased), true);
-
-        // A long-press gates the drag so a quick click never spawns a ghost
-        // or highlight. Moving past the threshold before the hold completes
-        // does not cancel the press — the drag simply starts when the hold
-        // elapses (the pointer already moved, so it is a drag).
-        _holdTimer = DispatcherQueue.CreateTimer();
-        _holdTimer.Interval = TimeSpan.FromMilliseconds(HoldMilliseconds);
-        _holdTimer.Tick += (_, _) =>
+        var lang = AppContext.AppLang;
+        _mode = mode;
+        _original = original;
+        _draft = original.For(mode);
+        BarPreview.Child = _preview;
+        Label(LayoutPicker, lang.BarStyle);
+        AutomationProperties.SetName(WidthPicker, lang.BarWidth);
+        ToolTipService.SetToolTip(WidthPicker, lang.BarWidth);
+        Label(Section, lang.SettingsControlBarLayout);
+        LayoutPicker.ItemsSource = new[] { lang.OptionValueControlBarClassic, lang.OptionValueControlBarModernX };
+        WidthPicker.ItemsSource = new[] { lang.BarNormal, lang.BarNarrow };
+        WidthPicker.SelectedIndex = 0;
+        Section.ItemsSource = new[] { lang.BarLayout, lang.BarDisplay };
+        Section.SelectedIndex = 0;
+        ResetButton.Content = lang.BarDefault;
+        Hint.Text = lang.SettingsControlBarCanvasHint;
+        Inherit.Content = lang.BarFollowVideo;
+        Inherit.Visibility = mode == BarMode.Fullscreen ? Visibility.Visible : Visibility.Collapsed;
+        Inherit.IsChecked = mode == BarMode.Fullscreen && original.Fullscreen is null;
+        Inherit.Click += (_, _) => Render();
+        Section.SelectionChanged += (_, _) => ShowSection();
+        WidthPicker.SelectionChanged += (_, _) => RefreshPreview();
+        LayoutPicker.SelectionChanged += (_, _) =>
         {
-            _holdElapsed = true;
-            _holdTimer.Stop();
-            if (_dragSourceId is not null && !_dragActive && _movedBeyondThreshold)
-            {
-                BeginDrag(_lastPointer);
-            }
+            if (_updating || LayoutPicker.SelectedIndex < 0) return;
+            _draft = _draft with { Layout = LayoutPicker.SelectedIndex == 1 ? "modernx" : "classic" };
+            Render();
         };
-    }
-
-    /// <summary>Whether the strip is in edit mode (✕, drag enabled).</summary>
-    public bool IsEditable => _editable;
-
-    /// <summary>Loads the state for the given layout style and re-renders.</summary>
-    public void Load(string style)
-    {
-        // Rebuilding the strip destroys every cell, including any open "+"
-        // flyout anchor; hide it first or the compositor throws 0x8000FFFF.
-        CloseFlyout();
-
-        _style = style;
-        var hiddenSetting = style == "modernx"
-            ? AppContext.AppSetting.ControlBarHiddenIconsModernX
-            : AppContext.AppSetting.ControlBarHiddenIconsClassic;
-        _hidden.Clear();
-        _hidden.AddRange(ParseTokens(hiddenSetting));
-
-        // Shown movable ids: custom order first (per partition), then catalog
-        // order. The order is stored per layout style so editing 原版 never
-        // reorders 居中 and vice versa.
-        _shown.Clear();
-        _custom.Clear();
-        var orderKey = _style == "modernx"
-            ? nameof(AppSettings.ControlBarCustomOrderModernX)
-            : nameof(AppSettings.ControlBarCustomOrderClassic);
-        _custom.AddRange((orderKey == nameof(AppSettings.ControlBarCustomOrderModernX)
-                ? AppContext.AppSetting.ControlBarCustomOrderModernX
-                : AppContext.AppSetting.ControlBarCustomOrderClassic)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(ControlBarIconCatalog.MovableIds.Contains));
-        foreach (var id in _custom)
+        ResetButton.Click += (_, _) =>
         {
-            if (!_hidden.Contains(id) && !_shown.Contains(id))
-            {
-                _shown.Add(id);
-            }
-        }
-        foreach (var id in ControlBarIconCatalog.MovableIds)
-        {
-            if (!_hidden.Contains(id) && !_shown.Contains(id))
-            {
-                _shown.Add(id);
-            }
-        }
-
-        BarHint.Text = AppContext.AppLang.SettingsControlBarCanvasHint;
-
-        // Default per-id zone follows the layout's partition table; the zone
-        // becomes dynamic after a cross-zone drop (see OnPointerReleased).
-        _zoneOf.Clear();
-        foreach (var id in ControlBarIconCatalog.MovableIds)
-        {
-            _zoneOf[id] = _style == "modernx"
-                ? ControlBarIconCatalog.ModernXRight.Contains(id) ? 2 : 0
-                : ControlBarIconCatalog.ClassicLeft.Contains(id) ? 0 : 2;
-        }
-
-        // Restore per-id zone overrides persisted by the editor; missing or
-        // invalid entries keep the partition default assigned above.
-        var zonesSetting = _style == "modernx"
-            ? AppContext.AppSetting.ControlBarZonesModernX
-            : AppContext.AppSetting.ControlBarZonesClassic;
-        foreach (var token in ParseTokens(zonesSetting))
-        {
-            var colon = token.IndexOf(':');
-            if (colon <= 0 || colon >= token.Length - 1)
-            {
-                continue;
-            }
-            var id = token[..colon];
-            if (_zoneOf.ContainsKey(id)
-                && int.TryParse(token[(colon + 1)..], out var zone)
-                && (zone == 0 || zone == 2))
-            {
-                _zoneOf[id] = zone;
-            }
-        }
-
-        BuildBarOrder();
-
-        // Rebuild _shown to match the visual (zone) order exactly. Insertion
-        // indices are computed from the rendered order, so this keeps them in
-        // sync — dragging across several cells cannot land on the wrong slot.
-        var shownSet = new HashSet<string>(_shown, StringComparer.Ordinal);
-        _shown.Clear();
-        foreach (var (_, fixedCell, id) in _barOrder)
-        {
-            if (!fixedCell && shownSet.Contains(id))
-            {
-                _shown.Add(id);
-            }
-        }
-
+            _draft = _mode == BarMode.Fullscreen ? original.Video : BarProfile.Default;
+            Inherit.IsChecked = _mode == BarMode.Fullscreen;
+            Render();
+        };
         Render();
     }
 
-    /// <summary>Re-reads the real bar state (used when another card changed it).</summary>
-    public void Reload() => Load(_style);
-    public void SetEditable(bool value)
+    internal void ShowError()
     {
-        if (!value)
-        {
-            CloseFlyout();
-        }
-        _editable = value;
-        BarHint.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-        Render();
+        Status.Text = AppContext.AppLang.BarError;
+        Status.Visibility = Visibility.Visible;
     }
 
-    private static IEnumerable<string> ParseTokens(string? value) =>
-        value?.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
-
-    private static bool IsRenderable(string style, string id) =>
-        style == "modernx"
-            ? ControlBarIconCatalog.ModernXLeft.Contains(id)
-              || ControlBarIconCatalog.ModernXRight.Contains(id)
-              || ControlBarIconCatalog.FixedTail.Contains(id)
-            : ControlBarIconCatalog.ClassicLeft.Contains(id)
-              || ControlBarIconCatalog.ClassicRight.Contains(id)
-              || ControlBarIconCatalog.FixedTail.Contains(id);
-
-    /// <summary>
-    /// Builds the single-row zone order: the fixed transport cluster sits in
-    /// its layout position (classic left / modernx center) and every shown
-    /// movable button follows the global _shown order in its current zone
-    /// (per-id _zoneOf, which becomes dynamic after a cross-zone drop). Hidden
-    /// ids are left out, so the strip compacts.
-    /// </summary>
-    private void BuildBarOrder()
+    private static void Label(FrameworkElement element, string text, string? id = null)
     {
-        _barOrder.Clear();
-        if (_style == "modernx")
-        {
-            foreach (var id in _shown)
-            {
-                if (_zoneOf[id] == 0)
-                {
-                    _barOrder.Add((0, false, id));
-                }
-            }
-            AddFixedZone(1, ControlBarIconCatalog.TransportModernX);
-            foreach (var id in _shown)
-            {
-                if (_zoneOf[id] == 2)
-                {
-                    _barOrder.Add((2, false, id));
-                }
-            }
-        }
-        else
-        {
-            AddFixedZone(0, ControlBarIconCatalog.TransportClassic);
-            foreach (var id in _shown)
-            {
-                if (_zoneOf[id] == 0)
-                {
-                    _barOrder.Add((0, false, id));
-                }
-            }
-            foreach (var id in _shown)
-            {
-                if (_zoneOf[id] == 2)
-                {
-                    _barOrder.Add((2, false, id));
-                }
-            }
-        }
+        AutomationProperties.SetName(element, text);
+        if (id != null) AutomationProperties.SetAutomationId(element, id);
+        ToolTipService.SetToolTip(element, text);
     }
 
-    private void AddFixedZone(int zone, IReadOnlyList<string> ids)
+    private void ShowSection()
     {
-        foreach (var id in ids)
-        {
-            _barOrder.Add((zone, true, id));
-        }
+        Buttons.Visibility = Section.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Display.Visibility = Section.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // ===== Rendering =====
+    private void RefreshPreview()
+    {
+        var commands = _preview.PreviewProfile(_mode, Inherited ? _original.Video : _draft, WidthPicker.SelectedIndex == 1 ? 500 : 1120);
+        OverflowSummary.Text = AppContext.AppLang.ControlBarIconMore + "  " + commands;
+        OverflowSummary.Visibility = commands.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void Render()
     {
-        ZoneLeft.Children.Clear();
-        ZoneCenter.Children.Clear();
-        ZoneRight.Children.Clear();
-        foreach (var (zone, fixedCell, id) in _barOrder)
+        _updating = true;
+        try
         {
-            var panel = ZoneOf(zone);
-            var key = (_editable ? "e:" : "s:") + (fixedCell ? "fixed:" : "") + id;
-            if (!_cellCache.TryGetValue(key, out var cell))
-            {
-                var (_, _, glyph) = ControlBarIconCatalog.Find(id);
-                cell = BuildCell(glyph, id, fixedCell);
-                cell.Tag = fixedCell ? $"fixed:{id}" : id;
-                _cellCache[key] = cell;
-            }
-            panel.Children.Add(cell);
+            var effective = Inherited ? _original.Video : _draft;
+            LayoutPicker.SelectedIndex = effective.Layout == "modernx" ? 1 : 0;
+            LayoutPicker.IsEnabled = !Inherited;
+            Buttons.IsHitTestVisible = !Inherited;
+            RenderRows(effective);
+            RenderDisplay(effective.Options);
+            RefreshPreview();
         }
-
-        // Every movable zone keeps a "+" placeholder card when editing and it
-        // still has hidden buttons to add — the frame never collapses to a
-        // Every movable zone keeps a "+" placeholder card while hidden buttons
-        // remain — clicking it pops up ALL hidden buttons (no per-zone limit),
-        // added to this zone. The left frame's "+" sits at its right end, the
-        // right frame's at its left end (mirrored). Collapsed the strip shows
-        // only the frames and the plain icons, so the placeholders are edit-mode only.
-        if (_editable && _hidden.Count > 0)
-        {
-            ZoneOf(0).Children.Add(BuildAddPlaceholder(0));
-        }
-        if (_editable && _hidden.Count > 0)
-        {
-            ZoneOf(2).Children.Insert(0, BuildAddPlaceholder(2));
-        }
-
-        // Layout changed: cached cell rects and the drop indicator state are stale.
-        InvalidateBoundsCache();
-        _lastIndicatorIndex = -1;
+        finally { _updating = false; }
     }
 
-    private void InvalidateBoundsCache() => _boundsCache.Clear();
-
-    private StackPanel ZoneOf(int zone) => zone switch
+    private static Grid Row()
     {
-        1 => ZoneCenter,
-        2 => ZoneRight,
-        _ => ZoneLeft,
-    };
-
-    private Border BuildCell(string glyph, string id, bool fixed_)
-    {
-        var cell = new Border
-        {
-            Width = CellSize,
-            Height = CellHeight,
-            CornerRadius = new CornerRadius(5),
-            Background = ThemeResource.Brush(this, "ControlFillColorTertiaryBrush"),
-            BorderBrush = ThemeResource.Brush(this, "ControlStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-        };
-
-        var panel = new Grid();
-        var icon = new FontIcon
-        {
-            Glyph = glyph,
-            FontSize = 13,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        ControlBarIconCatalog.ApplyGlyphFont(icon, id);
-        panel.Children.Add(icon);
-
-        // Edit mode shows the button's localized name under the icon, so each
-        // cell is taller; collapsed mode keeps the plain 30px icon cells.
-        if (_editable)
-        {
-            panel.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(icon, 0);
-            var (_, label, _) = ControlBarIconCatalog.Find(id);
-            var text = new TextBlock
-            {
-                Text = label,
-                FontSize = 7,
-                TextAlignment = TextAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-            };
-            Grid.SetRow(text, 1);
-            panel.Children.Add(text);
-        }
-
-        if (fixed_)
-        {
-            // The lock badge marks the fixed transport buttons — edit mode only,
-            // so the collapsed strip shows plain icons.
-            if (_editable)
-            {
-                panel.Children.Add(new FontIcon
-                {
-                    Glyph = "\uE72E",
-                    FontSize = 6,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    Margin = new Thickness(0, 1, 1, 0),
-                });
-            }
-        }
-        else if (_editable)
-        {
-            var close = new Button
-            {
-                Width = 11,
-                Height = 11,
-                Padding = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Content = new FontIcon { Glyph = "\uE711", FontSize = 6 },
-                Background = null,
-                BorderThickness = new Thickness(0),
-                Tag = id,
-                Margin = new Thickness(0, 1, 1, 0),
-            };
-            close.Click += (_, _) => HideButton(id);
-            panel.Children.Add(close);
-        }
-
-        cell.Child = panel;
-        return cell;
+        var grid = new Grid { ColumnSpacing = 6, MinHeight = 40 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        return grid;
     }
 
-    /// <summary>Cell height: edit cells carry the icon's name label under the icon.</summary>
-    private double CellHeight => _editable ? CellSize + 12 : CellSize;
-
-    /// <summary>The "+" placeholder card at the end of a movable zone frame.</summary>
-    private Button BuildAddPlaceholder(int zone)
+    private void RenderRows(BarProfile profile)
     {
-        var button = new Button
+        Rows.Children.Clear();
+        var lang = AppContext.AppLang;
+        var kind = _mode == BarMode.Music ? ControlBarMediaKind.Audio : ControlBarMediaKind.Video;
+        var layout = profile.Active;
+        var order = ControlBarLayoutGrammar.ParseCustomOrder(layout.Order);
+        var hidden = ControlBarLayoutGrammar.ParseHiddenIcons(layout.Hidden);
+        var zones = ControlBarLayoutGrammar.ParseZones(layout.Zones);
+        int Rank(BarRow row)
         {
-            Width = CellSize,
-            Height = CellHeight,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(5),
-            Background = ThemeResource.Brush(this, "ControlFillColorSecondaryBrush"),
-            BorderBrush = ThemeResource.Brush(this, "ControlStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-            Tag = AddTag,
-            Content = new FontIcon
-            {
-                Glyph = "\uE710",
-                FontSize = 12,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        button.Click += (_, _) => ShowAddFlyout(button, zone);
-        return button;
-    }
-
-    /// <summary>
-    /// Pops up ALL hidden buttons as a MenuFlyout (no per-zone limit) — the
-    /// standard WinUI 3 menu (MenuFlyoutItem renders the icon + text with the
-    /// platform's hover/focus states); one click adds the button to this zone.
-    /// </summary>
-    private void ShowAddFlyout(Button anchor, int zone)
-    {
-        CloseFlyout();
-
-        // A detached anchor (e.g. after a strip rebuild) cannot host a flyout.
-        if (!anchor.IsLoaded || anchor.XamlRoot is null)
-        {
-            return;
+            int index = order.FindIndex(id => StringComparer.OrdinalIgnoreCase.Equals(id, row.Id));
+            return index < 0 ? int.MaxValue : index;
         }
-
-        var items = _hidden
-            .OrderBy(id => Array.IndexOf(ControlBarIconCatalog.MovableIds.ToArray(), id))
+        var rows = ControlBarIconCatalog.MovableButtons
+            .Where(item => ControlBarButtonPolicy.IsAvailable(item.Id, kind, 1))
+            .Select(item => new BarRow(item.Id, zones.GetValueOrDefault(item.Id,
+                ControlBarIconCatalog.DefaultZone(profile.Layout, item.Id)), hidden.Contains(item.Id)))
+            .OrderBy(row => row.Hidden ? 3 : row.Zone)
+            .ThenBy(Rank)
             .ToList();
-        // Standard WinUI 3 menu: MenuFlyoutItem renders icon + text with the
-        // platform's hover/focus states, and the default MenuFlyoutPresenter
-        // already applies the in-app acrylic background with rounded corners —
-        // no custom style needed.
-        var flyout = new MenuFlyout
+        foreach (var row in rows)
         {
-            AreOpenCloseAnimationsEnabled = true,
+            var (_, title, glyph) = ControlBarIconCatalog.Find(row.Id);
+            var index = rows.IndexOf(row);
+            var grid = Row();
+            var left = new Grid { ColumnSpacing = 8 };
+            left.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            left.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            left.ColumnDefinitions.Add(new ColumnDefinition());
+            var grip = new Border
+            {
+                Width = 32, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Child = new FontIcon { Glyph = "\uE700", FontSize = 14 },
+            };
+            Label(grip, lang.BarDrag + " · " + title, "Drag_" + row.Id);
+            if (!Inherited && !row.Hidden) BindDrag(grip, rows, index);
+            else grip.Opacity = 0.25;
+            left.Children.Add(grip);
+            var icon = ControlBarIconCatalog.ApplyGlyphFont(new FontIcon { Glyph = glyph, FontSize = 16 }, row.Id);
+            Grid.SetColumn(icon, 1);
+            left.Children.Add(icon);
+            var text = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTipService.SetToolTip(text, title);
+            Grid.SetColumn(text, 2);
+            left.Children.Add(text);
+            grid.Children.Add(left);
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            Grid.SetColumn(controls, 1);
+            grid.Children.Add(controls);
+            foreach (int delta in new[] { -1, 1 })
+            {
+                int destination = index + delta;
+                var move = new Button
+                {
+                    Content = new FontIcon { Glyph = delta < 0 ? "\uE70E" : "\uE70D", FontSize = 12 },
+                    Width = 32, Height = 32, Padding = new Thickness(0),
+                    IsEnabled = !Inherited && !row.Hidden && destination >= 0 && destination < rows.Count
+                        && !rows[destination].Hidden && rows[destination].Zone == row.Zone,
+                };
+                Label(move, (delta < 0 ? lang.BarUp : lang.BarDown) + " · " + title,
+                    (delta < 0 ? "Up_" : "Down_") + row.Id);
+                move.Click += (_, _) => Move(rows, index, destination);
+                controls.Children.Add(move);
+            }
+            var zone = new ComboBox
+            {
+                ItemsSource = new[] { lang.BarLeft, lang.BarRight, lang.BarHidden },
+                SelectedIndex = row.Hidden ? 2 : row.Zone == 0 ? 0 : 1, Width = 104,
+                IsEnabled = !Inherited,
+            };
+            Label(zone, title, "Zone_" + row.Id);
+            zone.SelectionChanged += (_, _) =>
+            {
+                if (_updating || zone.SelectedIndex < 0 || Inherited) return;
+                rows.RemoveAt(index);
+                var next = row with { Hidden = zone.SelectedIndex == 2, Zone = zone.SelectedIndex switch
+                    { 0 => 0, 1 => 2, _ => row.Zone } };
+                rows.Add(next);
+                SaveRows(rows, next.Id);
+            };
+            controls.Children.Add(zone);
+            Rows.Children.Add(grid);
+        }
+    }
+
+    private void SaveRows(List<BarRow> rows, string focusId)
+    {
+        _draft = _draft.WithActive(_draft.Active.WithRows(rows));
+        _updating = true;
+        try { RenderRows(_draft); }
+        finally { _updating = false; }
+        RefreshPreview();
+        foreach (Grid row in Rows.Children)
+        {
+            var selector = (ComboBox)((StackPanel)row.Children[1]).Children[2];
+            if (AutomationProperties.GetAutomationId(selector) == "Zone_" + focusId)
+                selector.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private void Move(List<BarRow> rows, int source, int target)
+    {
+        if (source == target || target < 0 || rows[target].Hidden) return;
+        var moved = rows[source] with { Zone = rows[target].Zone };
+        rows.RemoveAt(source);
+        rows.Insert(target, moved);
+        SaveRows(rows, moved.Id);
+    }
+
+    private void BindDrag(Border grip, List<BarRow> rows, int source)
+    {
+        uint? pointer = null;
+        int target = -1;
+        void Highlight(int index)
+        {
+            if (target == index) return;
+            if (target >= 0) ((Grid)Rows.Children[target]).Background = null;
+            target = index;
+            if (index >= 0) ((Grid)Rows.Children[index]).Background = ThemeResource.Brush(this, "SubtleFillColorSecondaryBrush");
+        }
+        grip.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed || !grip.CapturePointer(e.Pointer)) return;
+            pointer = e.Pointer.PointerId;
+            e.Handled = true;
         };
-        foreach (var id in items)
+        grip.PointerMoved += (_, e) =>
         {
-            var (_, label, glyph) = ControlBarIconCatalog.Find(id);
-            var icon = new FontIcon
-            {
-                Glyph = glyph,
-                FontSize = 16,
-            };
-            ControlBarIconCatalog.ApplyGlyphFont(icon, id);
-            var item = new MenuFlyoutItem
-            {
-                Text = label,
-                Icon = icon,
-                Tag = id,
-            };
-            item.Click += (_, _) => AddToZone(id, zone);
-            flyout.Items.Add(item);
-        }
-        if (flyout.Items.Count > 0)
-        {
-            _openFlyout = flyout;
-            flyout.Closed += (_, _) =>
-            {
-                if (ReferenceEquals(_openFlyout, flyout))
+            if (pointer != e.Pointer.PointerId) return;
+            var p = e.GetCurrentPoint(Rows).Position;
+            var hit = -1;
+            if (p.X >= 0 && p.X <= Rows.ActualWidth)
+                for (int i = 0; i < rows.Count && !rows[i].Hidden; i++)
                 {
-                    _openFlyout = null;
+                    var row = (Grid)Rows.Children[i];
+                    var top = row.TransformToVisual(Rows).TransformPoint(new Point()).Y;
+                    if (p.Y >= top && p.Y <= top + row.ActualHeight) { hit = i; break; }
                 }
-            };
-            flyout.ShowAt(anchor);
-        }
-    }
-
-    private void CloseFlyout()
-    {
-        var flyout = _openFlyout;
-        _openFlyout = null;
-        try
-        {
-            flyout?.Hide();
-        }
-        catch (Exception)
-        {
-            // The flyout may already be tearing down during a rebuild.
-        }
-    }
-
-    // ===== Actions =====
-
-    /// <summary>Adds a hidden button (any id, no per-zone limit) to its zone, after the zone's other shown buttons.</summary>
-    private void AddToZone(string id, int zone)
-    {
-        if (!_hidden.Contains(id))
-        {
-            return;
-        }
-        _hidden.Remove(id);
-        _zoneOf[id] = zone;
-        if (!_shown.Contains(id))
-        {
-            var insertAt = _shown.Count;
-            for (var i = 0; i < _shown.Count; i++)
-            {
-                if (_zoneOf[_shown[i]] == zone)
-                {
-                    insertAt = i + 1;
-                }
-            }
-            _shown.Insert(insertAt, id);
-        }
-        Save();
-        BuildBarOrder();
-        Render();
-    }
-
-    private void HideButton(string id)
-    {
-        _shown.Remove(id);
-        if (!_hidden.Contains(id))
-        {
-            _hidden.Add(id);
-        }
-        Save();
-        BuildBarOrder();
-        Render();
-    }
-
-    /// <summary>Inserts a strip cell at the given index; neighbours compact.</summary>
-    private void MoveShown(string id, int insertIndex)
-    {
-        var fromIndex = _shown.IndexOf(id);
-        if (fromIndex < 0)
-        {
-            return;
-        }
-        _shown.RemoveAt(fromIndex);
-        // The hit index counts the dragged cell while it is still in place;
-        // removing it shifts a rightward target down by one.
-        var target = insertIndex > fromIndex ? insertIndex - 1 : insertIndex;
-        _shown.Insert(Math.Clamp(target, 0, _shown.Count), id);
-        Save();
-        BuildBarOrder();
-        Render();
-    }
-
-    private void Save()
-    {
-        var zones = string.Join(',', ControlBarIconCatalog.MovableIds
-            .Where(id => _zoneOf.ContainsKey(id))
-            .Select(id => $"{id}:{_zoneOf[id]}"));
-        if (_style == "modernx")
-        {
-            AppContext.AppSetting.ControlBarHiddenIconsModernX = string.Join(',', _hidden);
-            AppContext.AppSetting.ControlBarCustomOrderModernX = string.Join(',', _shown);
-            AppContext.AppSetting.ControlBarZonesModernX = zones;
-            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.ControlBarHiddenIconsModernX), null);
-            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.ControlBarCustomOrderModernX), string.Join(',', _shown));
-            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.ControlBarZonesModernX), zones);
-        }
-        else
-        {
-            AppContext.AppSetting.ControlBarHiddenIconsClassic = string.Join(',', _hidden);
-            AppContext.AppSetting.ControlBarCustomOrderClassic = string.Join(',', _shown);
-            AppContext.AppSetting.ControlBarZonesClassic = zones;
-            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.ControlBarHiddenIconsClassic), null);
-            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.ControlBarCustomOrderClassic), string.Join(',', _shown));
-            AppContext.NotifySettingChanged(nameof(AppContext.AppSetting.ControlBarZonesClassic), zones);
-        }
-        StateChanged?.Invoke(this);
-    }
-
-    /// <summary>Raised after the canvas persists a change so other cards' strips re-render.</summary>
-    public static event Action<ControlBarCanvasControl>? StateChanged;
-
-    // ===== Drag (manual pointer; long-press only; edit mode only) =====
-
-    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (!_editable || e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse)
-        {
-            return;
-        }
-        // Presses on the ✕ close or the "+" placeholder must never start a drag.
-        if (IsWithinButton(e.OriginalSource as DependencyObject))
-        {
-            return;
-        }
-        var id = FindCellId(e.OriginalSource as DependencyObject);
-        if (id is not null && !_hidden.Contains(id))
-        {
-            _dragSourceId = id;
-            _dragActive = false;
-            _movedBeyondThreshold = false;
-            _dragStart = e.GetCurrentPoint(RootPanel).Position;
-            _lastPointer = _dragStart;
-            StartHold();
-        }
-    }
-
-    private void StartHold()
-    {
-        _holdElapsed = false;
-        _holdTimer.Stop();
-        _holdTimer.Start();
-    }
-
-    private static bool IsWithinButton(DependencyObject? source)
-    {
-        while (source is not null)
-        {
-            if (source is Button)
-            {
-                return true;
-            }
-            source = VisualTreeHelper.GetParent(source);
-        }
-        return false;
-    }
-
-    private static string? FindCellId(DependencyObject? source)
-    {
-        while (source is not null)
-        {
-            if (source is FrameworkElement { Tag: string tag } && tag is not null && !tag.StartsWith("fixed:", StringComparison.Ordinal))
-            {
-                return tag;
-            }
-            source = VisualTreeHelper.GetParent(source);
-        }
-        return null;
-    }
-
-    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (_dragSourceId is null)
-        {
-            return;
-        }
-        var p = e.GetCurrentPoint(RootPanel).Position;
-        _lastPointer = p;
-        if (!_dragActive)
-        {
-            var dx = p.X - _dragStart.X;
-            var dy = p.Y - _dragStart.Y;
-            var distance = Math.Sqrt(dx * dx + dy * dy);
-            if (distance >= DragThreshold)
-            {
-                _movedBeyondThreshold = true;
-            }
-            if (_movedBeyondThreshold && _holdElapsed)
-            {
-                BeginDrag(p);
-            }
-            else
-            {
-                return; // still inside the hold gate
-            }
-        }
-        if (_ghost is not null)
-        {
-            Canvas.SetLeft(_ghost, p.X - CellSize / 2);
-            Canvas.SetTop(_ghost, p.Y - CellSize / 2);
-        }
-
-        // Pure insertion drag: the blue indicator follows the pointer across
-        // every cell and zone, so dropping far away lands exactly where the
-        // indicator is — no swap targets, no off-by-a-few-cells jumps.
-        UpdateDropIndicator(p);
-    }
-
-    /// <summary>Starts the visual drag (ghost follows the pointer).</summary>
-    private void BeginDrag(Point position)
-    {
-        if (_dragActive)
-        {
-            return;
-        }
-        _dragActive = true;
-        _dragSourceCell = FindSourceCell();
-        if (_dragSourceCell is not null)
-        {
-            _dragSourceCell.Opacity = 0.35;
-        }
-        if (_ghost is null)
-        {
-            var (_, _, glyph) = ControlBarIconCatalog.Find(_dragSourceId!);
-            var icon = new FontIcon
-            {
-                Glyph = glyph,
-                FontSize = 14,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            ControlBarIconCatalog.ApplyGlyphFont(icon, _dragSourceId!);
-            _ghost = new Border
-            {
-                Width = CellSize,
-                Height = CellHeight,
-                CornerRadius = new CornerRadius(5),
-                Background = ThemeResource.Brush(this, "CardBackgroundFillColorSecondaryBrush"),
-                Child = icon,
-                RenderTransformOrigin = new Point(0.5, 0.5),
-            };
-            var scale = new ScaleTransform { ScaleX = GhostScale, ScaleY = GhostScale };
-            _ghost.RenderTransform = scale;
-            GhostOverlay.Children.Add(_ghost);
-        }
-        Canvas.SetLeft(_ghost, position.X - CellSize / 2);
-        Canvas.SetTop(_ghost, position.Y - CellSize / 2);
-    }
-
-    private Border? FindSourceCell()
-    {
-        foreach (var (cell, _) in BarCells())
-        {
-            if (cell is Border { Tag: string tag } b && tag == _dragSourceId)
-            {
-                return b;
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// All strip cells in visual order (fixed + movable + the "+" placeholders),
-    /// skipping only the drag indicator. The "+" cards act as drop boundaries,
-    /// so a cell can be dropped into the gap right next to a "+".
-    /// </summary>
-    private IEnumerable<(FrameworkElement Cell, StackPanel Zone)> BarCells()
-    {
-        foreach (var zone in new[] { ZoneLeft, ZoneCenter, ZoneRight })
-        {
-            foreach (var child in zone.Children)
-            {
-                if (child is FrameworkElement fe && fe.Tag is not IndicatorTag)
-                {
-                    yield return (fe, zone);
-                }
-            }
-        }
-    }
-
-    /// <summary>Shows a snap highlight at the insertion slot under the pointer (吸附效果).</summary>
-    private void UpdateDropIndicator(Point position)
-    {
-        if (!_dragActive)
-        {
-            return;
-        }
-        var insertIndex = HitBarInsertIndex(position);
-        if (insertIndex < 0)
-        {
-            ClearDropIndicator();
-            return;
-        }
-        if (insertIndex == _lastIndicatorIndex && _dropIndicator is not null)
-        {
-            return; // unchanged — keep the existing indicator in place
-        }
-        ClearDropIndicator();
-
-        // Insert the indicator before the cell that currently sits at
-        // insertIndex (fixed cells are skipped in the count but still bound
-        // the drop positions).
-        var shownSeen = 0;
-        FrameworkElement? lastCell = null;
-        StackPanel? lastZone = null;
-        foreach (var (cell, zone) in BarCells())
-        {
-            lastCell = cell;
-            lastZone = zone;
-            if (shownSeen == insertIndex)
-            {
-                _dropIndicator = BuildIndicator();
-                _dropIndicatorParent = zone;
-                zone.Children.Insert(zone.Children.IndexOf(cell), _dropIndicator);
-                _lastIndicatorIndex = insertIndex;
-                return;
-            }
-            if (tagIsMovable(cell))
-            {
-                shownSeen++;
-            }
-        }
-
-        // Drop past the last cell: append at the end of the last zone.
-        if (lastZone is not null)
-        {
-            _dropIndicator = BuildIndicator();
-            _dropIndicatorParent = lastZone;
-            lastZone.Children.Add(_dropIndicator);
-            _lastIndicatorIndex = insertIndex;
-        }
-    }
-
-    private Border BuildIndicator()
-    {
-        var indicator = new Border
-        {
-            Width = 3,
-            Height = CellHeight,
-            CornerRadius = new CornerRadius(2),
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0x00, 0x9D, 0xFF)),
-            Tag = IndicatorTag,
+            Highlight(hit);
+            e.Handled = true;
         };
-        return indicator;
+        grip.PointerCaptureLost += (_, _) => { pointer = null; Highlight(-1); };
+        grip.PointerReleased += (_, e) =>
+        {
+            if (pointer != e.Pointer.PointerId) return;
+            var destination = target;
+            grip.ReleasePointerCapture(e.Pointer);
+            Move(rows, source, destination);
+            e.Handled = true;
+        };
     }
 
-    private void ClearDropIndicator()
+    private void RenderDisplay(BarOptions options)
     {
-        if (_dropIndicator is not null)
+        Display.Children.Clear();
+        var lang = AppContext.AppLang;
+        void Change(Func<BarOptions, BarOptions> update)
         {
-            _dropIndicatorParent?.Children.Remove(_dropIndicator);
-            _dropIndicator = null;
-            _dropIndicatorParent = null;
+            if (_updating || Inherited) return;
+            _draft = _draft with { Options = update(_draft.Options) };
+            RefreshPreview();
         }
-        _lastIndicatorIndex = -1;
-    }
-
-    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
-    {
-        if (_dragSourceId is null)
+        void Add(string name, Control control, string id)
         {
-            return;
+            var line = Row();
+            line.Children.Add(new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center });
+            Label(control, name, id);
+            Grid.SetColumn(control, 1);
+            control.IsEnabled &= !Inherited;
+            line.Children.Add(control);
+            Display.Children.Add(line);
         }
-        var sourceId = _dragSourceId;
-        var wasDrag = _dragActive;
-        _dragSourceId = null;
-        _dragActive = false;
-        _movedBeyondThreshold = false;
-        _holdTimer.Stop();
-
-        if (_ghost is not null)
+        ToggleSwitch Toggle(string name, string id, bool value, Func<BarOptions, bool, BarOptions> update)
         {
-            GhostOverlay.Children.Remove(_ghost);
-            _ghost = null;
+            var toggle = new ToggleSwitch { IsOn = value, OnContent = "", OffContent = "", MinWidth = 0, Width = 52 };
+            toggle.Toggled += (_, _) => Change(o => update(o, toggle.IsOn));
+            Add(name, toggle, id);
+            return toggle;
         }
-        if (_dragSourceCell is not null)
+        if (_mode != BarMode.Music)
         {
-            _dragSourceCell.Opacity = 1;
-            _dragSourceCell = null;
-        }
-        ClearDropIndicator();
-
-        if (!wasDrag)
-        {
-            return; // a plain click (or a click on the ✕ that already hid the cell)
-        }
-
-        var position = e.GetCurrentPoint(RootPanel).Position;
-
-        // Insert at the indicator position (neighbours compact left/right),
-        // or hide the button when it was dragged out of the strip. Dropping
-        // into the other zone re-homes the button there, so every movable id
-        // (including the fixed-tail equalizer/delay) can move freely.
-        var insertIndex = HitBarInsertIndex(position);
-        if (insertIndex >= 0)
-        {
-            _zoneOf[sourceId] = ZoneAt(position);
-            MoveShown(sourceId, insertIndex);
-            return;
-        }
-        HideButton(sourceId);
-    }
-
-    /// <summary>
-    /// The zone a drop lands in: the zone of the cell that bounds the pointer
-    /// (a "+" placeholder bounds like any other cell, so drops beside a "+"
-    /// stay in that zone). The fixed center transport bounds both sides, so a
-    /// drop there is split by the pointer's side.
-    /// </summary>
-    private int ZoneAt(Point position)
-    {
-        foreach (var (cell, panel) in BarCells())
-        {
-            var rect = BoundsOf(cell);
-            if (position.X <= rect.Right)
+            var auto = Toggle(lang.BarAutoHide, "BarAutoHide", options.AutoHide, (o, v) => o with { AutoHide = v });
+            var delay = new NumberBox { Minimum = 0.5, Maximum = 10, SmallChange = 0.5, LargeChange = 1,
+                Value = options.DelayMs / 1000d, Width = 148, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline,
+                IsEnabled = auto.IsOn };
+            delay.ValueChanged += (_, e) =>
             {
-                var zone = ZoneIndexOf(panel);
-                if (zone == 1)
-                {
-                    return position.X < rect.X + rect.Width / 2 ? 0 : 2;
-                }
-                return zone;
+                if (double.IsFinite(e.NewValue)) Change(o => o with { DelayMs = (int)Math.Round(e.NewValue * 1000) });
+            };
+            auto.Toggled += (_, _) => delay.IsEnabled = auto.IsOn && !Inherited;
+            Add(lang.BarDelay, delay, "BarDelay");
+        }
+        Toggle(lang.BarRemaining, "BarRemaining", options.Remaining, (o, v) => o with { Remaining = v });
+        if (_mode != BarMode.Music)
+        {
+            var preview = Toggle(lang.BarPreview, "BarPreview", options.Preview, (o, v) => o with { Preview = v });
+            if (!AppContext.AppSetting.EnableVideoPreview && !AppContext.AppSetting.EnableVideoBuiltInPreview)
+            {
+                preview.IsEnabled = false;
+                Display.Children.Add(new TextBlock { Text = lang.BarPreviewOff, TextWrapping = TextWrapping.Wrap });
             }
         }
-        return 2;
-    }
-
-    private int ZoneIndexOf(StackPanel panel) =>
-        ReferenceEquals(panel, ZoneCenter) ? 1
-        : ReferenceEquals(panel, ZoneRight) ? 2
-        : 0;
-
-    /// <summary>
-    /// Returns the _shown insertion index the drop point maps to by scanning
-    /// the strip left-to-right across the zones (fixed cells are skipped in
-    /// the count but still bound the drop positions). -1 when the drop is
-    /// outside the strip vertically (dragging out hides the button); within
-    /// the band a drop right of every cell still inserts at the end.
-    /// </summary>
-    private int HitBarInsertIndex(Point position)
-    {
-        var barBounds = BoundsOf(BarHost);
-        if (position.Y < barBounds.Y - 12 || position.Y > barBounds.Bottom + 12)
+        Toggle(lang.BarChapters, "BarChapters", options.Chapters, (o, v) => o with { Chapters = v });
+        Toggle(lang.BarBuffer, "BarBuffer", options.Buffering, (o, v) => o with { Buffering = v });
+        Toggle(lang.BarAB, "BarAB", options.AbLoop, (o, v) => o with { AbLoop = v });
+        var background = new ComboBox { Width = 148, ItemsSource = new[] { lang.BarAutomatic, lang.BarSolid, lang.BarGradient },
+            SelectedIndex = (int)options.Background };
+        background.SelectionChanged += (_, _) =>
         {
-            return -1; // outside the strip vertically → hide
-        }
-        var shownSeen = 0;
-        foreach (var (cell, _) in BarCells())
-        {
-            var rect = BoundsOf(cell);
-            if (position.X < rect.X)
-            {
-                return shownSeen; // dropped left of this cell
-            }
-            if (position.X <= rect.Right)
-            {
-                return shownSeen; // on this cell (insert before it)
-            }
-            if (tagIsMovable(cell))
-            {
-                shownSeen++;
-            }
-        }
-        return shownSeen; // right of every cell: append at the end
-    }
-
-    private static bool tagIsMovable(FrameworkElement cell) =>
-        cell.Tag is string tag && !tag.StartsWith("fixed:", StringComparison.Ordinal);
-
-    private Rect BoundsOf(FrameworkElement element)
-    {
-        // The strip does not move during a drag, so the transform result is
-        // cached — TransformToVisual per pointer move is the main drag cost.
-        if (_boundsCache.TryGetValue(element, out var cached))
-        {
-            return cached;
-        }
-        try
-        {
-            var t = element.TransformToVisual(RootPanel);
-            var origin = t.TransformPoint(new Point(0, 0));
-            var rect = new Rect(origin.X, origin.Y, element.ActualWidth, element.ActualHeight);
-            _boundsCache[element] = rect;
-            return rect;
-        }
-        catch (Exception)
-        {
-            return new Rect(0, 0, 0, 0);
-        }
+            if (background.SelectedIndex >= 0)
+                Change(o => o with { Background = (BarBackground)background.SelectedIndex });
+        };
+        Add(lang.BarBackground, background, "BarBackground");
+        var opacity = new Slider { Width = 148, Minimum = 0, Maximum = 100, StepFrequency = 1, Value = options.Opacity };
+        opacity.ValueChanged += (_, e) => Change(o => o with { Opacity = (int)e.NewValue });
+        Add(lang.BarOpacity + " (%)", opacity, "BarOpacity");
     }
 }

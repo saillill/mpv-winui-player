@@ -12,6 +12,9 @@ namespace mpv_winui.Domains.Settings.Controls;
 
 public sealed partial class OptionListControl : UserControl
 {
+    private readonly HashSet<OptionEditText> _trackedEditMenus = new();
+    private int _openCustomizeMenus;
+
     public OptionListControl()
     {
         InitializeComponent();
@@ -224,6 +227,25 @@ public sealed partial class OptionListControl : UserControl
     public bool ShowAdvancedRows { get; set; }
 
     /// <summary>
+    /// True only for the flat global search result list. The component centre
+    /// is still one existing option (and one hit), but in this mode its row is
+    /// rendered as a navigation card: search must not instantiate the live
+    /// component centre or run any of its controls before the user opens it.
+    /// </summary>
+    public bool IsSearchResultList { get; set; }
+
+    /// <summary>
+    /// Ranked search hits already grouped by their real rendered path. Set by
+    /// the page immediately before <see cref="OptionList"/> while searching.
+    /// Empty keeps the legacy flat-list path as a safe fallback.
+    /// </summary>
+    internal IReadOnlyList<SettingsSearchResultGroup> SearchGroups { get; set; } = [];
+
+    /// <summary>A clickable search path was activated: navigate the page to
+    /// this real target. The handler re-resolves the path before moving.</summary>
+    internal event Action<SettingsSearchPath, string>? SearchPathRequested;
+
+    /// <summary>
     /// Caption of the category these options belong to, when the list is one
     /// category's page.
     ///
@@ -284,6 +306,14 @@ public sealed partial class OptionListControl : UserControl
         }
     }
 
+    private void SearchPath_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: SearchPathHeaderItem { CanNavigate: true } header })
+        {
+            SearchPathRequested?.Invoke(header.Path, header.TargetKey);
+        }
+    }
+
     public List<Option> OptionList
     {
         get => (List<Option>)GetValue(SettingProperty);
@@ -331,43 +361,59 @@ public sealed partial class OptionListControl : UserControl
             }
         }
 
+        // Search keeps one option/hit and its real editor card; only the
+        // ordering and the compact path headers above groups differ. Empty path
+        // groups fall back to the legacy section/header path untouched.
+        var searchGroups = IsSearchResultList && !CustomizeMode && SearchGroups.Count > 0;
+        var searchHeaders = new Dictionary<string, SearchPathHeaderItem>(StringComparer.Ordinal);
+        if (searchGroups)
+        {
+            var visibleByKey = visible
+                .GroupBy(option => option.Key, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+            var ordered = new List<Option>(visible.Count);
+            var placed = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in SearchGroups)
+            {
+                var groupOptions = new List<Option>();
+                foreach (var option in group.Options)
+                {
+                    if (!visibleByKey.TryGetValue(option.Key, out var live)
+                        || !placed.Add(option.Key))
+                    {
+                        continue;
+                    }
+
+                    groupOptions.Add(live);
+                }
+
+                if (groupOptions.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(group.Path.DisplayText))
+                {
+                    searchHeaders[groupOptions[0].Key] = SearchPathHeaderItem.From(
+                        group.Path, groupOptions[0].Key, AppContext.AppLang.ShellOpenDetails);
+                }
+                ordered.AddRange(groupOptions);
+            }
+
+            // A row missing from the grouped projection (a rebuild raced the
+            // query) stays visible at the end instead of being dropped silently.
+            foreach (var option in visible)
+            {
+                if (placed.Add(option.Key))
+                {
+                    ordered.Add(option);
+                }
+            }
+            visible = ordered;
+        }
+
         if (CustomizeMode)
         {
-            var lang = AppContext.AppLang;
-
-            // Both branches below run for the same control instance over its
-            // lifetime (a mode switch only flips CustomizeMode), and the
-            // non-customize branch Collapses these. So the customize branch has
-            // to re-assert them: leaving it out is what kept "New folder"
-            // permanently invisible, because the pane rendered non-customize
-            // once on creation and nothing ever turned it back on.
-            CustomizeBar.Visibility = Visibility.Visible;
-            NewColumnButton.Visibility = Visibility.Visible;
-            NewSectionButton.Visibility = Visibility.Visible;
-            ShowHiddenToggle.Visibility = Visibility.Visible;
-
-            NewColumnButtonText.Text = lang.CustomizeNewColumn;
-            ToolTipService.SetToolTip(NewColumnButton, lang.CustomizeNewColumnHint);
-            NewSectionButtonText.Text = lang.CustomizeNewSubmenu;
-            ToolTipService.SetToolTip(NewSectionButton, lang.CustomizeNewSubmenuHint);
-            ShowHiddenToggleText.Text = lang.CustomizeShowHidden;
-            ToolTipService.SetToolTip(ShowHiddenToggle, lang.CustomizeShowHiddenHint);
-
-            // Each of these three is a glyph plus a TextBlock, and UIA does not
-            // compose an accessible name out of a StackPanel's children -- the
-            // buttons report as unnamed. Naming them explicitly keeps the
-            // toolbar readable to a screen reader without moving the caption
-            // out of the button's own content.
-            AutomationProperties.SetName(ShowHiddenToggle, lang.CustomizeShowHidden);
-            AutomationProperties.SetName(NewColumnButton, lang.CustomizeNewColumn);
-            AutomationProperties.SetName(NewSectionButton, lang.CustomizeNewSubmenu);
-
-            // Asserted from the control's own flag, not left as the button was
-            // last clicked: the pane is rebuilt on every edit, and a toggle that
-            // re-reads its state from its own tick would drift out of sync with
-            // the list it is supposed to be filtering.
-            ShowHiddenToggle.IsChecked = ShowHidden;
-
             // Sections stay visible as their own rows so the 2nd level is
             // editable too; each header carries its own move/hide menu.
             var selector = (OptionTemplateSelector)Resources["TemplateSelector"];
@@ -416,27 +462,37 @@ public sealed partial class OptionListControl : UserControl
             {
                 if (!string.IsNullOrEmpty(option.Section) && option.SectionId != editLastSection)
                 {
-                    var header = new SectionHeaderItem
-                    {
-                        Caption = option.Section,
-                        SectionId = option.SectionId,
-                        // A folder with no AppLang caption is one the user made,
-                        // and only those may be deleted. Read off the row rather
-                        // than re-derived from the caption, which a rename would
-                        // no longer match.
-                        IsCustom = option.IsCustomSection,
-                        // A folder is only listed here while hidden when the
-                        // "show hidden" switch is on, and then it has to offer
-                        // the way back rather than a second hide.
-                        IsHidden = option.IsHiddenSection,
-                    };
-                    header.Edit.Refresh();
-                    editable.Add(header);
                     editLastSection = option.SectionId;
+
+                    // The page's pane is already titled with the selected
+                    // folder, so repeating that same caption as a group heading
+                    // directly below it is duplicate copy, not orientation.
+                    // Other sections (in a category view or the "Unfiled"
+                    // splitter) keep their heading.
+                    if (!string.Equals(option.SectionId, SuppressSectionHeaderId, StringComparison.Ordinal))
+                    {
+                        var header = new SectionHeaderItem
+                        {
+                            Caption = option.Section,
+                            SectionId = option.SectionId,
+                            // A folder with no AppLang caption is one the user
+                            // made, and only those may be deleted. Read off the
+                            // row rather than re-derived from the caption, which
+                            // a rename would no longer match.
+                            IsCustom = option.IsCustomSection,
+                            // A folder is only listed here while hidden when the
+                            // "show hidden" switch is on, and then it has to
+                            // offer the way back rather than a second hide.
+                            IsHidden = option.IsHiddenSection,
+                        };
+                        header.Edit.Refresh();
+                        editable.Add(header);
+                    }
                 }
 
                 // The card's context menu lives on the row model, so the row
                 // needs a way back into this control for its handlers.
+                TrackEditMenu(option.Edit);
                 option.Edit.RowAction = InvokeRowAction;
                 editable.Add(option);
             }
@@ -444,11 +500,6 @@ public sealed partial class OptionListControl : UserControl
             OptionListView.ItemsSource = editable;
             return;
         }
-
-        CustomizeBar.Visibility = Visibility.Collapsed;
-        NewColumnButton.Visibility = Visibility.Collapsed;
-        NewSectionButton.Visibility = Visibility.Collapsed;
-        ShowHiddenToggle.Visibility = Visibility.Collapsed;
 
         var defaultSelector = (OptionTemplateSelector)Resources["TemplateSelector"];
         defaultSelector.CustomizeMode = false;
@@ -461,7 +512,7 @@ public sealed partial class OptionListControl : UserControl
             .Where(caption => !string.IsNullOrEmpty(caption))
             .Distinct(StringComparer.Ordinal)
             .Count();
-        var showHeaders = sectionCount >= 2;
+        var showHeaders = !searchGroups && sectionCount >= 2;
 
         var items = new List<object>(visible.Count + 8);
         // A section gets its card (or its header) once, at the first row of that
@@ -483,15 +534,23 @@ public sealed partial class OptionListControl : UserControl
         // SectionCardItem.Rows is bound OneTime.
         var gathered = new HashSet<string>(StringComparer.Ordinal);
         var rowsBySection = new Dictionary<string, List<Option>>(StringComparer.Ordinal);
+        var componentSearchResults = IsSearchResultList && !CustomizeMode;
 
         foreach (var option in visible)
         {
+            if (searchHeaders.TryGetValue(option.Key, out var pathHeader))
+            {
+                items.Add(pathHeader);
+            }
+
+            var componentNavigation = componentSearchResults
+                && string.Equals(option.Key, SettingsComponentCenter.PageKey, StringComparison.Ordinal);
             // The header and the card are per section, so a row with no section
             // has neither and simply renders. The condition is written out here
             // rather than cached in a bool so the compiler can still see that
             // the caption is non-null where the header is built.
             var section = Caption(option);
-            if (!string.IsNullOrEmpty(section) && introduced.Add(section))
+            if (!componentNavigation && !string.IsNullOrEmpty(section) && introduced.Add(section))
             {
                 // The general bucket of a category is not a subtopic; a header
                 // repeating the category name only makes it look like one.
@@ -561,6 +620,19 @@ public sealed partial class OptionListControl : UserControl
             // question from a per-section answer, and because it was never
             // recomputed for a row with no Section, such a row following a
             // folded one was dropped from the list outright.
+            if (componentNavigation)
+            {
+                var lang = AppContext.AppLang;
+                items.Add(new SectionCardItem
+                {
+                    SectionId = ComponentCenterSearch.ResultAddress,
+                    Caption = ComponentCenterSearch.ResultTitle(lang),
+                    Description = ComponentCenterSearch.ResultDescription(lang),
+                    Icon = ComponentCenterSearch.ResultGlyph,
+                });
+                continue;
+            }
+
             if (ShowAdvancedRows || !option.AdvancedSection)
             {
                 items.Add(option);
@@ -620,17 +692,42 @@ public sealed partial class OptionListControl : UserControl
         }));
 
     /// <summary>
-    /// Caption at the leading edge of the customize toolbar: the category or
-    /// folder the pane is showing.
+    /// Section id whose own group heading the pane should not repeat.
     ///
-    /// It lives on the control rather than in a separate row of the host page
-    /// so the caption and the toolbar's buttons share one row and one vertical
-    /// centre — split across two rows they never line up.
+    /// The page titles the pane after the selected tree node; when that node
+    /// is a folder, the first group heading inside the list would carry the
+    /// same caption one line below the title. Set before assigning
+    /// <see cref="OptionList"/>; a category view leaves it null so every
+    /// section keeps its heading.
     /// </summary>
-    public string HeaderText
+    public string? SuppressSectionHeaderId { get; set; }
+
+    /// <summary>Raised when the customize card or heading flyouts open or close.</summary>
+    public event Action<bool>? CustomizeMenuOpenChanged;
+
+    private void TrackEditMenu(OptionEditText edit)
     {
-        get => PaneTitleText.Text;
-        set => PaneTitleText.Text = value;
+        if (_trackedEditMenus.Add(edit))
+        {
+            edit.MenuOpenChanged += NoteEditMenuState;
+        }
+    }
+
+    private void NoteEditMenuState(bool open) => NoteCustomizeMenuState(open);
+
+    private void CustomizeInlineMenu_Opening(object? sender, object e) => NoteCustomizeMenuState(true);
+
+    private void CustomizeInlineMenu_Closed(object? sender, object e) => NoteCustomizeMenuState(false);
+
+    private void NoteCustomizeMenuState(bool open)
+    {
+        var wasOpen = _openCustomizeMenus > 0;
+        _openCustomizeMenus = Math.Max(0, _openCustomizeMenus + (open ? 1 : -1));
+        var isOpen = _openCustomizeMenus > 0;
+        if (wasOpen != isOpen)
+        {
+            CustomizeMenuOpenChanged?.Invoke(isOpen);
+        }
     }
 
     /// <summary>Raised when the user picks "hide" on a row.</summary>
@@ -653,8 +750,22 @@ public sealed partial class OptionListControl : UserControl
     /// </summary>
     public bool ShowHidden { get; private set; }
 
-    /// <summary>Raised when the user asks to create a grouping bar (pane-only).</summary>
-    public event Action? CreateColumnRequested;
+    /// <summary>
+    /// Sets the pane's "show hidden" filter and re-renders. The page's fixed
+    /// pane toolbar owns the toggle; the state stays on the control because it
+    /// survives rebuilds and mode switches, and it is what the template pass
+    /// reads to decide whether hidden rows join the list.
+    /// </summary>
+    public void SetShowHidden(bool showHidden)
+    {
+        if (ShowHidden == showHidden)
+        {
+            return;
+        }
+
+        ShowHidden = showHidden;
+        Refresh();
+    }
 
     /// <summary>Raised after a drag-reorder, with the new key order.</summary>
     public event Action<IReadOnlyList<string>>? OrderChanged;
@@ -767,6 +878,15 @@ public sealed partial class OptionListControl : UserControl
 
         if (_paneDrop)
         {
+            // No pane folder: a defensive caller that passed a null target
+            // still means "join nothing" and must fall through to a reorder,
+            // not ask the page to clear the row's folder.
+            if (_paneSectionId is null)
+            {
+                _folderJoinHandled = false;
+                return;
+            }
+
             // The pane *is* the folder, so the drop position carries no
             // meaning: whatever was dragged in joins the folder on display.
             if (string.Equals(_paneSectionId, fromSectionId, StringComparison.Ordinal))
@@ -837,9 +957,6 @@ public sealed partial class OptionListControl : UserControl
     /// </summary>
     public event Action<string, string?>? MoveRowRequested;
 
-    /// <summary>Raised when the user picks "new folder" in the customize bar.</summary>
-    public event Action? CreateSectionRequested;
-
     /// <summary>
     /// Raised when the user renames a row. The page owns the dialog and the
     /// override store; the control only reports which row and its current
@@ -878,23 +995,6 @@ public sealed partial class OptionListControl : UserControl
 
     /// <summary>Reverts the list to owning its own per-row drop targets.</summary>
     public void ClearPaneDropTarget() => _paneDrop = false;
-
-    private void CreateSection_Click(object sender, RoutedEventArgs e) => CreateSectionRequested?.Invoke();
-
-    /// <summary>The toolbar's "new column": a grouping bar that stays in this pane.</summary>
-    private void CreateColumn_Click(object sender, RoutedEventArgs e) => CreateColumnRequested?.Invoke();
-
-    /// <summary>
-    /// Flips the pane between "the rows you kept" and "everything, with the
-    /// hidden ones faded". The flag is kept on the control (not read back off
-    /// the toggle) so a rebuild re-asserts the button from the state rather
-    /// than the state from the button.
-    /// </summary>
-    private void ShowHiddenToggle_Click(object sender, RoutedEventArgs e)
-    {
-        ShowHidden = ShowHiddenToggle.IsChecked == true;
-        Refresh();
-    }
 
     private void RenameRow_Click(object sender, RoutedEventArgs e)
     {
@@ -1078,7 +1178,8 @@ public sealed partial class OptionListControl : UserControl
     /// <summary>Brings the search match into the containing settings page's viewport.</summary>
     public void ScrollToOption(string key)
     {
-        if (OptionList.FirstOrDefault(option => option.Key == key) is not { } row)
+        if (OptionList.FirstOrDefault(option => option.Key == key) is not { } row
+            || !OptionListView.Items.Any(item => ReferenceEquals(item, row)))
         {
             return;
         }
@@ -1090,6 +1191,22 @@ public sealed partial class OptionListControl : UserControl
                 if (ReferenceEquals(OptionListView.ContainerFromItem(row), container))
                 {
                     container.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+                    if (!IsSearchResultList && container is ListViewItem item
+                        && Application.Current.Resources["SubtleFillColorSecondaryBrush"] is Brush highlight)
+                    {
+                        var previous = item.ReadLocalValue(Control.BackgroundProperty);
+                        item.Background = highlight;
+                        var timer = DispatcherQueue.CreateTimer();
+                        timer.Interval = TimeSpan.FromMilliseconds(1600);
+                        timer.IsRepeating = false;
+                        timer.Tick += (_, _) =>
+                        {
+                            if (item.Background != highlight) return;
+                            if (previous == DependencyProperty.UnsetValue) item.ClearValue(Control.BackgroundProperty);
+                            else item.SetValue(Control.BackgroundProperty, previous);
+                        };
+                        timer.Start();
+                    }
                 }
             });
         }
@@ -1114,6 +1231,72 @@ public sealed partial class OptionListControl : UserControl
         }
 
         OptionListView.LayoutUpdated += WaitForContainer;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> with a row's inner control once the row's
+    /// container has been realised. The settings list is non-virtualized, but a
+    /// page change still rebuilds it on the next layout pass; the component
+    /// centre uses this to hand a focus request to a control that did not exist
+    /// when the navigation started.
+    /// </summary>
+    public void WithRowControl<T>(string key, Action<T> action) where T : DependencyObject
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var row = OptionList.FirstOrDefault(option =>
+            string.Equals(option.Key, key, StringComparison.Ordinal));
+        if (row is null)
+        {
+            return;
+        }
+
+        void Wait(object? sender, object args) => Try();
+        void Try()
+        {
+            if (!OptionList.Contains(row))
+            {
+                OptionListView.LayoutUpdated -= Wait;
+                return;
+            }
+
+            if (OptionListView.ContainerFromItem(row) is not DependencyObject container
+                || FindDescendant<T>(container) is not { } control)
+            {
+                return;
+            }
+
+            OptionListView.LayoutUpdated -= Wait;
+            action(control);
+        }
+
+        if (OptionListView.ContainerFromItem(row) is DependencyObject existing
+            && FindDescendant<T>(existing) is { } found)
+        {
+            action(found);
+            return;
+        }
+
+        OptionListView.LayoutUpdated += Wait;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Try);
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindDescendant<T>(child) is { } nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private static ScrollViewer? FindScrollViewer(DependencyObject root)

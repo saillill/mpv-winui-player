@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "scenes": [
+    {
+      "id": "libraryCard",
+      "items": [
+        { "id": "play", "labelKey": "LibraryCardPlay", "action": "library-play", "icon": "\uE768" },
+        { "id": "add-queue", "labelKey": "LibraryCardAddToQueue", "action": "library-add-to-queue", "icon": "\uE710" },
+        { "separator": true },
+        { "id": "open-location", "labelKey": "LibraryCardOpenLocation", "action": "library-open-location", "icon": "\uE838" },
+        { "id": "copy-path", "labelKey": "LibraryCardCopyPath", "action": "library-copy-path", "icon": "\uE8C8" },
+        { "id": "copy-title", "labelKey": "LibraryCardCopyTitle", "action": "library-copy-title", "icon": "\uE8C8" },
+        { "separator": true },
+        { "id": "select", "labelKey": "LibraryCardSelect", "action": "library-select", "icon": "\uE73A" },
+        {
+          "id": "song-actions",
+          "labelKey": "MusicSongActions",
+          "children": [
+            { "id": "song-search-lyrics", "labelKey": "MusicLyricSearch", "action": "song-search-lyrics" },
+            { "id": "song-search-info", "labelKey": "MusicLookupMetadata", "action": "song-search-info" },
+            { "id": "song-recognize", "labelKey": "MusicRecognitionTitle", "action": "song-recognize" },
+            { "id": "song-transcribe-lyrics", "labelKey": "LyricTranscriptionTitle", "action": "song-transcribe-lyrics" },
+            { "id": "song-download-lyrics", "labelKey": "MusicLyricDownload", "action": "song-download-lyrics" },
+            { "id": "song-restore-local", "labelKey": "MusicLookupRestoreLocal", "action": "song-restore-local" },
+            { "id": "song-import-lyrics", "labelKey": "MusicLyricImport", "action": "song-import-lyrics" },
+            { "id": "song-edit-lyrics", "labelKey": "MusicLyricEdit", "action": "song-edit-lyrics" },
+            { "id": "song-edit-info", "labelKey": "TagEditDialogTitle", "action": "song-edit-info" },
+            { "id": "song-sync-lyrics", "labelKey": "MusicLyricSync", "action": "song-sync-lyrics" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "musicPage",
+      "items": [
+        { "id": "song-search-lyrics", "labelKey": "MusicLyricSearch", "action": "song-search-lyrics" },
+        { "id": "song-search-info", "labelKey": "MusicLookupMetadata", "action": "song-search-info" },
+        { "id": "song-recognize", "labelKey": "MusicRecognitionTitle", "action": "song-recognize" },
+        { "id": "song-transcribe-lyrics", "labelKey": "LyricTranscriptionTitle", "action": "song-transcribe-lyrics" },
+        { "id": "song-download-lyrics", "labelKey": "MusicLyricDownload", "action": "song-download-lyrics" },
+        { "id": "song-restore-local", "labelKey": "MusicLookupRestoreLocal", "action": "song-restore-local" },
+        { "id": "song-import-lyrics", "labelKey": "MusicLyricImport", "action": "song-import-lyrics" },
+        { "id": "song-edit-lyrics", "labelKey": "MusicLyricEdit", "action": "song-edit-lyrics" },
+        { "id": "song-edit-info", "labelKey": "TagEditDialogTitle", "action": "song-edit-info" },
+        { "id": "song-sync-lyrics", "labelKey": "MusicLyricSync", "action": "song-sync-lyrics" },
+        { "id": "song-open-folder", "labelKey": "TagEditOpenLocation", "action": "song-open-folder" }
+      ]
+    },
+    {
+      "id": "queue",
+      "items": [
+        { "id": "play", "labelKey": "PlaylistPlay", "action": "queue-play", "icon": "\uE768" },
+        { "separator": true },
+        { "id": "move-top", "labelKey": "PlaylistMoveTop", "action": "queue-move-top", "icon": "\uF090" },
+        { "id": "move-up", "labelKey": "PlaylistMoveUp", "action": "queue-move-up", "icon": "\uE70E" },
+        { "id": "move-down", "labelKey": "PlaylistMoveDown", "action": "queue-move-down", "icon": "\uE70D" },
+        { "id": "move-bottom", "labelKey": "PlaylistMoveBottom", "action": "queue-move-bottom", "icon": "\uF08E" },
+        { "separator": true },
+        { "id": "remove", "labelKey": "PlaylistRemove", "action": "queue-remove", "icon": "\uE74D" },
+        { "separator": true },
+        { "id": "copy-title", "labelKey": "PlaylistCopyTitle", "action": "queue-copy-title", "icon": "\uE8C8" },
+        { "id": "copy-path", "labelKey": "PlaylistCopyPath", "action": "queue-copy-path", "icon": "\uE62F" },
+        { "id": "open-location", "labelKey": "PlaylistOpenLocation", "action": "queue-open-location", "icon": "\uE838" }
+      ]
+    },
+    {
+      "id": "playerView",
+      "items": [
+        {
+          "id": "open",
+          "labelKey": "MenuSectionOpen",
+          "children": [
+            { "id": "open-file", "labelKey": "MenuOpenFile", "action": "open" },
+            { "id": "open-folder", "labelKey": "MenuOpenFolder", "action": "open-folder" },
+            { "id": "open-url", "labelKey": "MenuOpenUrl", "action": "open-url" },
+            { "id": "open-clipboard", "labelKey": "MenuOpenClipboard", "action": "open-clipboard" },
+            { "separator": true },
+            {
+              "id": "open-disc",
+              "labelKey": "MenuOpenDisc",
+              "children": [
+                { "id": "open-dvd", "labelKey": "MenuOpenDvd", "action": "open-dvd" },
+                { "id": "open-bd", "labelKey": "MenuOpenBluRay", "action": "open-bd" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "recent",
+          "labelKey": "MenuRecent",
+          "children": [
+            { "id": "open-watch-history", "labelKey": "MenuOpenWatchHistory", "action": "open-watch-history" },
+            { "id": "open-watch-later", "labelKey": "MenuOpenWatchLater", "action": "open-watch-later" }
+          ]
+        },
+        {
+          "id": "track",
+          "labelKey": "MenuSectionTrack",
+          "children": [
+            { "id": "load-subtitle", "labelKey": "MenuLoadSubtitle", "action": "load-subtitle" }
+          ]
+        },
+        { "id": "disc", "dynamic": "disc-menu" },
+        { "id": "mpv", "dynamic": "mpv-menu" },
+        {
+          "id": "view",
+          "labelKey": "MenuSectionView",
+          "children": [
+            { "id": "playlist", "labelKey": "MenuTogglePlaylist", "action": "playlist" },
+            { "id": "fullscreen", "labelKey": "MenuToggleFullScreen", "action": "fullscreen" },
+            { "id": "fullwindow", "labelKey": "MenuToggleFullWindow", "action": "fullwindow" },
+            { "id": "ontop", "labelKey": "MenuAlwaysOnTop", "action": "ontop" }
+          ]
+        },
+        { "separator": true },
+        { "id": "quit", "labelKey": "MenuQuit", "action": "quit" }
+      ]
+    }
+  ]
+}

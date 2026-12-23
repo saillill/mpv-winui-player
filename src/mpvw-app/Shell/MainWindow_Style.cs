@@ -163,12 +163,14 @@ namespace mpv_winui
         /// kept in a field and this is the single place that turns it plus the
         /// backdrop into two Visibilities.
         /// </summary>
-        private void ApplyShellBarSurfaces()
+        internal void ApplyShellBarSurfaces()
         {
             var hasBackdrop = _styleManager?.HasBackdrop == true;
 
-            SwitchSurface(ShellBarSolid, _shellBarSurfacesAllowed && !hasBackdrop);
-            SwitchSurface(ShellBarVeil, _shellBarSurfacesAllowed && hasBackdrop);
+            var useShell = _shellBarSurfacesAllowed && ShellPlayerBar.UsesShellBarBackground;
+            ShellBarSolid.Opacity = ShellBarVeil.Opacity = ShellPlayerBar.BarBackgroundOpacity;
+            SwitchSurface(ShellBarSolid, useShell && !hasBackdrop);
+            SwitchSurface(ShellBarVeil, useShell && hasBackdrop);
         }
 
         private static void SwitchSurface(UIElement surface, bool visible)

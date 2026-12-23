@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="mpv_winui.Domains.Settings.Shell.SettingsShellRowControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        One settings row, in the shape Windows Settings uses: an optional feature
+        icon, the label with at most one supporting line, the control on the
+        right, and a chevron when the row opens a page.
+
+        The row is filled in from code (SettingsShellRowControl.cs) because the
+        control column hosts one of twelve editors and the text column disappears
+        for the editors that draw their own header; a template per combination
+        would be twelve templates that all drift.
+
+        The row is NOT a button. A navigation row carries a transparent button
+        UNDER its content that spans the whole row, and the text column is not
+        hit-testable, so a click on the label opens the page while a click on the
+        toggle beside it only toggles. The chevron is not hit-testable either: it
+        is part of the same hit target, so "click the arrow" and "click the text"
+        are one gesture that cannot fall between two elements. Making the row a
+        button is what produces the nested interactive elements this redesign had
+        to remove: a toggle inside a clickable card cannot be reached with the
+        keyboard without also firing the card.
+
+        Geometry: the outer Grid owns the card's 66 DIP content height (the
+        host's 1 DIP border makes the card 68), the hit layer spans that whole
+        area, and the inner Grid owns the 18/10 padding. Before this split the
+        hit layer sat inside the padding and the card's auto rows gave it only
+        the text's height, which is why the highlight was a 37 DIP bar at the
+        top instead of the row. The inner Grid's first row is a star so a short
+        label centers against the icon, the chevron and the control instead of
+        hugging the top of the card.
+    -->
+    <Grid x:Name="RowGrid" MinHeight="{StaticResource MpvShellRowContentMinHeight}">
+        <Border x:Name="SearchHighlight" Background="{ThemeResource AccentFillColorDefaultBrush}"
+                IsHitTestVisible="False" Opacity="0.18" Visibility="Collapsed" />
+        <!-- Under the content: the row's hit target. Collapsed for rows that do
+             not navigate, so an ordinary setting row is not a giant button. -->
+        <Button
+            x:Name="RowButton"
+            MinWidth="0"
+            MinHeight="0"
+            Margin="1"
+            Padding="0"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            Style="{StaticResource MpvShellRowHitStyle}"
+            Background="Transparent"
+            BorderThickness="0"
+            Click="RowButton_Click"
+            Visibility="Collapsed" />
+
+        <Grid
+            x:Name="ContentGrid"
+            Padding="{StaticResource MpvShellRowPadding}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="ChevronColumn" Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <FontIcon
+                x:Name="RowGlyph"
+                Grid.Row="0"
+                Grid.Column="0"
+                Margin="{StaticResource MpvShellRowIconMargin}"
+                VerticalAlignment="Center"
+                FontSize="{StaticResource MpvShellRowIconSize}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
+
+            <StackPanel
+                x:Name="TextColumn"
+                Grid.Row="0"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Spacing="{StaticResource MpvSpaceXxs}"
+                IsHitTestVisible="False">
+                <TextBlock
+                    x:Name="RowLabel"
+                    Style="{StaticResource MpvShellRowLabelStyle}" />
+                <TextBlock
+                    x:Name="RowDescription"
+                    Style="{StaticResource MpvShellRowDescriptionStyle}"
+                    Visibility="Collapsed" />
+            </StackPanel>
+
+            <ContentControl
+                x:Name="EditorHost"
+                Grid.Row="0"
+                Grid.Column="2"
+                Margin="{StaticResource MpvShellRowControlMargin}"
+                VerticalAlignment="Center"
+                HorizontalContentAlignment="Right" />
+
+            <!-- Shown in place of the editor while the row's own action runs, so
+                 a refused-looking control becomes a visible "in progress". -->
+            <ProgressRing
+                x:Name="BusyRing"
+                Grid.Row="0"
+                Grid.Column="2"
+                Margin="{StaticResource MpvShellRowControlMargin}"
+                Width="20"
+                Height="20"
+                VerticalAlignment="Center"
+                IsActive="False"
+                Visibility="Collapsed" />
+
+            <FontIcon
+                x:Name="RowChevron"
+                Grid.Row="0"
+                Grid.Column="3"
+                Margin="{StaticResource MpvShellChevronMargin}"
+                VerticalAlignment="Center"
+                FontSize="{StaticResource MpvShellChevronSize}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Glyph="&#xE76C;"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
+        </Grid>
+    </Grid>
+</UserControl>

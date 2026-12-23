@@ -141,7 +141,7 @@
                                     VerticalAlignment="Center"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             x:Name="AudioMuteSymbol"
                                             FontSize="{StaticResource MpvTransportIconSize}"
                                             Glyph="&#xE995;" />
@@ -175,12 +175,11 @@
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
                                         <Viewbox>
-                                            <PathIcon
+                                            <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="{StaticResource MpvTransportIconSize}" Glyph="&#xE8B1;"
                                                 x:Name="ShuffleSymbol"
                                                 Margin="0,-4,0,0"
                                                 HorizontalAlignment="Center"
-                                                VerticalAlignment="Center"
-                                                Data="F1 M19.2803 4.71967C18.9874 4.42678 18.5126 4.42678 18.2197 4.71967C17.9268 5.01256 17.9268 5.48744 18.2197 5.78033L19.4393 6.99999H19.25C15.332 6.99999 12.8269 9.30232 10.5579 11.3877L10.4925 11.4477C8.15388 13.5968 6.04432 15.5 2.75 15.5C2.33579 15.5 2 15.8358 2 16.25C2 16.6642 2.33579 17 2.75 17C6.66803 17 9.1731 14.6977 11.4421 12.6123L11.4421 12.6123L11.5075 12.5522C13.8461 10.4032 15.9557 8.49999 19.25 8.49999H19.4393L18.2197 9.71966C17.9268 10.0126 17.9268 10.4874 18.2197 10.7803C18.5126 11.0732 18.9874 11.0732 19.2803 10.7803L21.7803 8.28032C21.921 8.13967 22 7.9489 22 7.74999C22 7.55108 21.921 7.36031 21.7803 7.21966L19.2803 4.71967ZM2.75 6.99983C5.99799 6.99983 8.27497 8.58203 10.2514 10.3112C10.1492 10.4048 10.0482 10.4978 9.94821 10.5897L9.81591 10.7113C9.58463 10.9239 9.35843 11.1309 9.13588 11.3316C7.28326 9.73131 5.39993 8.49983 2.75 8.49983C2.33579 8.49983 2 8.16405 2 7.74983C2 7.33562 2.33579 6.99983 2.75 6.99983ZM19.25 16.9998C16.0021 16.9998 13.7251 15.4177 11.7487 13.6885C11.8507 13.5951 11.9515 13.5023 12.0513 13.4105L12.0518 13.4101L12.1841 13.2885C12.4154 13.0759 12.6416 12.8688 12.8642 12.6681C14.7168 14.2684 16.6001 15.4998 19.25 15.4998H19.4393L18.2197 14.2802C17.9268 13.9873 17.9268 13.5124 18.2197 13.2195C18.5126 12.9266 18.9874 12.9266 19.2803 13.2195L21.7803 15.7195C21.921 15.8602 22 16.0509 22 16.2498C22 16.4487 21.921 16.6395 21.7803 16.7802L19.2803 19.2802C18.9874 19.5731 18.5126 19.5731 18.2197 19.2802C17.9268 18.9873 17.9268 18.5124 18.2197 18.2195L19.4393 16.9998H19.25Z" />
+                                                VerticalAlignment="Center"/>
                                         </Viewbox>
                                     </Button.Content>
                                 </Button>
@@ -189,28 +188,23 @@
                                     Style="{StaticResource SquareIconButtonStyle}"
                                     Visibility="Collapsed">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
-                                            Glyph="&#xF8AC;" />
+                                            Glyph="&#xE892;" />
                                     </Button.Content>
                                 </Button>
                                 <Button
                                     x:Name="SkipBackwardButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
                                             Glyph="&#xED3C;" />
                                     </Button.Content>
                                 </Button>
-                                <!-- The ring is drawn here and the two official
-                                     glyphs are stacked inside it, so pressing
-                                     play swaps a glyph instead of changing the
-                                     button's shape. Fluent does now ship
-                                     play_circle/pause_circle, but each is a
-                                     self-contained monochrome circle: the circle
-                                     stays a shape because this one is the brand
-                                     gradient, which the icon cannot carry. -->
+                                <!-- Primary key: the circular gradient ring stays
+                                     button chrome; PlaySolid/PauseBold are stacked
+                                     Windows system FontIcons and swap by visibility. -->
                                 <Button
                                     x:Name="PlayPauseButton"
                                     Style="{StaticResource PlayButtonStyle}">
@@ -218,40 +212,25 @@
                                         <Grid
                                             Width="{StaticResource MpvTransportButtonSize}"
                                             Height="{StaticResource MpvTransportButtonSize}">
-                                            <!-- Same ring and same glyph
-                                                 proportions as the classic bar
-                                                 in PlayerControl.xaml: ring
-                                                 about 7% of the outside
-                                                 diameter and ink about 60%,
-                                                 the official transport bar's
-                                                 own numbers. The glyph needs a
-                                                 Viewbox because PathIcon draws
-                                                 at its native 24 and a 17px
-                                                 element would only clip it. -->
+                                            <!-- Same gradient ring as the live bar;
+                                                 Windows system PlaySolid/PauseBold
+                                                 FontIcons sit centered inside it. -->
                                             <Ellipse StrokeThickness="4" Stroke="{StaticResource MpvTransportPlayRingBrush}" />
-                                            <Viewbox
-                                                Width="{StaticResource MpvTransportButtonSize}"
-                                                Height="{StaticResource MpvTransportButtonSize}"
+                                            <FontIcon
+                                                x:Name="PlayGlyph"
+                                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                FontSize="24"
                                                 HorizontalAlignment="Center"
-                                                VerticalAlignment="Center">
-                                                <PathIcon
-                                                    x:Name="PlayGlyph"
-                                                    Width="{StaticResource MpvTransportIconSize}"
-                                                    Height="{StaticResource MpvTransportIconSize}"
-                                                    Data="F1 M5 5.27368C5 3.56682 6.82609 2.48151 8.32538 3.2973L20.687 10.0235C22.2531 10.8756 22.2531 13.124 20.687 13.9762L8.32538 20.7024C6.82609 21.5181 5 20.4328 5 18.726V5.27368Z" />
-                                            </Viewbox>
-                                            <Viewbox
-                                                Width="{StaticResource MpvTransportButtonSize}"
-                                                Height="{StaticResource MpvTransportButtonSize}"
+                                                VerticalAlignment="Center"
+                                                Glyph="&#xF5B0;" />
+                                            <FontIcon
+                                                x:Name="PauseGlyph"
+                                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                FontSize="24"
                                                 HorizontalAlignment="Center"
-                                                VerticalAlignment="Center">
-                                                <PathIcon
-                                                    x:Name="PauseGlyph"
-                                                    Width="{StaticResource MpvTransportIconSize}"
-                                                    Height="{StaticResource MpvTransportIconSize}"
-                                                    Data="F1 M5.74609 3C4.7796 3 3.99609 3.7835 3.99609 4.75V19.25C3.99609 20.2165 4.7796 21 5.74609 21H9.24609C10.2126 21 10.9961 20.2165 10.9961 19.25V4.75C10.9961 3.7835 10.2126 3 9.24609 3H5.74609ZM14.7461 3C13.7796 3 12.9961 3.7835 12.9961 4.75V19.25C12.9961 20.2165 13.7796 21 14.7461 21H18.2461C19.2126 21 19.9961 20.2165 19.9961 19.25V4.75C19.9961 3.7835 19.2126 3 18.2461 3H14.7461Z"
-                                                    Visibility="Collapsed" />
-                                            </Viewbox>
+                                                VerticalAlignment="Center"
+                                                Visibility="Collapsed"
+                                                Glyph="&#xF8AE;" />
                                         </Grid>
                                     </Button.Content>
                                 </Button>
@@ -259,9 +238,9 @@
                                     x:Name="SkipForwardButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
-                                            Glyph="&#xED3D;" />
+                                            Glyph="&#xEB9D;" />
                                     </Button.Content>
                                 </Button>
                                 <Button
@@ -269,16 +248,16 @@
                                     Style="{StaticResource SquareIconButtonStyle}"
                                     Visibility="Collapsed">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
-                                            Glyph="&#xF8AD;" />
+                                            Glyph="&#xE893;" />
                                     </Button.Content>
                                 </Button>
                                 <Button
                                     x:Name="RepeatButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             x:Name="RepeatSymbol"
                                             FontSize="{StaticResource MpvTransportIconSize}"
                                             Glyph="&#xE8EE;" />
@@ -297,9 +276,9 @@
                                     x:Name="PlaybackRateButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
-                                            Glyph="&#xEC57;" />
+                                            Glyph="&#xEC4A;" />
                                     </Button.Content>
                                     <Button.Flyout>
                                         <MenuFlyout
@@ -349,7 +328,7 @@
                                         <FontIcon
                                             FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
-                                            Glyph="&#xED1F;" />
+                                            Glyph="&#xED1E;" />
                                     </Button.Content>
                                     <Button.Flyout>
                                         <Flyout
@@ -376,7 +355,7 @@
                                     x:Name="ZoomButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             FontSize="{StaticResource MpvTransportIconSize}"
                                             Glyph="&#xE799;" />
                                     </Button.Content>
@@ -390,17 +369,17 @@
                                     x:Name="FullWindowButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             x:Name="FullWindowSymbol"
-                                            FontSize="{StaticResource MpvTransportIconSize}"
-                                            Glyph="&#xF16B;" />
+                                            FontSize="{StaticResource MpvWindowIconSize}"
+                                            Glyph="&#xE922;" />
                                     </Button.Content>
                                 </Button>
                                 <Button
                                     x:Name="FullScreenButton"
                                     Style="{StaticResource SquareIconButtonStyle}">
                                     <Button.Content>
-                                        <FontIcon
+                                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                             x:Name="FullScreenSymbol"
                                             FontSize="{StaticResource MpvTransportIconSize}"
                                             Glyph="&#xE740;" />
@@ -433,32 +412,31 @@
                                                 x:Name="MoreSkipBackward"
                                                 Text="Skip Backward">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xED3C;" />
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xED3C;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutItem
                                                 x:Name="MoreSkipForward"
                                                 Text="Skip Forward">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xED3D;" />
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xEB9D;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutItem
                                                 x:Name="MoreShuffle"
                                                 Text="Shuffle">
                                                 <MenuFlyoutItem.Icon>
-                                                    <PathIcon
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="{StaticResource MpvTransportIconSize}" Glyph="&#xE8B1;"
                                                         x:Name="MoreShuffleIcon"
                                                         HorizontalAlignment="Center"
-                                                        VerticalAlignment="Center"
-                                                        Data="F1 M19.2803 4.71967C18.9874 4.42678 18.5126 4.42678 18.2197 4.71967C17.9268 5.01256 17.9268 5.48744 18.2197 5.78033L19.4393 6.99999H19.25C15.332 6.99999 12.8269 9.30232 10.5579 11.3877L10.4925 11.4477C8.15388 13.5968 6.04432 15.5 2.75 15.5C2.33579 15.5 2 15.8358 2 16.25C2 16.6642 2.33579 17 2.75 17C6.66803 17 9.1731 14.6977 11.4421 12.6123L11.4421 12.6123L11.5075 12.5522C13.8461 10.4032 15.9557 8.49999 19.25 8.49999H19.4393L18.2197 9.71966C17.9268 10.0126 17.9268 10.4874 18.2197 10.7803C18.5126 11.0732 18.9874 11.0732 19.2803 10.7803L21.7803 8.28032C21.921 8.13967 22 7.9489 22 7.74999C22 7.55108 21.921 7.36031 21.7803 7.21966L19.2803 4.71967ZM2.75 6.99983C5.99799 6.99983 8.27497 8.58203 10.2514 10.3112C10.1492 10.4048 10.0482 10.4978 9.94821 10.5897L9.81591 10.7113C9.58463 10.9239 9.35843 11.1309 9.13588 11.3316C7.28326 9.73131 5.39993 8.49983 2.75 8.49983C2.33579 8.49983 2 8.16405 2 7.74983C2 7.33562 2.33579 6.99983 2.75 6.99983ZM19.25 16.9998C16.0021 16.9998 13.7251 15.4177 11.7487 13.6885C11.8507 13.5951 11.9515 13.5023 12.0513 13.4105L12.0518 13.4101L12.1841 13.2885C12.4154 13.0759 12.6416 12.8688 12.8642 12.6681C14.7168 14.2684 16.6001 15.4998 19.25 15.4998H19.4393L18.2197 14.2802C17.9268 13.9873 17.9268 13.5124 18.2197 13.2195C18.5126 12.9266 18.9874 12.9266 19.2803 13.2195L21.7803 15.7195C21.921 15.8602 22 16.0509 22 16.2498C22 16.4487 21.921 16.6395 21.7803 16.7802L19.2803 19.2802C18.9874 19.5731 18.5126 19.5731 18.2197 19.2802C17.9268 18.9873 17.9268 18.5124 18.2197 18.2195L19.4393 16.9998H19.25Z" />
+                                                        VerticalAlignment="Center"/>
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutItem
                                                 x:Name="MoreRepeat"
                                                 Text="Repeat">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                                         x:Name="MoreRepeatIcon"
                                                         Glyph="&#xE8EE;" />
                                                 </MenuFlyoutItem.Icon>
@@ -468,7 +446,7 @@
                                                 x:Name="MorePlaybackRate"
                                                 Text="Playback Rate">
                                                 <MenuFlyoutSubItem.Icon>
-                                                    <FontIcon Glyph="&#xEC57;" />
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xEC4A;" />
                                                 </MenuFlyoutSubItem.Icon>
                                                 <MenuFlyoutItem
                                                     Tag="0.1"
@@ -508,21 +486,21 @@
                                                 x:Name="MorePreviousTrack"
                                                 Text="Previous Track">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xF8AC;" />
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE892;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutItem
                                                 x:Name="MoreNextTrack"
                                                 Text="Next Track">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xF8AD;" />
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE893;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutSubItem
                                                 x:Name="MoreZoom"
                                                 Text="Zoom">
                                                 <MenuFlyoutSubItem.Icon>
-                                                    <FontIcon Glyph="&#xE799;" />
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}" Glyph="&#xE799;" />
                                                 </MenuFlyoutSubItem.Icon>
                                                 <MenuFlyoutItem
                                                     Tag="no"
@@ -541,16 +519,16 @@
                                                 x:Name="MoreFullWindow"
                                                 Text="Full Window">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                                         x:Name="MoreFullWindowIcon"
-                                                        Glyph="&#xF16B;" />
+                                                        Glyph="&#xE922;" />
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
                                             <MenuFlyoutItem
                                                 x:Name="MoreFullScreen"
                                                 Text="Full Screen">
                                                 <MenuFlyoutItem.Icon>
-                                                    <FontIcon
+                                                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
                                                         x:Name="MoreFullScreenIcon"
                                                         Glyph="&#xE740;" />
                                                 </MenuFlyoutItem.Icon>
@@ -620,7 +598,7 @@
                                 <VisualState x:Name="FullScreenState">
                                     <VisualState.Setters>
                                         <Setter Target="FullScreenSymbol.Glyph" Value="&#xE73F;" />
-                                        <Setter Target="MoreFullScreenIcon.Glyph" Value="&#xE72B;" />
+                                        <Setter Target="MoreFullScreenIcon.Glyph" Value="&#xE73F;" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -629,8 +607,8 @@
                                 <VisualState x:Name="NonFullWindowState" />
                                 <VisualState x:Name="FullWindowState">
                                     <VisualState.Setters>
-                                        <Setter Target="FullWindowSymbol.Glyph" Value="&#xE745;" />
-                                        <Setter Target="MoreFullWindowIcon.Glyph" Value="&#xE745;" />
+                                        <Setter Target="FullWindowSymbol.Glyph" Value="&#xE923;" />
+                                        <Setter Target="MoreFullWindowIcon.Glyph" Value="&#xE923;" />
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -650,13 +628,10 @@
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
-<!-- The shuffle glyph is the generated Fluent System Icons ArrowShuffle.
-                                 It was copied from FluentIcons.Gen.cs because a Style's
-                                 template cannot x:Bind a C# constant, and a shared
-                                 PathGeometry resource is impossible (a Geometry belongs to
-                                 one PathIcon for its lifetime, and this template is
-                                 instantiated per control). Re-run tools/gen-fluent-icons.py
-                                 before editing this path by hand. -->
+<!-- Shuffle is Windows system Segoe Fluent Icons Shuffle (E8B1),
+                                 sourced through SymbolThemeFontFamily. The same
+                                 system face is explicit on every FontIcon in this
+                                 template, including its overflow-menu entries. -->
 
                             <VisualStateGroup x:Name="ShuffleStates">
                                 <VisualState x:Name="ShuffleNoneState" />

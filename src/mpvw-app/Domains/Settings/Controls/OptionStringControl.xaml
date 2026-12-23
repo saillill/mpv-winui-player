@@ -8,7 +8,6 @@
     mc:Ignorable="d">
 
     <Grid
-        ColumnSpacing="{StaticResource MpvOptionControlGap}"
         VerticalAlignment="Center"
         Background="Transparent">
         <Grid.ColumnDefinitions>
@@ -19,18 +18,16 @@
             <Grid VerticalAlignment="Center">
                 <TextBox
                     x:Name="InputBox"
-                    Width="260"
-                    MaxWidth="260"
+                    MinWidth="0"
                     MinHeight="32"
-                    HorizontalAlignment="Left"
+                    HorizontalAlignment="Stretch"
                     LostFocus="OnLostFocus"
                     KeyDown="OnKeyDown"
                     TextChanged="InputBox_TextChanged" />
                 <Button
                     x:Name="DisplayButton"
-                    Width="260"
-                    MaxWidth="260"
-                    HorizontalAlignment="Left"
+                    MinWidth="0"
+                    HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"
                     VerticalAlignment="Center"
                     Visibility="Collapsed"
@@ -44,6 +41,7 @@
                 Style="{StaticResource MpvOptionErrorStyle}" />
         </StackPanel>
         <StackPanel
+            x:Name="Actions"
             Grid.Column="1"
             Margin="8,0,0,0"
             VerticalAlignment="Center"

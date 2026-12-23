@@ -1057,8 +1057,14 @@ Placeholder = "${filename}",
                 Getter = () => AppContext.AppSetting.HdrAutoLog,
                 Setter = v =>
                 {
-                    AppContext.AppSetting.HdrAutoLog = (bool)v!;
+                    var enabled = (bool)v!;
+                    AppContext.AppSetting.HdrAutoLog = enabled;
+                    // The next mpv start reads script-opts/hdr_auto.conf; the
+                    // running script gets the same value through its own log
+                    // message, so the switch is not a "next launch" promise.
                     AppContext.WritePluginConfigs();
+                    AppContext.SendMpvCommand(
+                        $"script-message-to hdr_auto log {(enabled ? "yes" : "no")}");
                 }
             },
 

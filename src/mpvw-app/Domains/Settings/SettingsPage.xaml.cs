@@ -90,13 +90,8 @@ public sealed partial class SettingsPage : Page
     /// </summary>
     private string _lastMotionView = string.Empty;
 
-    /// <summary>Stable category keys, parallel to the localized category order.</summary>
-    private static readonly string[] CategoryKeys =
-    [
-        "program", "playback", "video", "audio", "subtitles",
-        "window", "network", "shortcuts", "osd", "screenshot",
-        "input", "tools",
-    ];
+    /// <summary>UI28's eleven stable built-in sidebar keys, in default order.</summary>
+    private static readonly string[] CategoryKeys = SettingsTopNavigation.CategoryOrder;
 
     /// <summary>Fluent glyphs in the same order as <see cref="CategoryKeys"/>.</summary>
     // Segoe Fluent Icons codepoints (system icon font). The sidebar must not
@@ -129,6 +124,7 @@ public sealed partial class SettingsPage : Page
         InitializeComponent();
         InitCustomizeMode();
         OptionsControl.SectionCardClicked += OnSectionCardClicked;
+        OptionsControl.SearchPathRequested += SearchPathRequested;
         _searchDebounceTimer.Tick += SearchDebounceTimer_Tick;
 
         // One-shot, for the pane's shape change to settle the content. Cheap
@@ -146,13 +142,28 @@ public sealed partial class SettingsPage : Page
         CustomizeActions.SizeChanged += (_, _) => UpdateFooterStatusWidth();
         // The status timer belongs to the page, so it stops with it: closing the
         // settings window unloads the page, and a timer left running would keep
-        // reading mpv properties for a window nothing draws.
-        Unloaded += (_, _) => StopNvidiaStatusTimer();
+        // reading mpv properties for a window nothing draws. The shader list is
+        // owned by the page too, so its language handler is dropped here rather
+        // than left to a control that will never be unloaded again.
+        Unloaded += (_, _) =>
+        {
+            StopNvidiaStatusTimer();
+            _shaderList?.Detach();
+        };
     }
 
     /// <summary>Open an ordinary leaf, the advanced overview or an advanced leaf.</summary>
     private void OnSectionCardClicked(string sectionId)
     {
+        if (sectionId == ComponentCenterSearch.ResultAddress)
+        {
+            // Search results are destinations only. Opening the ordinary
+            // component centre must not run its re-check, catalog refresh,
+            // download or any other control; DLSS 5 direct-entry focus stays
+            // exclusive to the detail page's navigation tag.
+            ShowComponentCenter(focusDlss5: false);
+            return;
+        }
         if (sectionId == AdvancedBrowseTarget)
         {
             _browsingAdvanced = true;
@@ -178,6 +189,28 @@ public sealed partial class SettingsPage : Page
     /// settings rebuild instead of per keystroke burst.</summary>
     private readonly Dictionary<string, string[]> _categoryAliasCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OptionSearchEntry> _optionSearchIndex = new(StringComparer.Ordinal);
+
+    // Component-centre search names are bilingual even when the UI is not:
+    // read the authored zh-CN copy once from the normal language resolution
+    // path. English defaults live in AppLang, so no new localized key or file
+    // write is needed.
+    private static readonly Lazy<AppLang> ChineseSearchVocabulary = new(() =>
+    {
+        var zh = new AppLang();
+        zh.ApplyJson(LanguageFile.ReadRoot(LanguageManager.ResolveFilePath("zh-CN")));
+        return zh;
+    });
+
+    // Authored English vocabulary is read once through the same normal
+    // language-file path. It is search-only and never writes a language JSON.
+    private static readonly Lazy<AppLang> EnglishSearchVocabulary = new(() =>
+    {
+        var en = new AppLang();
+        en.ApplyJson(LanguageFile.ReadRoot(LanguageManager.ResolveFilePath("en-US")));
+        return en;
+    });
+
+    private BilingualSearchVocabulary? _searchVocabulary;
 
     private void SearchDebounceTimer_Tick(object? sender, object e)
     {
@@ -225,63 +258,39 @@ public sealed partial class SettingsPage : Page
             ActiveCategoryKeys.Clear();
             _displayedCategoryKeys.Clear();
 
-            // Pair each stable key with its localized label first: the sidebar
-            // customization reorders and hides pairs, and the two public lists
-            // have to stay index-aligned.
-            //
-            // Keyed by caption, not by index. This used to read CategoryOrder[i]
-            // and CategoryKeys[i] together, which assumed the two arrays list the
-            // same domains in the same order -- and they do not. CategoryKeys is a
-            // fixed table of every key that can exist; CategoryOrder is the rail's
-            // order for the ones that currently show. Once the rail gained entries
-            // the arrays stopped lining up, and the symptom was not an exception:
-            // one pane's caption was drawn with another pane's key, so "输入行为"
-            // vanished from the rail and "快捷键" appeared twice.
-            //
-            // The empty-category gate compares against the caption the rows were
-            // built with, but the pair carries the caption to *show*, which is the
-            // user's own name when they renamed the category. The rows are
-            // re-labelled to match right after, so one string still identifies a
-            // category for everything downstream.
-            var pairs = new List<(string Key, string Label)>(CategoryOrder.Count);
-            var paired = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var label in CategoryOrder)
+            // UI28: one presentation projection feeds the sidebar, the customize
+            // tree and search. It classifies existing rows and detail pages only;
+            // no option value, row key, section id or stored layout is rewritten.
+            BuildPresentationCategoryMap(Settings);
+            var pairs = new List<(string Key, string Label)>(
+                SettingsTopNavigation.CategoryOrder.Length + _layout.CustomCategories.Count);
+            foreach (var key in SettingsTopNavigation.CategoryOrder)
             {
-                // A rail caption can name more than one stable key: "界面" is
-                // SettingsCategoryWindow's caption and SettingsCategoryOsd's
-                // too, because the OSD is drawn as part of the window. The first
-                // match is the one the rail means; `paired` stops the second
-                // caption from binding the same key twice and losing a pane.
-                var key = CategoryKeys.FirstOrDefault(
-                    k => !paired.Contains(k)
-                        && string.Equals(CategoryCaptionForKey(k), label, StringComparison.Ordinal));
-                if (key is null || !Settings.Any(o => o.Category == label))
-                {
-                    continue;
-                }
-                paired.Add(key);
-                pairs.Add((key, CategoryCaptionForKey(key) ?? label));
+                pairs.Add((key, CategoryCaptionForKey(key) ?? key));
             }
-
-            RenameCategoryRows(pairs);
-
-            // Categories the user created sit alongside the built-in ones. They
-            // start empty, so they are appended after the layout pass: the
-            // built-in filter above drops a category with no options, which
-            // would also drop a freshly made one.
             foreach (var category in _layout.CustomCategories)
             {
-                pairs.Add((category.Id, category.DisplayFor(ActiveLanguageKey)));
+                pairs.Add((category.Id,
+                    CategoryCaptionForKey(category.Id) ?? category.DisplayFor(ActiveLanguageKey)));
             }
-
-            pairs.Add(("tools", CategoryCaptionForKey("tools") ?? AppContext.AppLang.SettingsToolsCategory));
             ApplyCategoryLayout(pairs);
-
             foreach (var pair in pairs)
             {
                 Categories.Add(pair.Label);
                 ActiveCategoryKeys.Add(pair.Key);
                 _displayedCategoryKeys.Add(pair.Key);
+            }
+
+            // Option.Category is the shared in-memory caption used by the
+            // customize tree, the bookmark pane and search. Re-label the built
+            // objects after the layout pass; storage keeps its original keys.
+            foreach (var option in Settings)
+            {
+                if (ScopeCategoryKey(option) is { } categoryKey
+                    && CategoryCaptionForKey(categoryKey) is { Length: > 0 } categoryCaption)
+                {
+                    option.Category = categoryCaption;
+                }
             }
             RebuildSearchIndex();
             RebuildNavigationItems(selectedKey);
@@ -292,7 +301,7 @@ public sealed partial class SettingsPage : Page
             {
                 ApplyCustomizeChrome();
                 UpdateCustomizeFooter();
-                ShowCustomizeStatus(_draft.IsDirty ? CustomizeStatus.Dirty : CustomizeStatus.None);
+                RefreshCustomizeStatus();
             }
             if (SearchBox is not null)
             {
@@ -322,6 +331,9 @@ public sealed partial class SettingsPage : Page
     {
         _categoryAliasCache.Clear();
         _optionSearchIndex.Clear();
+        RebuildSearchPaths();
+        _searchVocabulary = new BilingualSearchVocabulary(
+            AppContext.AppLang, EnglishSearchVocabulary.Value, ChineseSearchVocabulary.Value);
 
         foreach (var category in BrowseCategoryCaptions())
         {
@@ -337,19 +349,6 @@ public sealed partial class SettingsPage : Page
     }
 
     /// <summary>
-    /// One option's searchable fields, split into tiers so that a match can be
-    /// ranked. <see cref="Text"/> is the flat concatenation used by the cheap
-    /// membership test; the tiers decide ordering.
-    /// </summary>
-    private sealed record OptionSearchEntry(
-        string Label,
-        string Description,
-        string MpvName,
-        string Context,
-        string Values,
-        string Text);
-
-    /// <summary>
     /// Builds an option's search entry.
     ///
     /// The mpv option name is the term people actually arrive with: anyone
@@ -358,124 +357,128 @@ public sealed partial class SettingsPage : Page
     /// language. Leaving it out made search useless precisely for the users
     /// who knew what they wanted.
     ///
-    /// Choice values and labels land in their own low-ranked tier so that
-    /// "auto" or "vulkan" finds every switch accepting them, while a row whose
-    /// *name* matches still sorts above one that merely offers the value.
+    /// Only authored text enters the index: the option's label/description,
+    /// real category/page/group path, existing aliases, raw key, effective mpv
+    /// name and declared static choice labels/values. Getters and lazy choice
+    /// providers are never invoked, so stored configuration values, runtime
+    /// device lists and credentials never become searchable text. Static
+    /// choices stay in a low-ranked tier, below names and locations.
     /// </summary>
     private OptionSearchEntry BuildSearchEntry(Option option)
     {
         var category = ScopeCategoryCaption(ScopeCategoryKey(option));
-        var context = string.Join(
-            "\n",
-            category,
-            string.Join("\n", GetCategoryAliases(category)),
-            BrowseSectionCaption(option) ?? string.Empty,
-            option.Section ?? string.Empty);
-
-        var lines = new List<string>(64);
-        foreach (var choice in option.Choices ?? SafeInvoke(option.ChoicesProvider) ?? [])
+        var path = SearchPathFor(option);
+        var aliases = new List<string>();
+        aliases.AddRange(GetCategoryAliases(category));
+        if (!string.IsNullOrWhiteSpace(option.Section))
         {
-            lines.Add(choice.Value);
-            lines.Add(choice.Label);
+            aliases.Add(option.Section);
+        }
+        // Pre-UI24 authored section names stay secondary aliases; the displayed
+        // path still comes from the live rendered page model.
+        if (BrowseSectionCaption(option) is { Length: > 0 } sectionAlias)
+        {
+            aliases.Add(sectionAlias);
+        }
+
+        // Past addresses and their authored titles remain searchable on either UI language.
+        if (SourcePage(option) is { } source)
+        {
+            aliases.Add(source);
+            var former = SettingsDesktopText.Caption(source);
+            if (former.Length == 0) former = SettingsSemanticText.Caption(source);
+            if (former.Length == 0 && SettingsBrowsePages.IsVideoPage(source))
+                former = VideoPageCaption(source);
+            if (source is SettingsTopNavigation.GeneralApplicationPage
+                or SettingsTopNavigation.MusicLibraryPage or SettingsTopNavigation.AboutUpdatePage)
+            {
+                aliases.Add(SettingsBrowsePages.DesktopApplicationPage);
+                former = AppContext.AppLang.ShellDesktopApplicationCaption;
+            }
+            if (former.Length > 0) aliases.Add(former);
+        }
+        if (option.Key == SettingsComponentCenter.PageKey)
+        {
+            foreach (var moved in Settings.Where(row => SettingsComponentCenter.IsDlss5Moved(row.Key)))
+            {
+                aliases.Add(moved.Key);
+                aliases.Add(moved.Label);
+            }
+        }
+
+        // The component centre is one existing option, so it stays one search
+        // result. Add only the real page-level labels from existing zh/en
+        // resources to its search text; its result is rendered as a navigation
+        // card instead of instantiating the page's controls in the result list.
+        if (option.Key == SettingsComponentCenter.PageKey)
+        {
+            var componentVocabulary = ComponentCenterSearch.SearchText(
+                AppContext.AppLang, ChineseSearchVocabulary.Value);
+            aliases.AddRange(componentVocabulary.Split(
+                '\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
+        var values = new List<string>(32);
+        foreach (var choice in option.Choices ?? [])
+        {
+            values.Add(choice.Value);
+            values.Add(choice.Label);
         }
 
         foreach (var item in option.CheckItems ?? [])
         {
-            lines.Add(item.Value);
-            lines.Add(item.Label);
+            values.Add(item.Value);
+            values.Add(item.Label);
         }
 
-        var values = string.Join("\n", lines);
+        if (_searchVocabulary is { } vocabulary)
+        {
+            void AddAlternatives(string? localized)
+            {
+                foreach (var alternate in vocabulary.AlternativesFor(localized))
+                {
+                    aliases.Add(alternate);
+                }
+            }
+
+            // Authored zh-CN/en-US vocabulary makes either real name findable
+            // from either UI language. Only public AppLang string properties
+            // participate; runtime labels, stored values and providers do not.
+            foreach (var alias in aliases.ToArray()) AddAlternatives(alias);
+            AddAlternatives(option.Label);
+            AddAlternatives(option.Description);
+            AddAlternatives(option.Section);
+            AddAlternatives(path.CategoryCaption);
+            AddAlternatives(path.PageCaption);
+            AddAlternatives(path.GroupCaption);
+            foreach (var choice in option.Choices ?? [])
+            {
+                AddAlternatives(choice.Label);
+            }
+            foreach (var item in option.CheckItems ?? [])
+            {
+                AddAlternatives(item.Label);
+            }
+        }
+
         var mpvName = option.Descriptor?.MpvName ?? string.Empty;
-        var label = option.Label;
-        var description = option.Description ?? string.Empty;
-
-        // Shortcut keys are generated from input.conf and carry the binding
-        // as their Key ("Shortcut:Space"), so that text belongs in the index:
-        // searching "space" should find the Space binding.
-        var text = string.Join("\n", label, description, mpvName, context, values);
-        if (option.Key.StartsWith("Shortcut:", StringComparison.Ordinal))
+        return new OptionSearchEntry
         {
-            text = string.Join("\n", text, option.Key);
-        }
-
-        return new OptionSearchEntry(label, description, mpvName, context, values, text);
-    }
-
-    /// <summary>A lazy choice provider may touch the disk or the registry;
-    /// search must never fail because one row is expensive to expand.</summary>
-    private static IList<OptionChoice>? SafeInvoke(Func<IList<OptionChoice>>? provider)
-    {
-        if (provider is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return provider();
-        }
-        catch (Exception ex)
-        {
-            AppContext.AppLogger.Warn(ex, "Search index: a choice provider threw while building the index");
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Lower is better. Ranking is what keeps indexing values from flooding
-    /// the results: tier 4 only wins when nothing else matched.
-    /// </summary>
-    private const int RankLabelPrefix = 0;
-    private const int RankLabelContains = 1;
-    private const int RankMpvName = 2;
-    private const int RankDescription = 3;
-    private const int RankContext = 4;
-    private const int RankValues = 5;
-    private const int RankFuzzy = 6;
-    private const int RankNone = int.MaxValue;
-
-    private int RankOptionCore(string query, OptionSearchEntry entry)
-    {
-        if (entry.Label.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-        {
-            return RankLabelPrefix;
-        }
-
-        if (entry.Label.Contains(query, StringComparison.OrdinalIgnoreCase))
-        {
-            return RankLabelContains;
-        }
-
-        if (entry.MpvName.Length > 0 && entry.MpvName.Contains(query, StringComparison.OrdinalIgnoreCase))
-        {
-            return RankMpvName;
-        }
-
-        if (entry.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
-        {
-            return RankDescription;
-        }
-
-        if (entry.Context.Contains(query, StringComparison.OrdinalIgnoreCase))
-        {
-            return RankContext;
-        }
-
-        if (entry.Values.Contains(query, StringComparison.OrdinalIgnoreCase))
-        {
-            return RankValues;
-        }
-
-        return RankNone;
-    }
-
-    /// <summary>Best tier this option matches on, falling back to subsequence
-    /// matching so the typos and partials people actually type still hit.</summary>
-    private int RankOption(string query, OptionSearchEntry entry)
-    {
-        var exact = RankOptionCore(query, entry);
-        return exact != RankNone ? exact : (ContainsFuzzy(query, entry.Text) ? RankFuzzy : RankNone);
+            Key = option.Key,
+            Label = option.Label,
+            Description = option.Description ?? string.Empty,
+            MpvName = mpvName,
+            Path = path,
+            Aliases = aliases
+                .Where(alias => !string.IsNullOrWhiteSpace(alias))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+            Values = values
+                .Where(value => !string.IsNullOrEmpty(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+            Order = Settings.IndexOf(option),
+        };
     }
 
     private IReadOnlyList<string> GetCategoryAliases(string category)
@@ -685,23 +688,29 @@ public sealed partial class SettingsPage : Page
         // A hidden category or section must be recoverable, otherwise hiding is
         // a one-way trip. The restore entry only exists while customizing.
         CategoryNav.FooterMenuItems.Clear();
-        if (_customizeMode && (_layout.HiddenCategories.Count > 0 || _layout.HiddenSections.Count > 0))
+        if (_customizeMode && HasHiddenLayoutEntries)
         {
             var restore = new NavigationViewItem
             {
                 Content = AppContext.AppLang.CustomizeRestoreCategories,
                 Icon = new FontIcon { Glyph = "\uE72C" },
             };
-            restore.Tapped += (_, _) => EditLayout(
-                () =>
-                {
-                    RestoreHiddenCategories();
-                    RestoreHiddenSections();
-                },
-                RebuildLocalizedContent);
+            restore.Tapped += (_, _) => EditLayout(RestoreHiddenLayout, RebuildLocalizedContent);
             CategoryNav.FooterMenuItems.Add(restore);
         }
 
+        if (selectedItem is null && !_customizeMode)
+        {
+            var available = CategoryNav.MenuItems.OfType<NavigationViewItem>()
+                .Select(item => item.Tag as string)
+                .Where(tag => !string.IsNullOrEmpty(tag))
+                .Cast<string>()
+                .ToList();
+            var remembered = selectedKey ?? SettingsLastCategoryStore.LoadFrom(SettingsLastCategoryPath);
+            var effective = SettingsTopNavigation.ResolveInitialCategory(remembered, available);
+            selectedItem = CategoryNav.MenuItems.OfType<NavigationViewItem>()
+                .FirstOrDefault(item => Equals(item.Tag, effective));
+        }
         CategoryNav.SelectedItem = selectedItem
             ?? (CategoryNav.MenuItems.Count > 0 ? CategoryNav.MenuItems[0] : null);
     }
@@ -716,34 +725,36 @@ public sealed partial class SettingsPage : Page
 
     private async void OnResetAllClick(object sender, RoutedEventArgs e)
     {
-        try
+        var lang = AppContext.AppLang;
+        var dialog = new ContentDialog
         {
-            var dialog = new ContentDialog
+            XamlRoot = XamlRoot,
+            Title = lang.ResetAllSettings,
+            Content = lang.SettingsResetAllConfirm,
+            PrimaryButtonText = lang.Reset,
+            CloseButtonText = lang.Cancel,
+            DefaultButton = ContentDialogButton.Close,
+        };
+        await SettingsResetRunner.RunAsync(
+            confirm: async () => await ShowResetDialogAsync(dialog) == ContentDialogResult.Primary,
+            apply: () =>
             {
-                Title = AppContext.AppLang.ResetAllSettings,
-                Content = AppContext.AppLang.SettingsResetAllConfirm,
-                XamlRoot = XamlRoot,
-                PrimaryButtonText = AppContext.AppLang.Reset,
-                CloseButtonText = AppContext.AppLang.Cancel,
-                DefaultButton = ContentDialogButton.Primary,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+                AppContext.AppSetting.ResetAll();
+                ResetShortcuts();
+                UnassociateFiles();
+            },
+            afterApply: () => ApplyAfterReset(),
+            persist: AppContext.WriteManagedMpvConfig,
+            success: () =>
             {
-                return;
-            }
-
-            AppContext.AppSetting.ResetAll();
-            ResetShortcuts();
-            UnassociateFiles();
-            ApplyAfterReset();
-            await AppContext.WriteManagedMpvConfig();
-            RebuildLocalizedContent();
-            ShowResetStatus(AppContext.AppLang.SettingsResetAllDone);
-        }
-        catch (Exception ex)
-        {
-            AppContext.AppLogger.Error(ex, "reset all settings failed");
-        }
+                RebuildLocalizedContent();
+                ShowResetStatus(lang.SettingsResetAllDone);
+            },
+            failure: ex =>
+            {
+                AppContext.AppLogger.Error(ex, "reset all settings failed");
+                ShowResetStatus(lang.SettingsResetFailed, isError: true);
+            });
     }
 
     private void ApplyAfterReset(IReadOnlySet<string>? keys = null)
@@ -783,6 +794,16 @@ public sealed partial class SettingsPage : Page
             MotionBehaviors.FadeIn(SaveStatusText);
         }
 
+        // The footer is only on screen while customizing, so the browsing
+        // surfaces report through the InfoBar under the header. One message, two
+        // hosts, chosen by whether the footer is there to carry it.
+        if (!_customizeMode)
+        {
+            PageStatusBar.Severity = isError ? InfoBarSeverity.Error : InfoBarSeverity.Success;
+            PageStatusBar.Message = text;
+            PageStatusBar.IsOpen = true;
+        }
+
         var generation = ++_resetStatusGeneration;
         _ = ClearResetStatusAsync(generation);
     }
@@ -795,6 +816,10 @@ public sealed partial class SettingsPage : Page
             if (generation == _resetStatusGeneration)
             {
                 SaveStatusText.Text = string.Empty;
+                if (PageStatusBar.Severity != InfoBarSeverity.Error)
+                {
+                    PageStatusBar.IsOpen = false;
+                }
             }
         });
     }
@@ -804,6 +829,12 @@ public sealed partial class SettingsPage : Page
 
     private void CategoryNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_programmaticCategory is not null)
+        {
+            _programmaticCategory = null;
+            return;
+        }
+
         // Rebuilding localized navigation replaces its item instances. A
         // notification for the same stable category is not a navigation.
         if (_restoringNavigation || _rebuildingContent || !SettingsBrowsePages.ChangesCategory(_browseCategoryKey, CurrentCategoryKey))
@@ -817,6 +848,7 @@ public sealed partial class SettingsPage : Page
         _pendingSearchQuery = string.Empty;
         if (SearchBox is { } search) search.Text = string.Empty;
         UpdateOptions();
+        RememberLastCategory(CurrentCategoryKey);
     }
 
     private void CategoryNav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
@@ -1225,35 +1257,44 @@ public sealed partial class SettingsPage : Page
         return false;
     }
 
-    /// <summary>Every option matching the query, best tier first then in page
-    /// order. Both entry points (live typing and state restore) funnel through
-    /// this so they cannot drift into ranking results differently.</summary>
-    private List<Option> RankedSearchMatches(string query) =>
-        ScopedSettings().Where(option => option.IsVisible)
-            .Select(o => (Option: o, Rank: RankOption(query, o)))
-            .Where(x => x.Rank != RankNone)
-            .OrderBy(x => x.Rank)
-            .Select(x => x.Option)
+    /// <summary>The current searchable entry for an option. The prebuilt index
+    /// is normally present; a rebuild caught mid-flight gets a minimal live
+    /// entry so a hit is never silently dropped.</summary>
+    private OptionSearchEntry EntryFor(Option option) =>
+        _optionSearchIndex.TryGetValue(option.Key, out var entry)
+            ? entry
+            : new OptionSearchEntry
+            {
+                Key = option.Key,
+                Label = option.Label,
+                Description = option.Description ?? string.Empty,
+                MpvName = option.Descriptor?.MpvName ?? string.Empty,
+                Path = SearchPathFor(option),
+                Order = Settings.IndexOf(option),
+            };
+
+    /// <summary>Every option matching the query, best tier first then stable
+    /// source order. Live typing, state restore and grouping all funnel through
+    /// this so they cannot drift into different ranked lists.</summary>
+    private List<OptionSearchEntry> RankedSearchEntries(string query) =>
+        SettingsSearch.Search(
+            ScopedSettings().Where(option => option.IsVisible).Select(EntryFor),
+            query);
+
+    private List<Option> RankedSearchMatches(string query)
+    {
+        var byKey = Settings
+            .GroupBy(option => option.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        return RankedSearchEntries(query)
+            .Select(entry => byKey.GetValueOrDefault(entry.Key))
+            .OfType<Option>()
             .ToList();
+    }
 
     /// <summary>The single best match, or null. Enter-to-scroll uses this so
     /// it lands on the row the user sees at the top of the list.</summary>
     private Option? TopSearchMatch(string query) => RankedSearchMatches(query).FirstOrDefault();
-
-    /// <summary>Rank for an option the index has no entry for yet (a rebuild
-    /// caught mid-flight); keeping hits alive matters more than ranking them
-    /// precisely, and the index catches up on the next rebuild.</summary>
-    private int RankOptionFallback(string query, Option option) =>
-        Math.Min(
-            ContainsFuzzy(query, option.Label) ? RankLabelContains : RankNone,
-            option.Description is not null && ContainsFuzzy(query, option.Description)
-                ? RankDescription
-                : RankNone);
-
-    private int RankOption(string query, Option option) =>
-        _optionSearchIndex.TryGetValue(option.Key, out var entry)
-            ? RankOption(query, entry)
-            : RankOptionFallback(query, option);
 
     private static bool ContainsFuzzy(string query, string target)
     {
@@ -1359,6 +1400,9 @@ public sealed partial class SettingsPage : Page
         ['项'] = "xiang", ['同'] = "tong", ['步'] = "bu", ['程'] = "cheng",
         ['序'] = "xu", ['稍'] = "shao", ['后'] = "hou", ['观'] = "guan",
         ['看'] = "kan",
+        ['常'] = "chang", ['规'] = "gui", ['外'] = "wai", ['乐'] = "le",
+        ['组'] = "zu", ['件'] = "jian", ['与'] = "yu", ['关'] = "guan",
+        ['于'] = "yu", ['操'] = "cao", ['作'] = "zuo",
     };
 
     /// <summary>Romaji/romanized spellings for categories in non-Latin UI languages.</summary>
@@ -1456,19 +1500,29 @@ public sealed partial class SettingsPage : Page
     private void UpdateOptions()
     {
         _browseCategoryKey = CurrentCategoryKey;
-        AnimateViewChange();
+        if (!SettingsComponentCenter.IsPageSelection(_selectedSection))
+        {
+            ClearComponentCenterFocusRequest();
+        }
+        // Capture the previous scroll offset before moving to the new page.
         TrackBrowseNavigation();
+        AnimateViewChange();
         FeaturedHost.Visibility = Visibility.Collapsed;
         FeaturedHeading.Visibility = Visibility.Collapsed;
         SupportHost.Visibility = Visibility.Collapsed;
         OptionsControl.SectionCaptionSelector = BrowseSectionCaption;
         OptionsControl.ShowSectionDescriptions = false;
 
-        var showTools = !_customizeMode && CurrentCategoryKey == "tools";
+        var showTools = !_customizeMode && CurrentCategoryKey == "about";
         CustomizeToggle.Visibility = showTools ? Visibility.Visible : Visibility.Collapsed;
         var toolsVisibility = showTools ? Visibility.Visible : Visibility.Collapsed;
         ResetAllButton.Visibility = toolsVisibility;
         ToolsActionDivider.Visibility = toolsVisibility;
+
+        // Browse pages carry their actions in the page menu beside the
+        // breadcrumb; the footer is the customize session's toolbar only. That
+        // strip used to be on screen on every page whatever it held.
+        FooterBorder.Visibility = _customizeMode ? Visibility.Visible : Visibility.Collapsed;
 
         // Customize mode owns the layout: the bookmark-manager surface (folder
         // tree + the selected node's cards) replaces the browsing view. The
@@ -1505,6 +1559,7 @@ public sealed partial class SettingsPage : Page
         var query = SearchBox?.Text?.Trim() ?? string.Empty;
         if (!string.IsNullOrEmpty(query))
         {
+            HideDesignedPage();
             // Global search results span categories and sections, so the
             // drill-down state and "reset current category" have no visible
             // target until the query is cleared.
@@ -1520,7 +1575,8 @@ public sealed partial class SettingsPage : Page
             // this list, so nothing can fold a result away.
             OptionsControl.SetSectionCards([]);
             OptionsControl.ShowAdvancedRows = true;
-            ShowScopedOptions(RankedSearchMatches(query));
+            OptionsControl.SearchGroups = BuildSearchGroups(query);
+            ShowScopedOptions(RankedSearchMatches(query), searchResults: true);
             // A search result list is not the card, even when the query matches
             // one of its rows: the rows are shown flat, out of the page.
             SyncNvidiaStatusTimer(null);

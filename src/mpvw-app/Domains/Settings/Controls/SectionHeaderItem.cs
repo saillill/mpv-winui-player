@@ -58,6 +58,17 @@ public sealed class SectionHeaderItem
         IsHidden ? AppContext.AppLang.CustomizeUnhideSection : AppContext.AppLang.CustomizeHideSection;
 
     /// <summary>
+    /// Visibility of the "Hidden" badge on the pane's folder heading. Same
+    /// explicit state the tree node and the option card show; a faded heading
+    /// alone was too easy to read as merely disabled.
+    /// </summary>
+    public Microsoft.UI.Xaml.Visibility HiddenBadgeVisibility =>
+        IsHidden ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    /// <summary>Localized badge caption, rebuilt with the header on every language pass.</summary>
+    public string HiddenBadgeText => AppContext.AppLang.CustomizeHiddenBadge;
+
+    /// <summary>
     /// True for the bare separator that marks where the folder's own cards end
     /// and the cards outside every folder begin. A splitter carries no folder,
     /// so it gets no edit affordances.

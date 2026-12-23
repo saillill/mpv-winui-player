@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -15,20 +16,48 @@ public sealed partial class PlayerControl
     {
         var bar = new PlayerControl { _appearancePreview = true, IsHitTestVisible = false };
         AutomationProperties.SetAccessibilityView(bar, AccessibilityView.Raw);
+        // The preview has no playback callbacks. Track the actual timeline after a
+        // Viewbox resize or a time-label width change, not the pre-layout width.
+        bar.ChapterMarksCanvas.SizeChanged += (_, _) => bar.UpdateChapterMarks();
+        bar.AbLoopMarksCanvas.SizeChanged += (_, _) => bar.UpdateAbLoopMarks();
         bar.RefreshAppearancePreview();
         return bar;
     }
 
+    internal string PreviewProfile(BarMode mode, BarProfile draft, double width)
+    {
+        _draft = draft;
+        _audioOnly = mode == BarMode.Music;
+        _audioTrackCount = 1;
+        _showVideoTools = !_audioOnly;
+        _fullScreenActive = mode == BarMode.Fullscreen;
+        Width = width;
+        Height = 120;
+        ControlPanelGrid.RequestedTheme = _fullScreenActive ? ElementTheme.Dark : ElementTheme.Default;
+        RefreshAppearancePreview();
+        VisualStateManager.GoToState(this, _fullScreenActive ? "FullScreenState" : "NonFullScreenState", false);
+        return string.Join(" · ", OverflowCommands().Select(command => command.Label()));
+    }
+
     internal void RefreshAppearancePreview()
     {
+        _profiles = null;
         ApplyPlayerStyle();
         ApplyControlBarStyle();
         ControlPanelGrid.Visibility = Visibility.Visible;
         ControlPanelGrid.Opacity = 1;
-        TimeElapsedElement.Text = "--:--";
-        TimeRemainingElement.Text = "--:--";
-        ProgressSlider.Value = 38;
+        UpdateTimeTexts(38, 100);
         ProgressSlider.Maximum = 100;
+        ProgressSlider.Value = 38;
+        if (_draft is not null)
+        {
+            BufferingProgressBar.IsIndeterminate = false;
+            BufferingProgressBar.Maximum = 100;
+            BufferingProgressBar.Value = 68;
+            BufferingProgressBar.Visibility = Visibility.Visible;
+            UpdateChapterMarks(force: true);
+            UpdateAbLoopMarks();
+        }
         VolumeSlider.Value2 = 60;
         SuppressPreviewFocus(this);
     }

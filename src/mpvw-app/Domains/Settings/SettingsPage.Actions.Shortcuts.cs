@@ -8,6 +8,7 @@ using mpv_winui.Platform.FileSystem;
 using mpv_winui.Lexicon.Language;
 using mpv_winui.Domains.Playback;
 using mpv_winui.Domains.Settings.Controls;
+using mpv_winui.Domains.Settings.Layout;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -30,147 +31,42 @@ public sealed partial class SettingsPage
             return options;
         }
 
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         var index = 0;
-        foreach (var raw in ReadConfigLines(path))
+        foreach (var row in ShortcutBindingCatalog.Parse(ReadConfigLines(path)))
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#'))
+            var shortcutBinding = new ShortcutBinding
             {
-                continue;
-            }
-
-            var hash = line.IndexOf('#');
-            var binding = (hash >= 0 ? line[..hash] : line).Trim();
-            var comment = hash >= 0 ? line[hash..].TrimStart('#').Trim() : string.Empty;
-            var parts = binding.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2 || parts[0].Contains('='))
-            {
-                continue;
-            }
-
-            var key = parts[0];
-            var command = string.Join(' ', parts.Skip(1));
-
-            // Menu-only rows use the "_" placeholder key or an "ignore" command
-            // and are not real key bindings, so they do not belong in the list.
-            if (key == "_" || string.Equals(command, "ignore", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var label = comment;
-            string? section = null;
-            if (label.StartsWith("menu:", StringComparison.OrdinalIgnoreCase))
-            {
-                label = label["menu:".Length..].Trim();
-                var stateHash = label.IndexOf('#');
-                if (stateHash >= 0)
-                {
-                    label = label[..stateHash].Trim();
-                }
-                section = ShortcutSectionLabel(ShortcutSectionKey(label));
-
-                // The section header already shows the group ("音量"), so the
-                // row label only needs the final option ("增加音量").
-                var separator = label.IndexOf('>');
-                if (separator >= 0 && separator < label.Length - 1)
-                {
-                    label = label[(separator + 1)..].Trim();
-                }
-            }
-            else if (label.Length > 0)
-            {
-                // Non-menu rows use "#键描述 功能描述"; keep only the function
-                // part so the row name is not bound to a key name.
-                var space = label.IndexOf(' ');
-                if (space > 0 && space < label.Length - 1)
-                {
-                    label = label[(space + 1)..].Trim();
-                }
-            }
-
-            if (!seen.Add(key))
-            {
-                continue;
-            }
-
-            var shortcutBinding = new ShortcutBinding { Key = key, Command = command };
+                Key = row.Key,
+                Command = row.Command,
+                Occurrence = row.Occurrence,
+            };
             options.Add(new Option
             {
                 Key = $"Shortcut:{index++}",
-                Label = string.IsNullOrEmpty(label) ? command : label,
+                Label = row.Label,
                 Category = shortcutsCategory,
-                Section = section,
+                Section = row.MenuSectionKey is null
+                    ? null
+                    : ShortcutBindingCatalog.SectionCaption(AppContext.AppLang, row.MenuSectionKey),
+                ShortcutGroupKey = row.GroupKey,
                 Type = OptionType.String,
                 ReadOnly = true,
                 KeyCaptureEditable = true,
-                KeyCaptureDefault = key,
+                KeyCaptureDefault = row.Key,
                 Getter = () => ShortcutKeyLocalizer.Localize(shortcutBinding.Key),
                 Setter = _ => { },
                 KeyCaptureReplaced = (_, newKey) => RebindShortcut(shortcutBinding, newKey),
                 KeyCaptureReset = option => RebindShortcut(shortcutBinding, option.KeyCaptureDefault ?? shortcutBinding.Key),
             });
-
-            if (options.Count >= 240)
-            {
-                break;
-            }
         }
         return options;
-    }
-
-    /// <summary>Maps the first path segment of a "#menu:" comment to a shortcut group.</summary>
-    private static string ShortcutSectionKey(string menuLabel)
-    {
-        var top = menuLabel;
-        var gt = menuLabel.IndexOf('>');
-        if (gt >= 0)
-        {
-            top = menuLabel[..gt].Trim();
-        }
-
-        return top switch
-        {
-            "播放" or "暂停" or "停止" or "播放列表" or "章节" or "版本" or "轨道" => "playback",
-            "导航" => "navigation",
-            "视频" => "video",
-            "音频" => "audio",
-            "字幕" => "subtitle",
-            "速度" => "speed",
-            "音量" => "volume",
-            "滤镜与增强" => "filters",
-            "工具" => "tools",
-            "查看" => "view",
-            "截屏" => "screenshot",
-            _ => "other",
-        };
-    }
-
-    private static string ShortcutSectionLabel(string key)
-    {
-        var lang = AppContext.AppLang;
-        return key switch
-        {
-            "playback" => lang.ShortcutSectionPlayback,
-            "navigation" => lang.ShortcutSectionNavigation,
-            "video" => lang.ShortcutSectionVideo,
-            "audio" => lang.ShortcutSectionAudio,
-            "subtitle" => lang.ShortcutSectionSubtitle,
-            "speed" => lang.ShortcutSectionSpeed,
-            "volume" => lang.ShortcutSectionVolume,
-            "filters" => lang.ShortcutSectionFilters,
-            "tools" => lang.ShortcutSectionTools,
-            "view" => lang.ShortcutSectionView,
-            "screenshot" => lang.ShortcutSectionScreenshot,
-            _ => lang.ShortcutSectionOther,
-        };
     }
 
     private sealed class ShortcutBinding
     {
         public string Key = string.Empty;
         public string Command = string.Empty;
+        public int Occurrence;
     }
 
     private static void RebindShortcut(ShortcutBinding binding, string newKey)
@@ -190,97 +86,22 @@ public sealed partial class SettingsPage
             }
 
             var lines = ReadConfigLines(path).ToList();
-            var targetIndex = -1;
-            var conflictIndex = -1;
-            for (var i = 0; i < lines.Count; i++)
-            {
-                if (!TryParseBindingLine(lines[i], out var lineKey, out var lineCommand))
-                {
-                    continue;
-                }
-
-                // Match by identity (key + command), not by command alone:
-                // the same command is often bound to several keys, and a
-                // command-string match would rewrite the wrong row.
-                if (lineKey == binding.Key && lineCommand == binding.Command && targetIndex < 0)
-                {
-                    targetIndex = i;
-                }
-                else if (lineKey == newKey)
-                {
-                    conflictIndex = i;
-                }
-            }
-
-            if (targetIndex < 0)
-            {
-                // The clicked row no longer exists verbatim (the file changed
-                // outside the app); leave both the file and the in-memory key
-                // untouched.
-                return;
-            }
-
-            // The rebind wins over whatever was already bound to the new key:
-            // drop the conflicting row so input.conf never has two bindings
-            // for the same key (mpv would let the last one win by line order).
-            if (conflictIndex >= 0)
-            {
-                lines.RemoveAt(conflictIndex);
-                if (conflictIndex < targetIndex)
-                {
-                    targetIndex--;
-                }
-            }
-
-            var trimmed = lines[targetIndex].Trim();
-            var hash = trimmed.IndexOf('#');
-            var bindingText = (hash >= 0 ? trimmed[..hash] : trimmed).Trim();
-            var parts = bindingText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
+            if (ShortcutBindingCatalog.TryRebind(
+                    lines, binding.Key, binding.Command, binding.Occurrence, newKey,
+                    out var updated, out var newOccurrence)
+                != ShortcutRebindResult.Updated)
             {
                 return;
             }
 
-            var firstToken = parts[0];
-            var tokenIndex = lines[targetIndex].IndexOf(firstToken, StringComparison.Ordinal);
-            if (tokenIndex < 0)
-            {
-                return;
-            }
-
-            lines[targetIndex] = lines[targetIndex][..tokenIndex] + newKey + lines[targetIndex][(tokenIndex + firstToken.Length)..];
             binding.Key = newKey;
-            WriteConfigLines(path, lines);
+            binding.Occurrence = newOccurrence;
+            WriteConfigLines(path, updated);
         }
         catch (Exception ex)
         {
             AppContext.AppLogger.Error(ex, "RebindShortcut failed");
         }
-    }
-
-    /// <summary>Parses a key binding line into its key token and command text.</summary>
-    private static bool TryParseBindingLine(string line, out string key, out string command)
-    {
-        key = string.Empty;
-        command = string.Empty;
-
-        var trimmed = line.Trim();
-        if (trimmed.Length == 0 || trimmed.StartsWith('#'))
-        {
-            return false;
-        }
-
-        var hash = trimmed.IndexOf('#');
-        var bindingText = (hash >= 0 ? trimmed[..hash] : trimmed).Trim();
-        var parts = bindingText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2)
-        {
-            return false;
-        }
-
-        key = parts[0];
-        command = string.Join(' ', parts.Skip(1));
-        return true;
     }
 
     /// <summary>

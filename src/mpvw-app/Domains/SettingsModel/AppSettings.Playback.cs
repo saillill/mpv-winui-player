@@ -5,6 +5,13 @@ namespace mpv_winui.Domains.SettingsModel
     /// </summary>
     public partial class AppSettings
     {
+        // Shell layout preference only. Never emit an mpv.conf option for the queue.
+        internal bool WidenForQueue
+        {
+            get => _dataSetting.GetValue(nameof(WidenForQueue), false);
+            set => _dataSetting.SetValue(nameof(WidenForQueue), value);
+        }
+
         public string KeepOpen
         {
             get => _dataSetting.GetValue(nameof(KeepOpen), "yes");

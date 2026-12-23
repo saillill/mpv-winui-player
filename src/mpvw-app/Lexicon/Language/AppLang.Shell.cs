@@ -173,19 +173,119 @@ namespace mpv_winui.Lexicon.Language
         /// <summary>The music library's list of bound folders.</summary>
         public string SettingsMusicLibraryFolders { get; set; } = "Music library folders";
 
-        /// <summary>What unticking a video folder does, and where they come from.</summary>
-        public string SettingsHelpVideoLibraryFolders { get; set; } =
-            "Folders the video library scans. Add one with the add-folder button on the "
-            + "library page; untick it here to remove it.";
-
-        /// <summary>What unticking a music folder does, and where they come from.</summary>
-        public string SettingsHelpMusicLibraryFolders { get; set; } =
-            "Folders the music library scans. Add one with the add-folder button on the "
-            + "library page; untick it here to remove it.";
-
-        /// <summary>Shown when a library has no folder bound at all.</summary>
-        public string SettingsLibraryFoldersNone { get; set; } =
-            "No folder is bound. Use the add-folder button on the library page.";
+        public string SettingsLibraryFoldersNone { get; set; } = "No folders added.";
+        public string SettingsHelpVideoLibraryFolders { get; set; } = "Add or remove video folders without deleting any files.";
+        public string SettingsHelpMusicLibraryFolders { get; set; } = "Add or remove music folders without deleting any files.";
+        public string PageHelpLanguage { get; set; } = "After changing languages, you can still search in Chinese, English or by mpv option name.";
+        public string PageHelpAssociations { get; set; } = "If files still open in another player, check Default apps in Windows Settings.";
+        public string PageHelpShell { get; set; } = "For window position and always-on-top options, open Playback window.";
+        public string PageHelpConfig { get; set; } = "Manual entries in mpv.conf take precedence. Check the matching entry if a setting is unavailable.";
+        public string PageHelpTroubleshooting { get; set; } = "To troubleshoot playback, enable debug logging, reproduce the issue, then turn logging off.";
+        public string PageHelpPreview { get; set; } = "The preview uses a built-in sample. You can arrange buttons separately in Playback controls.";
+        public string PageHelpControls { get; set; } = "You can add hidden buttons back in the playback control layout.";
+        public string PageHelpWindow { get; set; } = "Choose the full-screen display and picture-in-picture position separately in Full screen and picture-in-picture.";
+        public string PageHelpOsd { get; set; } = "On-screen display controls player messages and media information. Adjust subtitle position and fonts in Subtitles.";
+        public string PageHelpRepeat { get; set; } = "A–B repeat loops a segment. To repeat the entire list, use Play queue.";
+        public string PageHelpSeeking { get; set; } = "Precise seeking can take longer to decode. You can turn off seek bar thumbnails separately.";
+        public string PageHelpQueue { get; set; } = "The automatic playlist option determines whether opening one file also queues others from the same folder.";
+        public string PageHelpHistory { get; set; } = "Resuming requires a saved position. Check whether positions are saved on exit.";
+        public string PageHelpTracks { get; set; } = "If a track is missing, check the loading rules for external audio or subtitles.";
+        public string PageHelpDecode { get; set; } = "If the picture looks wrong, try the same segment with hardware decoding turned off.";
+        public string PageHelpOutput { get; set; } = "If the screen goes black after changing output, try automatic selection for both the graphics API and window backend.";
+        public string PageHelpPicture { get; set; } = "To compare scaling, use the same video, playback position and window size.";
+        public string PageHelpHDR { get; set; } = "When checking HDR, verify the HDR settings on your display and in Windows.";
+        public string PageHelpNvidia { get; set; } = "Check NVIDIA status first. Open Components to check local DLSS 5 files.";
+        public string PageHelpMotion { get; set; } = "If playback stutters, turn off frame interpolation and compare synchronization on the same segment.";
+        public string PageHelpScreenshot { get; set; } = "For image file output, see Output. To check screenshot bindings, see Manage shortcuts.";
+        public string PageHelpEncode { get; set; } = "Encoding output is configured separately from video and audio playback devices.";
+        public string PageHelpSound { get; set; } = "Match the channel layout to your output device. Check it again after switching devices.";
+        public string PageHelpGain { get; set; } = "Volume above 100% amplifies the signal. If you hear distortion, lower the volume and gain.";
+        public string PageHelpExternal { get; set; } = "Automatic loading depends on file names and search paths. Check both if an external track is missing.";
+        public string PageHelpSync { get; set; } = "Before adjusting audio delay, check whether the sound or only the subtitles are out of sync.";
+        public string PageHelpSubStyle { get; set; } = "ASS subtitles can specify fonts and positions. If changes have no effect, check ASS style overrides.";
+        public string PageHelpSubTiming { get; set; } = "Adjust primary and secondary subtitle delays separately. Values are in seconds.";
+        public string PageHelpBitmap { get; set; } = "Bitmap subtitles contain rendered text. Changing the subtitle font will not change the lettering.";
+        public string PageHelpMusic { get; set; } = "Song lookup and audio fingerprinting use different sources. Check the service and tool settings separately.";
+        public string PageHelpCover { get; set; } = "To load artwork from the song folder, check local cover search, file names and extensions.";
+        public string PageHelpConnection { get; set; } = "If a connection fails, check the proxy and timeout settings. Remove credentials before sharing logs.";
+        public string PageHelpBuffer { get; set; } = "Reading ahead can smooth out network interruptions but uses more memory or disk space.";
+        public string PageHelpNetwork { get; set; } = "If streaming stops, check both connection timeouts and buffering.";
+        public string PageHelpKeys { get; set; } = "Look up bindings by action in Manage shortcuts. Check for an existing assignment before changing a key.";
+        public string PageHelpPointer { get; set; } = "Mouse settings also apply when touch or pen input emulates a mouse.";
+        public string PageHelpUpdates { get; set; } = "The player and optional components are managed separately. Open Components to check local installations.";
+        public string BrowseApp { get; set; } = "Application";
+        public string BrowseAppHint { get; set; } = "Language";
+        public string BrowseAssociations { get; set; } = "File associations";
+        public string BrowseAssociationsHint { get; set; } = "Choose or remove file types";
+        public string BrowseSystem { get; set; } = "System integration";
+        public string BrowseSystemHint { get; set; } = "Taskbar, clipboard and media controls";
+        public string BrowseConfig { get; set; } = "Configuration and scripts";
+        public string BrowseConfigHint { get; set; } = "Configuration files, scripts, import and export";
+        public string BrowseDiagnostics { get; set; } = "Diagnostics and tools";
+        public string BrowseDiagnosticsHint { get; set; } = "Logs, test signals and IPC";
+        public string BrowseTheme { get; set; } = "Theme and interface";
+        public string BrowseThemeHint { get; set; } = "Theme, accent color, backdrop and font";
+        public string BrowseControls { get; set; } = "Playback controls";
+        public string BrowseControlsHint { get; set; } = "Style and layout";
+        public string BrowseWindow { get; set; } = "Playback window";
+        public string BrowseWindowHint { get; set; } = "Size, position, title and pointer";
+        public string BrowseFullscreen { get; set; } = "Full screen and picture-in-picture";
+        public string BrowseFullscreenHint { get; set; } = "Display, startup and picture-in-picture window";
+        public string BrowseOsd { get; set; } = "On-screen display";
+        public string BrowseOsdHint { get; set; } = "OSD behavior, style, position and content";
+        public string BrowseBehavior { get; set; } = "Playback behavior";
+        public string BrowseBehaviorHint { get; set; } = "Speed, looping and reverse playback";
+        public string BrowseQueue { get; set; } = "Play queue";
+        public string BrowseQueueHint { get; set; } = "Queue order, shuffle and repeat";
+        public string BrowseHistory { get; set; } = "Playback history";
+        public string BrowseHistoryHint { get; set; } = "Resume playback, progress and history files";
+        public string BrowseChapters { get; set; } = "Chapters and media";
+        public string BrowseChaptersHint { get; set; } = "Chapters, discs and media options";
+        public string BrowseOutput { get; set; } = "Output";
+        public string BrowseOutputHint { get; set; } = "Video output, GPU backend and image files";
+        public string BrowseScreenshot { get; set; } = "Screenshots";
+        public string BrowseScreenshotHint { get; set; } = "Format, quality, file name and folder";
+        public string BrowseChannels { get; set; } = "Channels";
+        public string BrowseChannelsHint { get; set; } = "Channel layout and downmix";
+        public string BrowseAudioSync { get; set; } = "Audio sync";
+        public string BrowseAudioSyncHint { get; set; } = "Delay and automatic synchronization";
+        public string BrowsePosition { get; set; } = "Position and alignment";
+        public string BrowsePositionHint { get; set; } = "Alignment, margins and offsets";
+        public string BrowseTiming { get; set; } = "Timing and filters";
+        public string BrowseTimingHint { get; set; } = "Primary and secondary delays, timing and filters";
+        public string BrowseInfo { get; set; } = "Song information";
+        public string BrowseInfoHint { get; set; } = "Metadata sources, lookup and cache";
+        public string BrowseRecognition { get; set; } = "Song recognition";
+        public string BrowseRecognitionHint { get; set; } = "Audio fingerprint tool and service keys";
+        public string BrowseCover { get; set; } = "Cover art";
+        public string BrowseCoverHint { get; set; } = "Embedded covers, image files and search rules";
+        public string BrowseKeyboard { get; set; } = "Keyboard";
+        public string BrowseKeyboardHint { get; set; } = "Input method, key repeat and media keys";
+        public string BrowseMouse { get; set; } = "Mouse";
+        public string BrowseMouseHint { get; set; } = "Pointer, dragging, double-click and wheel";
+        public string BrowseTouch { get; set; } = "Touch";
+        public string BrowseTouchHint { get; set; } = "Touch input and mouse emulation";
+        public string BrowseBindings { get; set; } = "Manage shortcuts";
+        public string BrowseBindingsHint { get; set; } = "Key bindings and input configuration";
+        public string BrowseUpdates { get; set; } = "Version and updates";
+        public string BrowseUpdatesHint { get; set; } = "Check for updates";
+        public string QuickPin { get; set; } = "Pin panel";
+        public string QuickUnpin { get; set; } = "Unpin panel";
+        public string QueueWiden { get; set; } = "Expand window to the right";
+        public string QueueFloat { get; set; } = "Float over video";
+        public string QueueNoRoom { get; set; } = "Using the floating queue while the window cannot expand to the right.";
+        public string ListNewName { get; set; } = "New playlist";
+        public string ListCreateAction { get; set; } = "Create";
+        public string ListNameMissing { get; set; } = "Enter a playlist name.";
+        public string ListNameIllegal { get; set; } = "Avoid invalid filename characters and leading or trailing spaces.";
+        public string ListWriteFailed { get; set; } = "Could not save the playlist. Check its name and folder permissions.";
+        public string LibraryFolderAddFailed { get; set; } = "Could not add the folder. Check access permissions.";
+        public string ComponentSourceInvalid { get; set; } = "Use an HTTPS URL without credentials or a fragment, or leave it blank to use the official source.";
+        public string ComponentRemovePrompt { get; set; } = "Remove the installed files? Presets and settings will be kept.";
+        public string ComponentsFind { get; set; } = "Search components";
+        public string ComponentsAvailableGroup { get; set; } = "Available components";
+        public string ComponentsNoMatch { get; set; } = "No matching components.";
+        public string LibraryFoldersHelp { get; set; } = "Removing a folder from a library leaves its files on disk.";
 
         // ---- selection ----------------------------------------------------
 
@@ -453,5 +553,33 @@ namespace mpv_winui.Lexicon.Language
         public string TagEditNumberInvalid { get; set; } = "Track and year must be whole numbers.";
 
         public string TabCloseTooltip { get; set; } = "Close tab";
+
+        public string ShellDesktopWindowCaption { get; set; } = "Window & full screen";
+
+        public string ShellDesktopWindowDescription { get; set; } = "Full screen, always on top, borders, sizing, and window behavior";
+
+        public string ShellDesktopSystemCaption { get; set; } = "Taskbar & system integration";
+
+        public string ShellDesktopSystemDescription { get; set; } = "Taskbar, media controls, clipboard, and system behavior";
+
+        public string ShellDesktopApplicationCaption { get; set; } = "App & files";
+
+        public string ShellDesktopApplicationDescription { get; set; } = "Language, updates, library folders, and file associations";
+
+        public string ShellDesktopPlaybackCaption { get; set; } = "Playback behavior & history";
+
+        public string ShellDesktopPlaybackDescription { get; set; } = "Pause, order, stepping, watch history, and resume data";
+
+        public string ShellDesktopMediaCaption { get; set; } = "Media, chapters & cover art";
+
+        public string ShellDesktopMediaDescription { get; set; } = "Chapters, disc and title bounds, auto-loading, and cover art";
+
+        public string ShellDesktopColourGpuCaption { get; set; } = "Color & GPU backend";
+
+        public string ShellDesktopColourGpuDescription { get; set; } = "Color management, GPU backend, and rendering diagnostics";
+
+        public string ShellDesktopConfigCaption { get; set; } = "Configuration & scripts";
+
+        public string ShellDesktopConfigDescription { get; set; } = "Profiles, include files, startup scripts, and script modules";
     }
 }

@@ -24,7 +24,8 @@ namespace mpv_winui.Domains.Playback
         }
 
         internal static readonly string[] MovableIds =
-            ["volume", "tracks", "random", "panel", "aspect", "fullwindow", "fullscreen", "pip"];
+            ["volume", "tracks", "random", "panel", "aspect", "fullwindow", "fullscreen", "pip",
+         "audio-mini", "music-queue", "music-lyrics"];
 
         /// <summary>Parses persisted per-id zone overrides ("id:0,id:2"); zone 1 is the fixed transport.</summary>
         public static Dictionary<string, int> ParseZones(string? settingRaw)

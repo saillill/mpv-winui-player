@@ -77,6 +77,25 @@ public abstract class OptionControlBase : UserControl
 
     public virtual (bool IsValid, string? ErrorMessage) Validate() => (true, null);
 
+    /// <summary>
+    /// Re-reads the value from the option without changing which option is
+    /// bound.
+    ///
+    /// <para>The editor normally owns its value: it writes on every gesture and
+    /// reads once, when it is attached. That is wrong for the few rows whose
+    /// value can be changed by something else while the row is on screen -- the
+    /// DLSS 5 switch is turned off by the preview loop when the enhancement falls
+    /// back, and a switch left drawn as "on" would report a request as a result.
+    /// The host calls this when the option raises
+    /// <see cref="Option.ValueChanged"/>; the option raises it deliberately and
+    /// not on every change, so a slider being dragged is never fought.</para>
+    /// </summary>
+    public void ReloadValue()
+    {
+        OnSettingChanged(null, Setting);
+        OnOptionStateChanged();
+    }
+
     protected static void ApplyText(TextBlock label, TextBlock description, Option option)
     {
         label.Text = option.Label;

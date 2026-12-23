@@ -73,5 +73,6 @@ public sealed class TreeViewNodeContent
     /// What the tree shows. Also what the UIA name ends up being, so the row
     /// reads as its label to assistive tech instead of as a type name.
     /// </summary>
-    public override string ToString() => Text;
+    public override string ToString() =>
+        IsHidden ? $"{Text} ({AppContext.AppLang.CustomizeHiddenBadge})" : Text;
 }

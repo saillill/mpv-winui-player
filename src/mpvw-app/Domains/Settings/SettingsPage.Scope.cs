@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using mpv_winui.Domains.MpvConf;
 using mpv_winui.Domains.Settings.Controls;
@@ -11,51 +12,25 @@ namespace mpv_winui.Domains.Settings;
 
 public sealed partial class SettingsPage
 {
-    private IEnumerable<Option> ScopedSettings() => Settings;
+    private bool _resetDialogOpen;
+
+    // DLSS runtime commands are exposed by the component entry, never twice as raw actions.
+    private IEnumerable<Option> ScopedSettings() => _customizeMode ? Settings
+        : Settings.Where(option => !SettingsComponentCenter.IsDlss5Moved(option.Key));
 
     private string ScopeCategoryKey(Option option)
     {
-        if (_layout.FindSection(option.SectionId ?? string.Empty) is { } custom)
+        if (_presentationCategoryByKey.TryGetValue(option.Key, out var presentation))
         {
-            return SettingDescriptor.BrowseCategoryKey(custom.CategoryKey);
+            return presentation;
         }
 
-        if (option.Descriptor?.CategoryOverride is { } category)
-        {
-            return SettingDescriptor.BrowseCategoryKey(category);
-        }
-
-        var index = Categories.IndexOf(option.Category);
-        var key = index >= 0 ? ActiveCategoryKeys[index] : CategoryKeys.FirstOrDefault(candidate =>
-            string.Equals(SettingsSections.CategoryCaptionFor(candidate), option.Category, StringComparison.Ordinal));
-        return key switch
-        {
-            "program" or "window" or "input" => "desktop",
-            "screenshot" => "video",
-            null => "tools",
-            _ => key,
-        };
+        var legacy = LegacyScopeCategoryKey(option);
+        return SettingsTopNavigation.CategoryForLegacy(legacy) ?? legacy;
     }
 
-    private string ScopeCategoryCaption(string key)
-    {
-        var lang = AppContext.AppLang;
-        var original = CategoryCaptionForKey(key);
-        if (original is not null && original != SettingsSections.CategoryCaptionFor(key))
-        {
-            return original;
-        }
-
-        return key switch
-        {
-            "desktop" => lang.SettingsDesktopCategory,
-            "audio" => lang.SettingsBasicAudio,
-            "video" => lang.SettingsBasicVideo,
-            "subtitles" => lang.SettingsCategorySubtitles,
-            "window" => lang.SettingsWindowCategory,
-            _ => original ?? key,
-        };
-    }
+    private string ScopeCategoryCaption(string key) =>
+        CategoryCaptionForKey(key) ?? key;
 
     private IEnumerable<(string Key, string Caption)> BrowseCategories()
     {
@@ -64,12 +39,11 @@ public sealed partial class SettingsPage
             return ActiveCategoryKeys.Zip(Categories);
         }
 
-        var represented = ScopedSettings().Select(ScopeCategoryKey).ToHashSet(StringComparer.Ordinal);
-        var order = _layout.CategoryOrder.Concat(SettingDescriptor.BrowseCategoryOrder)
-            .Concat(_layout.CustomCategories.Select(category => category.Id));
-        return order.Select(SettingDescriptor.BrowseCategoryKey).Distinct(StringComparer.Ordinal)
-            .Where(key => represented.Contains(key) && !_layout.HiddenCategories.Contains(key))
-            .Select(key => (key, ScopeCategoryCaption(key)));
+        // The rebuild already applied UI28 defaults and any stored/layout
+        // compatibility projection. Reading that result keeps every surface
+        // (sidebar, tree, search categories) on one order.
+        return _displayedCategoryKeys
+            .Select(key => (key, CategoryCaptionForKey(key) ?? key));
     }
 
     private IEnumerable<string> BrowseCategoryCaptions() =>
@@ -93,8 +67,27 @@ public sealed partial class SettingsPage
         }
 
         var lang = AppContext.AppLang;
-        if (option.Type == OptionType.Components) return lang.SectionComponents;
-        if (ScopeCategoryKey(option) == "subtitles" && option.SectionId == "SectionSubtitlePosition")
+        if (option.Type == OptionType.Components) return lang.SettingsComponentCenterTitle;
+        var legacy = LegacyScopeCategoryKey(option);
+
+        if (!HasCustomBrowseSection(option)
+            && SettingsTopNavigation.PageForLegacy(legacy, option.Key, option.SectionId) is { } page)
+        {
+            var meta = SettingsTopNavigationText.NewPageMeta(page);
+            if (meta.Caption.Length > 0) return meta.Caption;
+            if (SettingsBrowsePages.IsVideoPage(page)) return VideoPageCaption(page);
+        }
+        if (legacy == "shortcuts" && !HasCustomBrowseSection(option)) return lang.BrowseBindings;
+
+        // The playback/audio/subtitle detail pages are semantic collections,
+        // not their old sections. Their stable ids own the caption used by the
+        // overview card, breadcrumb, reset menu and navigation history.
+        if (SettingsBrowsePages.SemanticGroupFor(legacy, option.Key) is { } semantic
+            && SettingsSemanticText.Caption(semantic) is { Length: > 0 } semanticCaption)
+        {
+            return semanticCaption;
+        }
+        if (legacy == "subtitles" && option.SectionId == "SectionSubtitlePosition")
             return lang.SectionSubtitlePosition;
         if (option.SectionId == "SectionScreenshotLocation")
         {
@@ -104,7 +97,7 @@ public sealed partial class SettingsPage
         {
             return lang.SettingsGroupScreenshotQuality;
         }
-        if (ScopeCategoryKey(option) == "network")
+        if (legacy == "network")
         {
             return SettingsBrowsePages.GroupOverride("network", option.Key, option.SectionId) switch
             {
@@ -116,22 +109,25 @@ public sealed partial class SettingsPage
             };
         }
         // Checked before the advanced early-return below so the leaf keeps its own name.
-        if (ScopeCategoryKey(option) == "video"
-            && SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId)
-                == SettingsBrowsePages.VideoFiltersShadersGroup)
+        if (legacy == "video"
+            && SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId) is { } videoPage
+            && SettingsBrowsePages.IsVideoPage(videoPage))
         {
-            return lang.SettingsFiltersShadersSection;
+            return VideoPageCaption(videoPage);
         }
         if (IsAdvancedBrowseRow(option))
         {
             return option.Section;
         }
 
-        if (ScopeCategoryKey(option) == "desktop")
+        if (legacy == "desktop")
         {
+            if (SettingsBrowsePages.DesktopPageFor(
+                    SettingsBrowsePages.GroupOverride("desktop", option.Key, option.SectionId)) is { } desktopPage)
+            {
+                return SettingsDesktopText.Caption(desktopPage.Id);
+            }
             if (option.Key is "CurrentLanguage" or "CheckForUpdates") return lang.SettingsApplicationSection;
-            if (SettingsBrowsePages.GroupOverride("desktop", option.Key, option.SectionId) == "appearance")
-                return lang.SectionPlayerAppearance;
             if (option.Key == "InputIme") return lang.SectionGenInputBehavior;
             return option.SectionId switch
             {
@@ -173,23 +169,33 @@ public sealed partial class SettingsPage
         };
     }
 
+    /// <summary>
+    /// The caption of one video page.
+    ///
+    /// <para>The pages are not sections: the RTX switches and the DLSS 5 rows both
+    /// live in <c>SectionVideoFilters</c> and the shader chain in
+    /// <c>SectionGpuShaders</c>, which is what a stored layout and the row
+    /// grouping key on. The page they are now split across needs its own name, and
+    /// it is the name the breadcrumb, the section card and the designed page title
+    /// all read -- from the one table in
+    /// <see cref="SettingsBrowsePages.VideoPages"/>.</para>
+    /// </summary>
+    private static string VideoPageCaption(string group) => VideoPageText.Caption(group);
+
     private string? BrowseContentGroupCaption(Option option)
     {
         if (HasCustomBrowseSection(option)) return option.Section;
         var lang = AppContext.AppLang;
 
-        // The 滤镜与着色器 leaf holds two content groups under one title, the
-        // way the network groups divide cache, HTTP and connection: the RTX
-        // rows under the NVIDIA section's caption and the shader chain under
-        // the shader section's. Both keep their own stable section id, so a
-        // stored layout still addresses them, and each row appears once.
+        // Each video page is one subject now, so its rows are not split again
+        // inside the page: the designed pages group them, and the classic list
+        // would otherwise print a caption for every row family the leaf used to
+        // mix. The page caption is the same one the breadcrumb shows.
         if (CurrentCategoryKey == "video"
-            && SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId)
-                == SettingsBrowsePages.VideoFiltersShadersGroup)
+            && SettingsBrowsePages.GroupOverride("video", option.Key, option.SectionId) is { } videoPage
+            && SettingsBrowsePages.IsVideoPage(videoPage))
         {
-            return NvidiaEnhanceKeys.Contains(option.Key)
-                ? lang.SectionVideoFilters
-                : lang.SectionGpuShaders;
+            return VideoPageCaption(videoPage);
         }
 
         if (SettingsBrowsePages.GroupOverride(CurrentCategoryKey, option.Key, option.SectionId) == "appearance")
@@ -229,16 +235,56 @@ public sealed partial class SettingsPage
         var lang = AppContext.AppLang;
         ResetButton.Content = lang.Reset;
         ToolTipService.SetToolTip(ResetButton, lang.ResetCurrentCategory);
+        AutomationProperties.SetName(PageMenuButton, lang.ShellMoreActions);
+        ToolTipService.SetToolTip(PageMenuButton, lang.ShellMoreActions);
 
         SettingsEmpty.Text = lang.SettingsNoMatchingOptions;
     }
 
     internal void ShowPlaybackDefaults() => ShowBrowseLocation("playback");
 
-    internal void ShowComponentCenter() => ShowBrowseLocation("tools", "ComponentCenter");
+    /// <summary>Opens the existing DLSS 5 detail directly, for the playback panel's gear.</summary>
+    internal void ShowDlss5Detail() => ShowBrowseLocation("video", SettingsBrowsePages.VideoDlss5Group);
+
+    /// <summary>
+    /// Opens the existing component centre. <paramref name="focusDlss5"/> is
+    /// true only for the DLSS 5 detail's navigation card; a normal open (the
+    /// player's menu, the shader dialog) leaves the page exactly where the user
+    /// left it.
+    /// </summary>
+    internal void ShowComponentCenter(bool focusDlss5 = false)
+    {
+        var centre = Settings.FirstOrDefault(option =>
+            string.Equals(option.Key, SettingsComponentCenter.PageKey, StringComparison.Ordinal));
+        if (centre is not null)
+        {
+            centre.PendingComponentCenterFocus = SettingsComponentCenter.FocusId(focusDlss5);
+        }
+
+        ShowBrowseLocation(SettingsTopNavigation.ComponentsCategory, SettingsTopNavigation.ComponentsPage);
+        OptionsControl.WithRowControl<ComponentCenterControl>(
+            SettingsComponentCenter.PageKey,
+            control => control.ApplyPendingFocus());
+    }
+
+    /// <summary>
+    /// Drops a focus request that has not been consumed yet. Called whenever the
+    /// page leaves the component centre, so a Back before the first layout pass
+    /// cannot make a later normal open jump to the DLSS 5 entry.
+    /// </summary>
+    private void ClearComponentCenterFocusRequest()
+    {
+        Settings.FirstOrDefault(option =>
+            string.Equals(option.Key, SettingsComponentCenter.PageKey, StringComparison.Ordinal))
+            ?.PendingComponentCenterFocus = null;
+    }
 
     private void ShowBrowseLocation(string category, string? section = null)
     {
+        // External callers and old history use pre-UI28 category/page keys.
+        // Normalize those without changing any stored address; UI28 callers
+        // already pass a top-level key and still get their live page's owner.
+        (category, section) = SettingsTopNavigation.ResolveRoute(category, section);
         _searchDebounceTimer.Stop();
         _pendingSearchQuery = string.Empty;
         if (SearchBox is { } search)
@@ -247,11 +293,37 @@ public sealed partial class SettingsPage
             search.IsSuggestionListOpen = false;
         }
 
-        CategoryNav.SelectedItem = CategoryNav.MenuItems.OfType<NavigationViewItem>()
+        var target = CategoryNav.MenuItems.OfType<NavigationViewItem>()
             .FirstOrDefault(item => Equals(item.Tag, category)) ?? CategoryNav.SelectedItem;
+        if (target is not null)
+        {
+            // Picking the category programmatically would otherwise run the
+            // SelectionChanged branch, which clears the section and rebuilds the
+            // page once before this method sets it. That produced two history
+            // entries and made Back land on the category overview instead of the
+            // page the user came from.
+            if (SettingsBrowsePages.ChangesCategory(_browseCategoryKey, category))
+            {
+                _programmaticCategory = category;
+                try
+                {
+                    CategoryNav.SelectedItem = target;
+                }
+                finally
+                {
+                    _programmaticCategory = null;
+                }
+            }
+            else
+            {
+                CategoryNav.SelectedItem = target;
+            }
+        }
+
         _selectedSection = section;
         _browsingAdvanced = false;
         UpdateOptions();
+        RememberLastCategory(category);
     }
 
     private void ResetSections_Opening(object sender, object args)
@@ -262,87 +334,167 @@ public sealed partial class SettingsPage
         }
 
         menu.Items.Clear();
+        AddResetItems(menu.Items);
+    }
+
+    /// <summary>
+    /// Fills a menu with the reset scopes the current location allows: the page
+    /// itself (when one is open), the advanced branch, or the category plus its
+    /// sections. Shared by the page menu and the footer's reset flyout so the two
+    /// cannot drift into offering different scopes.
+    /// </summary>
+    private void AddResetItems(IList<MenuFlyoutItemBase> items)
+    {
         var rows = CurrentCategoryRows();
         var lang = AppContext.AppLang;
-        void Add(string caption, IEnumerable<Option> scope, string label)
-        {
-            var targets = scope.ToList();
-            if (!targets.Any(CanResetOption))
-            {
-                return;
-            }
+        var blocked = _customizeMode || !string.IsNullOrWhiteSpace(SearchBox?.Text);
+        var scopes = SettingsResetScopes.Build(
+            rows,
+            BrowsePages(),
+            _selectedSection,
+            _browsingAdvanced,
+            CurrentCategory,
+            option => option.Key,
+            BrowseSectionCaption,
+            IsAdvancedBrowseRow,
+            blocked,
+            lang.Reset,
+            lang.ResetCurrentCategory,
+            lang.AdvancedSettings,
+            CanResetOption);
 
-            var item = new MenuFlyoutItem { Text = caption };
-            item.Click += async (_, _) => await ResetOptionsAsync(targets, label);
-            menu.Items.Add(item);
+        foreach (var scope in scopes)
+        {
+            var targets = scope.Targets.ToList();
+            var item = new MenuFlyoutItem { Text = scope.Caption };
+            item.Click += async (_, _) => await ResetOptionsAsync(targets, scope.Label);
+            items.Add(item);
         }
 
-        if (SettingsBrowsePages.Find(BrowsePages(), _selectedSection) is { } page)
+        if (blocked || _selectedSection is null || !DesignedPageShowing || _shellHost is null) return;
+        var pageKeys = scopes.SelectMany(scope => scope.Targets).Select(row => row.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var group in _shellHost.CurrentGroups)
         {
-            Add($"{lang.Reset} {page.Caption}", rows.Where(o => page.Keys.Contains(o.Key)), page.Caption);
-        }
-        else if (_browsingAdvanced)
-        {
-            Add($"{lang.Reset} {lang.AdvancedSettings}", rows.Where(IsAdvancedBrowseRow), lang.AdvancedSettings);
-        }
-        else
-        {
-            Add(lang.ResetCurrentCategory, rows, CurrentCategory ?? string.Empty);
-            foreach (var group in rows.GroupBy(BrowseSectionCaption).Where(group => !string.IsNullOrWhiteSpace(group.Key)))
-            {
-                Add($"{lang.Reset} {group.Key}", group, group.Key!);
-            }
+            if (string.IsNullOrWhiteSpace(group.Caption)) continue;
+            var targets = group.Items.Where(item => item.NavigationTag is null)
+                .Select(item => item.Setting).OfType<Option>()
+                .Where(row => pageKeys.Contains(row.Key) && row.IsVisible && CanResetOption(row))
+                .ToList();
+            if (targets.Count == 0 || targets.Count == pageKeys.Count) continue;
+            var item = new MenuFlyoutItem { Text = $"{lang.Reset} {group.Caption}" };
+            item.Click += async (_, _) => await ResetOptionsAsync(targets, group.Caption);
+            items.Add(item);
         }
     }
 
+    private static SettingsResetDecision ResetDecisionFor(Option option) => new(
+        option.Key,
+        option.Type == OptionType.Action,
+        AppContext.AppSetting.IsStoredProperty(option.Key),
+        IsOverriddenByConfigFile(option.Key),
+        option.KeyCaptureEditable,
+        option.KeyCaptureReset is not null,
+        !string.IsNullOrWhiteSpace(option.KeyCaptureDefault));
+
     private static bool CanResetOption(Option option) =>
-        option.KeyCaptureEditable && option.KeyCaptureReset is not null
-        || AppContext.AppSetting.IsStoredProperty(option.Key) && !IsOverriddenByConfigFile(option.Key);
+        SettingsResetPolicy.CanReset(ResetDecisionFor(option));
 
     private static bool HasChangedShortcut(Option option) =>
         option.KeyCaptureEditable && option.KeyCaptureDefault is { } original
         && !string.Equals(option.Getter?.Invoke()?.ToString(), original, StringComparison.Ordinal);
 
-    private async System.Threading.Tasks.Task ResetOptionsAsync(List<Option> options, string label)
+    private async System.Threading.Tasks.Task<ContentDialogResult> ShowResetDialogAsync(
+        ContentDialog dialog)
+    {
+        if (_resetDialogOpen || _customizeDialogOpen || _shaderDialogOpen)
+        {
+            return ContentDialogResult.None;
+        }
+
+        // DefaultButton selects the Enter action. Explicit focus also protects keyboard users.
+        dialog.Opened += (sender, _) =>
+        {
+            if (sender.FindName("CloseButton") is Button cancel) cancel.Focus(FocusState.Programmatic);
+        };
+        _resetDialogOpen = true;
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            _resetDialogOpen = false;
+        }
+    }
+
+    private async System.Threading.Tasks.Task ResetOptionsAsync(
+        List<Option> options, string label, bool confirm = true)
     {
         var lang = AppContext.AppLang;
         try
         {
-            var dialog = new ContentDialog
-            {
-                Title = $"{lang.Reset} {label}",
-                Content = lang.SettingsResetConfirm,
-                XamlRoot = XamlRoot,
-                PrimaryButtonText = lang.Reset,
-                CloseButtonText = lang.Cancel,
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            var resettable = options.Where(CanResetOption).ToList();
+            if (resettable.Count == 0)
             {
                 return;
             }
 
-            var resettable = options.Where(CanResetOption).ToList();
-            var keys = resettable.Where(option => !option.KeyCaptureEditable)
-                .Select(option => option.Key).ToHashSet(StringComparer.Ordinal);
-            foreach (var shortcut in resettable.Where(HasChangedShortcut))
+            var keys = SettingsResetPolicy.StoredKeys(resettable.Select(ResetDecisionFor))
+                .ToHashSet(StringComparer.Ordinal);
+            Func<System.Threading.Tasks.Task<bool>>? confirmAction = null;
+            if (confirm)
             {
-                shortcut.KeyCaptureReset?.Invoke(shortcut);
+                confirmAction = async () =>
+                {
+                    var dialog = new ContentDialog
+                    {
+                        XamlRoot = XamlRoot,
+                        Title = $"{lang.Reset} {label}",
+                        Content = string.Format(lang.SettingsResetScopeConfirm, label),
+                        PrimaryButtonText = lang.Reset,
+                        CloseButtonText = lang.Cancel,
+                        DefaultButton = ContentDialogButton.Close,
+                    };
+                    return await ShowResetDialogAsync(dialog) == ContentDialogResult.Primary;
+                };
             }
-            AppContext.AppSetting.ResetKeys(keys);
-            ApplyAfterReset(keys);
-            await AppContext.WriteManagedMpvConfig();
-            RebuildLocalizedContent();
-            ShowResetStatus(lang.SettingsResetDone);
+
+            await SettingsResetRunner.RunAsync(
+                confirmAction,
+                apply: () =>
+                {
+                    foreach (var shortcut in resettable.Where(HasChangedShortcut))
+                    {
+                        shortcut.KeyCaptureReset?.Invoke(shortcut);
+                    }
+
+                    AppContext.AppSetting.ResetKeys(keys);
+                },
+                afterApply: () => ApplyAfterReset(keys),
+                persist: AppContext.WriteManagedMpvConfig,
+                success: () =>
+                {
+                    RebuildLocalizedContent();
+                    ShowResetStatus($"{lang.Reset} {label}", isError: false);
+                },
+                failure: ex =>
+                {
+                    AppContext.AppLogger.Error(ex, "reset settings section failed");
+                    ShowPageError(lang.SettingsResetFailed);
+                });
         }
         catch (Exception ex)
         {
             AppContext.AppLogger.Error(ex, "reset settings section failed");
+            ShowPageError(lang.SettingsResetFailed);
         }
     }
 
-    private void ShowScopedOptions(List<Option> options)
+    private void ShowScopedOptions(List<Option> options, bool searchResults = false)
     {
+        OptionsControl.SearchGroups = searchResults ? OptionsControl.SearchGroups : [];
+        OptionsControl.IsSearchResultList = searchResults;
         OptionsControl.OptionList = options;
         SettingsEmpty.Visibility = options.Any(o => o.IsVisible)
             ? Visibility.Collapsed : Visibility.Visible;

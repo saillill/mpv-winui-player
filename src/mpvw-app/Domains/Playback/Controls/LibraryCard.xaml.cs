@@ -156,6 +156,25 @@ namespace mpv_winui.Domains.Playback.Controls
         public event EventHandler? MoreRequested;
 
         /// <summary>
+        /// Raised when the card is right-clicked, with the position the menu
+        /// should open at.
+        ///
+        /// <para>A card has no flyout of its own: the menu is the page's shared
+        /// <c>LibraryCardContextMenu</c> and its contents come from the scene
+        /// configuration, so the card only reports the gesture. Before this
+        /// existed the only way to reach that menu was the overflow disc, which
+        /// meant the surface the ticket calls "媒体库对象" had no right-click at
+        /// all.</para>
+        ///
+        /// <para>The position travels with the event because a right-click lands
+        /// where the pointer is, not at the card's centre: a menu opened at the
+        /// anchor's default placement would jump away from the click. Null when
+        /// the gesture came from the keyboard (the Menu key), which is exactly
+        /// when the default placement is the right answer.</para>
+        /// </summary>
+        public event EventHandler<CardContextRequestedEventArgs>? ContextMenuRequested;
+
+        /// <summary>
         /// Raised when the tick box is clicked. The page owns the mode.
         ///
         /// An event rather than a direct write to <see cref="LibraryEntry.IsSelected"/>:
@@ -1203,5 +1222,41 @@ namespace mpv_winui.Domains.Playback.Controls
         private void PlayButton_Click(object sender, RoutedEventArgs e) => PlayRequested?.Invoke(this, EventArgs.Empty);
 
         private void MoreButton_Click(object sender, RoutedEventArgs e) => MoreRequested?.Invoke(this, EventArgs.Empty);
+
+        /// <summary>
+        /// The card was right-clicked. Reports the gesture and the position;
+        /// the page owns the menu.
+        ///
+        /// <para>Handled is set because this is the card's whole response to the
+        /// gesture: without it the event bubbles to whatever repeater or page
+        /// ancestor happens to care, and a second menu would open on top of this
+        /// one. Every card reports it, folder and artist tiles included — the
+        /// page decides per target what the menu may do, which is where those
+        /// rules already live.</para>
+        /// </summary>
+        private void RootButton_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args)
+        {
+            if (!args.TryGetPosition(RootButton, out var position))
+            {
+                // Keyboard-invoked (the Menu key / Shift+F10): no pointer
+                // position exists, so the flyout's own placement is correct.
+                position = default;
+            }
+
+            ContextMenuRequested?.Invoke(this, new CardContextRequestedEventArgs(position));
+            args.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Where a card's context menu should open. <see cref="Position"/> is in the
+    /// card's own coordinates, which is what <c>MenuFlyout.ShowAt</c> wants when
+    /// it is anchored to the card.
+    /// </summary>
+    public sealed class CardContextRequestedEventArgs : EventArgs
+    {
+        public CardContextRequestedEventArgs(Windows.Foundation.Point position) => Position = position;
+
+        public Windows.Foundation.Point Position { get; }
     }
 }

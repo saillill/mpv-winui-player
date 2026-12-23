@@ -7,6 +7,10 @@ RTX Video HDR 滤镜自动开关：
        on  ：强制启用（忽略屏幕检测，仍要求 SDR 片源）。
      HDR 片源绝不套该滤镜——RTX HDR 只做 SDR→HDR，对 HDR 片源二次转换会
      导致色彩异常高饱和（mpv issue #17800；本机 mpv 未包含 PR #18199 修复）。
+     源判定只认真实元数据：PQ/HLG/ST2084、sig-peak、max-luma、max-cll/
+     max-fall、max-pq-y/avg-pq-y、colormatrix=dolbyvision。BT.2020 primaries
+     或“屏幕是 HDR”都不单独作为片源是 HDR 的证据；源信息未就绪时返回
+     nil，want=false，不误开。
   2. 滤镜生效期间临时设置 inverse-tone-mapping=no、target-colorspace-hint=yes
      （WinUI composition 模式下 mpv 拿不到显示器信息，hint=auto 会使目标色域失效、
        交换链退回 sRGB，导致“检测到 HDR 但画面发白”；本机固定 yes，移除后恢复原值）。
@@ -14,7 +18,13 @@ RTX Video HDR 滤镜自动开关：
        script-message-to hdr_auto mode auto   # 自动检测（默认）
        script-message-to hdr_auto mode on     # 强制开启（仅 SDR 片源）
        script-message-to hdr_auto mode off    # 强制关闭
-  4. 当前模式写入 user-data/hdr-auto/mode 供菜单勾选显示。
+     当前模式写入 user-data/hdr-auto/mode 供菜单勾选显示。
+  4. 诊断日志由设置层的 RTX HDR 诊断日志开关控制，默认关闭：
+       script-message-to hdr_auto log yes|no  # 运行中即时开关
+     日志只写判定字段与挂载/移除事件，不写媒体文件名。
+  5. 本脚本不显示任何 HDR OSD：自动启停、强制模式、HDR 片源跳过、seek
+     临时摘挂都只写日志，避免覆盖用户画面；其它脚本的 OSD 不受影响。
+
   注意：RTX Video HDR 需要系统已开启 HDR（Win11 自动 HDR）；与 VSR 兼容，
         vsr_auto 用 vf pre 保证 VSR 在 HDR 之前（先超分再转 HDR）。
 ]]
@@ -34,83 +44,6 @@ if user_opt.load == false then
 	return
 end
 
--- ===== OSD 提示本地化（跟随 App 界面语言） =====
-local hdr_i18n = {
-	["en-US"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR: HDR source skipped automatically (avoid double conversion)",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR auto: display detected: ",
-		["未知"] = "Unknown",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR: auto (display detected: %s)",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR: force on (current display is not HDR, output may look wrong)",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR: force on (SDR source only)",
-		["RTX HDR：关闭"] = "RTX HDR: off",
-	},
-	["ja-JP"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR：HDRソースは自動スキップ（二重変換を回避）",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR 自動：画面検出 ",
-		["未知"] = "不明",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR：自動（画面検出 %s）",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR：強制オン（現在の画面はHDRではありません。表示が乱れる可能性があります）",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR：強制オン（SDRソースのみ）",
-		["RTX HDR：关闭"] = "RTX HDR：オフ",
-	},
-	["ko-KR"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR: HDR 소스 자동 건너뜀(이중 변환 방지)",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR 자동: 화면 감지 ",
-		["未知"] = "알 수 없음",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR: 자동(화면 감지: %s)",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR: 강제 켜기(현재 화면이 HDR이 아님. 출력이 비정상일 수 있음)",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR: 강제 켜기(SDR 소스만)",
-		["RTX HDR：关闭"] = "RTX HDR: 끄기",
-	},
-	["de-DE"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR: HDR-Quelle automatisch übersprungen (Doppelkonvertierung vermeiden)",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR automatisch: Anzeige erkannt: ",
-		["未知"] = "Unbekannt",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR: automatisch (Anzeige erkannt: %s)",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR: erzwingen (Anzeige ist nicht HDR, Ausgabe kann fehlerhaft sein)",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR: erzwingen (nur SDR-Quelle)",
-		["RTX HDR：关闭"] = "RTX HDR: aus",
-	},
-	["fr-FR"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR : source HDR ignorée automatiquement (éviter la double conversion)",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR auto : écran détecté : ",
-		["未知"] = "Inconnu",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR : auto (écran détecté : %s)",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR : forcer (l'écran n'est pas HDR, l'affichage peut être anormal)",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR : forcer (source SDR uniquement)",
-		["RTX HDR：关闭"] = "RTX HDR : désactivé",
-	},
-	["es-ES"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR: fuente HDR omitida automáticamente (evita doble conversión)",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR auto: pantalla detectada: ",
-		["未知"] = "Desconocido",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR: automático (pantalla detectada: %s)",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR: forzar (la pantalla no es HDR, puede verse mal)",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR: forzar (solo fuente SDR)",
-		["RTX HDR：关闭"] = "RTX HDR: apagado",
-	},
-	["ru-RU"] = {
-		["RTX HDR：HDR 片源自动跳过（避免二次转换）"] = "RTX HDR: HDR-источник автоматически пропущен (избегаем двойного преобразования)",
-		["RTX HDR 自动：屏幕检测 "] = "RTX HDR авто: обнаружен экран: ",
-		["未知"] = "Неизвестно",
-		["RTX HDR：自动（屏幕检测 %s）"] = "RTX HDR: авто (обнаружен экран: %s)",
-		["RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"] = "RTX HDR: принудительно (экран не HDR, вывод может быть некорректным)",
-		["RTX HDR：强制开启（仅 SDR 片源）"] = "RTX HDR: принудительно (только SDR-источник)",
-		["RTX HDR：关闭"] = "RTX HDR: выкл",
-	},
-}
-
-local function _(s)
-	local lang = mp.get_property_native("user-data/mpvw/language") or "en-US"
-	if lang == "zh-TW" then lang = "zh-CN" end
-	local t = hdr_i18n[lang]
-	if t and t[s] then
-		return t[s]
-	end
-	return s
-end
-
 local mode = user_opt.mode
 if mode ~= "auto" and mode ~= "on" and mode ~= "off" then
 	mode = "auto"
@@ -120,7 +53,6 @@ local updating = false
 -- 窗口拖动缩放中（App 在 WM_ENTERSIZEMOVE/EXITSIZEMOVE 发布）
 local window_resizing_hdr = false
 local saved_opts = nil
-local hdr_source_notified = false
 local seek_suspended = false
 local last_diag = ""
 
@@ -172,37 +104,60 @@ local function display_hdr()
 	return mp.get_property_native("user-data/mpvw/color-kind") == "HDR"
 end
 
--- 当前片源是否为 HDR（与 profiles.conf 的 HDR_generic 判定一致）
+-- 当前片源是否为 HDR（只认真实元数据，不拿屏幕或 BT.2020 单独判断）
 -- 返回 nil=参数未知（不挂载），false=明确 SDR，true=HDR
 local function source_is_hdr()
-	local known = false
-	local hdr = false
 	local gamma = mp.get_property("video-params/gamma")
+	local sig_peak = mp.get_property_number("video-params/sig-peak")
+	local max_luma = mp.get_property_number("video-params/max-luma")
+	local max_cll = mp.get_property_number("video-params/max-cll")
+	local max_fall = mp.get_property_number("video-params/max-fall")
+	local max_pq = mp.get_property_number("video-params/max-pq-y")
+	local avg_pq = mp.get_property_number("video-params/avg-pq-y")
+	local matrix = mp.get_property("video-params/colormatrix")
+
 	if gamma then
-		known = true
 		local g = gamma:lower()
 		if g == "pq" or g == "st2084" or g == "hlg" then
-			hdr = true
+			return true
 		end
 	end
-	local peak = mp.get_property_number("video-params/sig-peak")
-	if peak then
-		known = true
-		if peak > 1.001 then
-			hdr = true
+	-- 正证据优先：任何一项就足以说明这是 HDR 源，哪怕 gamma 还写成 auto。
+	if sig_peak and sig_peak > 1.001 then
+		return true
+	end
+	if max_luma and max_luma > 203 then
+		return true
+	end
+	if max_cll and max_cll > 0 then
+		return true
+	end
+	if max_fall and max_fall > 0 then
+		return true
+	end
+	if (max_pq or 0) > 0 or (avg_pq or 0) > 0 then
+		return true
+	end
+	if matrix and matrix:lower() == "dolbyvision" then
+		return true
+	end
+
+	-- 没有正证据时，只有片源自己给出明确的 SDR 传输函数才判 SDR。
+	-- primaries（bt.2020 也用于 HDR，bt.709 也用于 SDR）和输出屏幕都不算。
+	-- gamma=auto/unknown/空 → 返回 nil，宁可不挂载也不误开。
+	if gamma then
+		local g = gamma:lower()
+		if g == "bt.1886" or g == "srgb" or g == "bt.709"
+			or g == "gamma2.2" or g == "gamma2.4" or g == "linear" then
+			return false
 		end
 	end
-	local maxluma = mp.get_property_number("video-params/max-luma")
-	if maxluma then
-		known = true
-		if maxluma > 203 then
-			hdr = true
-		end
+	-- 具体 SDR 白点对也算：sig-peak 已知且不超过 1，max-luma 已知且不超过 203。
+	if sig_peak and sig_peak <= 1.001 and max_luma and max_luma <= 203 then
+		return false
 	end
-	if not known then
-		return nil
-	end
-	return hdr
+
+	return nil
 end
 
 local function set_mode_prop()
@@ -264,6 +219,9 @@ local function sync_hdr()
 		(mode == "on" or (mode == "auto" and display_hdr()))
 	local diag_line = "sync mode=" .. tostring(mode) ..
 		" kind=" .. tostring(mp.get_property_native("user-data/mpvw/color-kind")) ..
+		" gamma=" .. tostring(mp.get_property("video-params/gamma")) ..
+		" peak=" .. tostring(mp.get_property_number("video-params/sig-peak")) ..
+		" max=" .. tostring(mp.get_property_number("video-params/max-luma")) ..
 		" src=" .. tostring(src_hdr) .. " want=" .. tostring(want) .. " has=" .. tostring(has) ..
 		" dh=" .. tostring(display_hdr())
 	if diag_line ~= last_diag then
@@ -298,33 +256,41 @@ local function sync_hdr()
 		apply_hdr_opts(true)
 	end
 
-	-- HDR 片源跳过提示（每个文件只提示一次）
-	if src_hdr == true and mode ~= "off" and not hdr_source_notified then
-		hdr_source_notified = true
-		mp.commandv("show-text", _("RTX HDR：HDR 片源自动跳过（避免二次转换）"), 2000)
-	elseif src_hdr ~= true then
-		hdr_source_notified = false
-	end
-
+	-- 本脚本不显示任何 HDR OSD：HDR 片源跳过、自动/强制模式变化、seek 临时
+	-- 摘挂都只写日志，避免用户画面被 HDR 提示覆盖；其它脚本的 OSD 不在这里管。
 	updating = false
 end
 
 mp.observe_property("video-target-params", "native", sync_hdr)
 -- NOTE: the first parameter must NOT be named "_": that would shadow the
--- translation helper defined above, and _("...") inside this callback then
--- raises "attempt to call local '_' (a string value)". The observer died on
--- every color-kind change, so in composition mode - where color-kind is the
--- only way to tell that the display is HDR - sync_hdr() was never reached and
--- RTX Video HDR never engaged.
-mp.observe_property("user-data/mpvw/color-kind", "native", function(_name, val)
-	if mode == "auto" then
-		mp.commandv("show-text", _("RTX HDR 自动：屏幕检测 ") .. tostring(val), 1500)
-	end
+-- translation helper that older revisions defined above, and _("...") inside
+-- this callback then raises "attempt to call local '_' (a string value)". The
+-- observer died on every color-kind change, so in composition mode - where
+-- color-kind is the only way to tell that the display is HDR - sync_hdr() was
+-- never reached and RTX Video HDR never engaged.
+mp.observe_property("user-data/mpvw/color-kind", "native", function(_name, _val)
 	sync_hdr()
 end)
 mp.observe_property("video-params", "native", sync_hdr)
+-- The whole video-params object can be notified before the decoder has filled
+-- gamma/sig-peak; in that window source_is_hdr() is "unknown" and the script
+-- must not guess. These per-field observations are the second chance: when the
+-- decoder publishes the actual transfer or HDR metadata, sync_hdr runs again
+-- with the real values. Without them an SDR file could stay unmounted until
+-- some unrelated property changed.
+mp.observe_property("video-params/gamma", "native", sync_hdr)
+mp.observe_property("video-params/sig-peak", "native", sync_hdr)
+mp.observe_property("video-params/max-luma", "native", sync_hdr)
+mp.observe_property("video-params/max-cll", "native", sync_hdr)
+mp.observe_property("video-params/max-fall", "native", sync_hdr)
+mp.observe_property("video-params/colormatrix", "native", sync_hdr)
 mp.observe_property("vf", "native", sync_hdr)
-mp.register_event("file-loaded", sync_hdr)
+mp.register_event("file-loaded", function()
+	sync_hdr()
+	-- A file whose metadata lands just after the event still gets one more
+	-- look. sync_hdr reads current values and last_diag suppresses duplicates.
+	mp.add_timeout(0.35, sync_hdr)
+end)
 
 -- 跳转/拖拽期间临时摘掉 @hdr：精确 seek 不再被 RTX HDR 拖慢，
 -- 拖拽（ModernX 会暂停播放）期间保持摘除，恢复播放时挂回。
@@ -338,7 +304,13 @@ mp.observe_property("seeking", "native", function(_, val)
 			seek_suspended = true
 			sync_hdr()
 		end
-	elseif seek_suspended and mp.get_property("pause") ~= "yes" then
+	elseif seek_suspended then
+		-- Clear on the end of the seek even while paused. The old guard also
+		-- required "not paused", so opening a file while paused (or pausing
+		-- during a seek) left seek_suspended true; every later sync then
+		-- returned before reading video-params, and the page kept a stale
+		-- decision until playback resumed. A paused seek still has a final
+		-- source state, and that is what sync_hdr must evaluate.
 		seek_suspended = false
 		sync_hdr()
 	end
@@ -358,18 +330,16 @@ mp.register_script_message("mode", function(new_mode)
 	mode = new_mode
 	set_mode_prop()
 	sync_hdr()
-	if mode == "auto" then
-		local kind = mp.get_property_native("user-data/mpvw/color-kind") or _("未知")
-		mp.commandv("show-text", string.format(_("RTX HDR：自动（屏幕检测 %s）"), tostring(kind)), 2000)
-	elseif mode == "on" then
-		if not display_hdr() then
-			mp.commandv("show-text", _("RTX HDR：强制开启（当前屏幕非 HDR，可能显示异常）"), 2500)
-		else
-			mp.commandv("show-text", _("RTX HDR：强制开启（仅 SDR 片源）"), 1500)
-		end
-	else
-		mp.commandv("show-text", _("RTX HDR：关闭"), 1500)
-	end
+	msg.info("RTX HDR 模式：" .. mode)
+end)
+
+-- 设置层的“RTX HDR 诊断日志”开关走这里，运行中即时生效。
+mp.register_script_message("log", function(value)
+	local v = tostring(value or ""):lower()
+	local on = v == "yes" or v == "on" or v == "true" or v == "1"
+	user_opt.log = on
+	diag("log", on and "on" or "off")
+	msg.info("RTX HDR 诊断日志：" .. (on and "on" or "off"))
 end)
 
 set_mode_prop()

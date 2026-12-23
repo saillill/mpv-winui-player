@@ -266,6 +266,9 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
         nameof(AppSettings.SubtitleLanguage),
         nameof(AppSettings.VsrAutoEnabled),
         nameof(AppSettings.HdrAutoMode),
+        // AccentColor is only applicable in the custom accent-color mode; toggling
+        // the mode must re-run ComputeVisible so the designed row follows it.
+        nameof(AppSettings.AccentColorMode),
         // ThemeType and BackdropType are deliberately NOT here: no rule reads
         // them, so listing them only made a refresh produce identical results.
         // tools/check-conflict-rules.py fails if this set drifts from the rules.
@@ -617,12 +620,12 @@ private static readonly System.Collections.Generic.HashSet<string> NoCustomOptio
         var hidden = ParseTokenList(hiddenValue).ToHashSet(StringComparer.OrdinalIgnoreCase);
         (string Value, string Label, string Glyph)[] items =
         [
-            ("volume", lang.ControlBarIconVolume, "\uE767"),
+            ("volume", lang.ControlBarIconVolume, "\uE995"),
             ("tracks", lang.ControlBarIconTracks, "\uED1F"),
-            ("random", lang.ControlBarIconPlaybackMode, "\uF172"),
-            ("speed", lang.ControlBarIconSpeed, "\uEC57"),
+            ("random", lang.ControlBarIconPlaybackMode, ControlBarIcons.Shuffle),
+            ("speed", lang.ControlBarIconSpeed, "\uEC4A"),
             ("aspect", lang.ControlBarIconAspect, "\uE799"),
-            ("fullwindow", lang.ControlBarIconFullWindow, "\uF16B"),
+            ("fullwindow", lang.ControlBarIconFullWindow, ControlBarIcons.FullWindow),
             ("fullscreen", lang.ControlBarIconFullScreen, "\uE740"),
             ("pip", lang.ControlBarIconPiP, ControlBarIcons.PictureInPicture),
         ];

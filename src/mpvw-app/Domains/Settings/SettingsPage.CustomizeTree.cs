@@ -30,7 +30,7 @@ public sealed partial class SettingsPage
     private void BuildCustomizeTree()
     {
         FolderTree.RootNodes.Clear();
-        TreeTitleText.Text = AppContext.AppLang.CustomizeAddCategory;
+        TreeTitleText.Text = AppContext.AppLang.CustomizeTreeTitle;
 
         // Root = one node per category. Children = that category's folders
         // (both the built-in ones and the folders the user created), so the
@@ -57,7 +57,8 @@ public sealed partial class SettingsPage
             {
                 root.Children.Add(new TreeViewNode
                 {
-                    Content = BuildTreeNodeContent(caption, isSection: true, sectionId: sectionId, isCustom: isCustom),
+                    Content = BuildTreeNodeContent(
+                        caption, isSection: true, categoryKey: categoryKey, sectionId: sectionId, isCustom: isCustom),
                 });
             }
 
@@ -128,70 +129,17 @@ public sealed partial class SettingsPage
                 toggleHide: () => EditLayout(
                     () => SetSectionHidden(sectionId!, !hidden),
                     RebuildLocalizedContent),
-                isHidden: hidden);
+                isHidden: hidden,
+                moveUp: categoryKey is null ? null : () => EditLayout(
+                    () => MoveSection(sectionId!, -1, CategoryCaptionForKey(categoryKey)),
+                    RebuildLocalizedContent),
+                moveDown: categoryKey is null ? null : () => EditLayout(
+                    () => MoveSection(sectionId!, 1, CategoryCaptionForKey(categoryKey)),
+                    RebuildLocalizedContent));
         }
 
+        TrackTreeNodeMenu(edit.Menu);
         return content;
-    }
-
-    /// <summary>
-    /// Folders of a category, in display order, with their display names.
-    ///
-    /// Keyed by the stable category key rather than by its caption: a category
-    /// the user renamed no longer matches its built-in text, and looking a
-    /// user-created folder up by caption is what would silently drop it from
-    /// the tree.
-    /// </summary>
-    private List<(string Id, string Caption, bool IsCustom)> SectionsOf(string categoryKey)
-    {
-        var result = new List<(string, string, bool)>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-
-        // Rows carry the caption the category shows, which is the renamed one
-        // when the user renamed it — RenameCategoryRows keeps the two in step.
-        var categoryCaption = CategoryCaptionForKey(categoryKey);
-
-        foreach (var option in Settings.Where(o => string.Equals(o.Category, categoryCaption, StringComparison.Ordinal)))
-        {
-            if (option.SectionId is not { } id || !seen.Add(id))
-            {
-                continue;
-            }
-
-            // A folder the layout holds is one the user made; a built-in folder
-            // has no record there. Testing the id instead of the caption is what
-            // keeps a *renamed* built-in folder from looking user-made — and
-            // therefore from being offered a delete it must never have.
-            var isCustom = _layout.FindSection(id) is not null;
-
-            // A column is a pane-only grouping: it must not become a tree node,
-            // or "keep it out of the sidebar" would be exactly what it fails to
-            // do. It is still filtered out of `seen` above so the second pass
-            // does not add it back either.
-            if (isCustom && _layout.FindSection(id)?.PaneOnly == true)
-            {
-                continue;
-            }
-
-            var caption = SectionDisplayName(id, option.Section ?? string.Empty);
-            result.Add((id, caption, isCustom));
-        }
-
-        // A folder the user created but which holds nothing has no row to be
-        // discovered from, so it is appended from the stored list.
-        foreach (var section in _layout.CustomSections)
-        {
-            if (section.PaneOnly
-                || !string.Equals(section.CategoryKey, categoryKey, StringComparison.Ordinal)
-                || !seen.Add(section.Id))
-            {
-                continue;
-            }
-
-            result.Add((section.Id, section.DisplayFor(ActiveLanguageKey), true));
-        }
-
-        return result;
     }
 
     /// <summary>Selects the node matching the last selection, or the first category.</summary>
@@ -212,6 +160,14 @@ public sealed partial class SettingsPage
         }
 
         FolderTree.SelectedNode = target;
+
+        // A fresh narrow session is already on the 44 DIP arrow rail here, and a
+        // selection made on a collapsed TreeView does not raise SelectionChanged.
+        // Record the target and refresh the pane explicitly: relying on that event
+        // left _treeSelectedKey null, so the pane title was empty and the list showed
+        // every option instead of the first category.
+        RememberTreeNode(target);
+        UpdateCustomizePane();
     }
 
     /// <summary>Locates a node by category key or section id.</summary>
@@ -290,9 +246,15 @@ public sealed partial class SettingsPage
         var nodes = CurrentRepositoryList();
         var (title, options) = ResolvePaneContents(nodes);
 
-        // The caption rides on the control's toolbar so it shares a row with
-        // the create buttons; see OptionListControl.HeaderText.
-        CustomizeOptionsControl.HeaderText = title;
+        // The title now sits on the page's fixed pane bar (outside the list's
+        // ScrollViewer), so it and the structural actions stay put while the
+        // cards scroll.
+        CustomizePaneTitleText.Text = title;
+
+        // A folder node's caption is already the pane title; the list skips
+        // repeating it as a group heading. Category views keep every heading
+        // so the cards of different folders stay distinguishable.
+        CustomizeOptionsControl.SuppressSectionHeaderId = _treeSelectedIsSection ? _treeSelectedKey : null;
 
         // The right pane is the same control type as the browsing list, so it
         // needs the mode flag and its own item source.
@@ -307,7 +269,13 @@ public sealed partial class SettingsPage
         }
         else
         {
-            CustomizeOptionsControl.SetPaneDropTarget(null);
+            // A category view is not itself a folder. Leaving the list on its
+            // own per-row drop targets lets a card be dropped on another card
+            // or folder heading to join that folder (including a pane-only
+            // column), and lets a drag inside one folder reorder. Passing a
+            // null pane target previously fell into the pane-join branch and
+            // asked the page to remove any filed row from its folder.
+            CustomizeOptionsControl.ClearPaneDropTarget();
         }
 
         CustomizeOptionsControl.OptionList = options;
@@ -360,9 +328,18 @@ public sealed partial class SettingsPage
     /// <summary>Stable category key a folder belongs to, resolved from its rows or its record.</summary>
     private string? CategoryKeyOfSection(string sectionId)
     {
-        if (_layout.FindSection(sectionId) is { } custom)
+        if (_layout.FindSection(sectionId) is not null)
         {
-            return custom.CategoryKey;
+            // Old custom folders store legacy keys; their rows decide the
+            // UI28 class at rebuild, so read that same projection here.
+            return SectionPresentationCategory(sectionId);
+        }
+
+        var member = Settings.FirstOrDefault(option =>
+            string.Equals(option.SectionId, sectionId, StringComparison.Ordinal));
+        if (member is not null)
+        {
+            return ScopeCategoryKey(member);
         }
 
         var caption = SettingsSections.CaptionFor(sectionId);
@@ -371,15 +348,9 @@ public sealed partial class SettingsPage
             return null;
         }
 
-        foreach (var option in Settings)
-        {
-            if (string.Equals(option.Section, caption, StringComparison.Ordinal))
-            {
-                return SettingsSections.CategoryKeyFor(option.Category);
-            }
-        }
-
-        return null;
+        var byCaption = Settings.FirstOrDefault(option =>
+            string.Equals(option.Section, caption, StringComparison.Ordinal));
+        return byCaption is null ? null : ScopeCategoryKey(byCaption);
     }
 
     private void FolderTree_DragItemsCompleted(TreeView sender, TreeViewDragItemsCompletedEventArgs args)
@@ -407,13 +378,6 @@ public sealed partial class SettingsPage
                 }
             }
 
-            if (categoryKeys.Count > 0)
-            {
-                _layout.CategoryOrder = categoryKeys
-                    .Concat(CategoryKeys.Where(k => !categoryKeys.Contains(k)))
-                    .ToList();
-            }
-
             // Folder order is stored per category: collect each category's
             // children and write them through the shared section-order store.
             var sectionIds = new List<string>();
@@ -428,14 +392,7 @@ public sealed partial class SettingsPage
                 }
             }
 
-            if (sectionIds.Count > 0)
-            {
-                StoreSectionOrder(sectionIds);
-            }
-            else
-            {
-                SaveLayout();
-            }
+            StoreTreeOrder(categoryKeys, sectionIds);
         });
     }
 }

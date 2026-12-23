@@ -31,14 +31,16 @@ namespace mpv_winui.Domains.Playback
     
             public void ShowControlPanel()
             {
+                _hideDelayTimer.Stop();
                 if (_overlayMode)
                 {
-                    _hideDelayTimer.Stop();
-                    // Re-show even while a hide animation is still running: the
-                    // visible flag only flips when the animation completes, so
-                    // checking it alone would swallow the re-show and make the bar
-                    // pop out only after the hide finished (felt like flicker).
-                    if (!_controlPanelIsVisible || (_panelAnimating && !_panelAnimationShow))
+                    // A hidden bar, an in-flight conceal, or a mismatched tree
+                    // (visible flag set while the grid is collapsed) all need a
+                    // real reveal. Never restart a reveal that is already showing.
+                    var needsReveal = !_controlPanelIsVisible
+                        || _panelAnimation.IsHiding
+                        || ControlPanelGrid.Visibility != Visibility.Visible;
+                    if (needsReveal && !_panelAnimation.IsShowing)
                     {
                         StartPanelAnimation(true);
                         OnPanelVisibleChanged?.Invoke(false);
@@ -46,7 +48,13 @@ namespace mpv_winui.Domains.Playback
                     return;
                 }
     
-                if (!_controlPanelIsVisible)
+                // Windowed playback is opaque chrome and never auto-hides. If an
+                // interrupted overlay transition left the flag or the tree in a
+                // different state, repair both rather than accepting the flag.
+                var needsWindowedReveal = !_controlPanelIsVisible
+                    || _panelAnimation.IsHiding
+                    || ControlPanelGrid.Visibility != Visibility.Visible;
+                if (needsWindowedReveal && !_panelAnimation.IsShowing)
                 {
                     StopPanelAnimations();
                     ControlPanelGradient.Visibility = Visibility.Visible;
@@ -73,10 +81,11 @@ namespace mpv_winui.Domains.Playback
                     return;
                 }
 
-                if (_volumeFlyoutOpen)
+                if (IsBarPopupOpen())
                 {
-                    // The user is interacting with the volume flyout above the bar;
-                    // retracting under their slider feels broken.
+                    // Pointer events over a flyout or popup land in its own tree,
+                    // not on RootGrid. Retracting underneath an open surface
+                    // would close the thing the user is still using.
                     return;
                 }
 
@@ -95,6 +104,12 @@ namespace mpv_winui.Domains.Playback
                     return;
                 }
                 _overlayMode = overlay;
+                _hideDelayTimer.Stop();
+                _overlayIdleTimer.Stop();
+                // Leaving/entering overlay changes who owns visibility. Retire
+                // the old generation synchronously so a late conceal cannot
+                // collapse the windowed bar (or a PiP host) after this point.
+                StopPanelAnimations();
     
                 if (overlay)
                 {
@@ -108,17 +123,9 @@ namespace mpv_winui.Domains.Playback
                     // stay readable on the gradient without a visible border.
                     ControlPanelGrid.Background = null;
                     ControlPanelGrid.RequestedTheme = ElementTheme.Dark;
-                    ControlPanelGradient.Background = new LinearGradientBrush
-                    {
-                        StartPoint = new Point(0, 0),
-                        EndPoint = new Point(0, 1),
-                        GradientStops =
-                        {
-                            new GradientStop { Offset = 0, Color = Color.FromArgb(0, 0, 0, 0) },
-                            new GradientStop { Offset = 1, Color = Color.FromArgb(230, 0, 0, 0) },
-                        },
-                    };
+                    ApplyBarBackground();
                     ControlPanelGradient.Opacity = 1;
+                    ControlPanelGradient.Visibility = Visibility.Visible;
                     ApplyTransportRestOpacity();
                     TranslateVertical.Y = 0;
                     ControlPanelGrid.Visibility = Visibility.Visible;
@@ -133,17 +140,11 @@ namespace mpv_winui.Domains.Playback
                     // extra background strip remains between the video and the
                     // controls.
                     ControlPanelGradient.Height = double.NaN;
-                    ControlPanelGradient.Background = null;
+                    ApplyBarBackground();
                     ControlPanelGradient.Opacity = 1;
+                    ControlPanelGradient.Visibility = Visibility.Visible;
                     ControlPanelGrid.Background = null;
                     ControlPanelGrid.RequestedTheme = ElementTheme.Default;
-                    _overlayIdleTimer.Stop();
-                    // Reset any mid-animation state: leaving overlay while the
-                    // bar was fading out used to leave it at partial opacity or
-                    // collapsed, which the user saw as an incompletely expanded
-                    // windowed bar after double-click fullscreen.
-                    StopPanelAnimations();
-                    ControlPanelGradient.Visibility = Visibility.Visible;
                     ApplyTransportRestOpacity();
                     TranslateVertical.Y = 0;
                     ControlPanelGrid.Visibility = Visibility.Visible;
@@ -175,10 +176,16 @@ namespace mpv_winui.Domains.Playback
                     return;
                 }
     
-                // Ignore sub-threshold jitter / duplicate events: they used to
+                // While the bar is up, ignore sub-threshold jitter: it used to
                 // restart the idle timer repeatedly, so the bar stayed visible for
-                // many seconds after the mouse actually stopped moving.
-                if (!double.IsNaN(_lastOverlayActivity.X)
+                // many seconds after the mouse actually stopped moving. Once the
+                // bar is hiding or down, the first movement in either direction
+                // is a wake gesture and must not be swallowed by that threshold.
+                var asleep = !_controlPanelIsVisible
+                    || _panelAnimation.IsHiding
+                    || ControlPanelGrid.Visibility != Visibility.Visible;
+                if (!asleep
+                    && !double.IsNaN(_lastOverlayActivity.X)
                     && Math.Abs(position.X - _lastOverlayActivity.X) < OverlayMoveThreshold
                     && Math.Abs(position.Y - _lastOverlayActivity.Y) < OverlayMoveThreshold)
                 {
@@ -193,14 +200,36 @@ namespace mpv_winui.Domains.Playback
             private void RestartOverlayIdleTimer()
             {
                 _overlayIdleTimer.Stop();
+                if (!_barProfile.Options.AutoHide) return;
+                _overlayIdleTimer.Interval = TimeSpan.FromMilliseconds(_barProfile.Options.DelayMs);
                 _overlayIdleTimer.Start();
+            }
+
+            private bool IsBarPopupOpen()
+            {
+                return _volumeFlyoutOpen
+                    || _controlPanelPopup is not null
+                    || TrackSelectionPopup.IsOpen
+                    || PlaybackRateFlyout.IsOpen
+                    || EqualizerFlyout.IsOpen
+                    || DelayFlyout.IsOpen
+                    || ZoomSelectionFlyout.IsOpen
+                    || MoreFlyout.IsOpen;
             }
     
             private void OverlayIdleTimer_Tick(object? sender, object e)
             {
                 _overlayIdleTimer.Stop();
-                if (_overlayMode && (_controlPanelIsVisible || _panelAnimating))
+                if (_overlayMode && _barProfile.Options.AutoHide && (_controlPanelIsVisible || _panelAnimation.IsAnimating))
                 {
+                    if (IsBarPopupOpen())
+                    {
+                        // The idle wait restarts when the surface closes or the
+                        // pointer returns; it must not expire behind the popup.
+                        RestartOverlayIdleTimer();
+                        return;
+                    }
+
                     StartPanelAnimation(false);
                     OnPanelVisibleChanged?.Invoke(true);
                 }
@@ -209,8 +238,14 @@ namespace mpv_winui.Domains.Playback
             private void HideDelayTimer_Tick(object? sender, object e)
             {
                 _hideDelayTimer.Stop();
-                if (_overlayMode && (_controlPanelIsVisible || _panelAnimating))
+                if (_overlayMode && _barProfile.Options.AutoHide && (_controlPanelIsVisible || _panelAnimation.IsAnimating))
                 {
+                    if (IsBarPopupOpen())
+                    {
+                        RestartOverlayIdleTimer();
+                        return;
+                    }
+
                     StartPanelAnimation(false);
                     OnPanelVisibleChanged?.Invoke(true);
                 }

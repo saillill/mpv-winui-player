@@ -96,6 +96,7 @@
         Background="Transparent"
         BorderThickness="0"
         Click="RootButton_Click"
+        ContextRequested="RootButton_ContextRequested"
         CornerRadius="8"
         Style="{StaticResource MpvCardIconButtonStyle}">
         <!--  One Grid over the whole card: the tile AND its caption line.

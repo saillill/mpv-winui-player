@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>mpv_layout_test</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- UI27 settings-layout host. It compiles the REAL settings-layout edit and
+       projection source against small test doubles for the WinUI surface, then
+       runs every edit against a real settings-layout.json under a per-test temp
+       root. It never touches the product config directory. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+    <PackageReference Include="NUnit" Version="4.6.1" />
+    <PackageReference Include="NUnit.Analyzers" Version="4.14.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="fixtures\ui29-old-mixed-settings-layout.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\SettingsPage.Options.Layout.cs" Link="Production\SettingsPage.Options.Layout.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\SettingsPage.CustomizeSections.cs" Link="Production\SettingsPage.CustomizeSections.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\SettingsPage.TopNavigation.cs" Link="Production\SettingsPage.TopNavigation.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\LayoutDraft.cs" Link="Production\LayoutDraft.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsLayout.cs" Link="Production\SettingsLayout.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsLayoutJsonContext.cs" Link="Production\SettingsLayoutJsonContext.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsBrowsePages.cs" Link="Production\SettingsBrowsePages.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsReset.cs" Link="Production\SettingsReset.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsTopNavigation.cs" Link="Production\SettingsTopNavigation.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsLastCategoryStore.cs" Link="Production\SettingsLastCategoryStore.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingDescriptor.cs" Link="Production\SettingDescriptor.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsComponentCenter.cs" Link="Production\SettingsComponentCenter.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\SettingsTopNavigationText.cs" Link="Production\SettingsTopNavigationText.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\CustomizeExitFlow.cs" Link="Production\CustomizeExitFlow.cs" />
+    <Compile Include="..\..\src\mpvw-app\Infrastructure\Common\Utils\AtomicFile.cs" Link="Production\AtomicFile.cs" />
+  </ItemGroup>
+</Project>

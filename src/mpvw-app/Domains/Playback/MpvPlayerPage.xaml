@@ -65,75 +65,12 @@
             </Grid>
         </DataTemplate>
 
-        <MenuFlyout x:Key="PlaylistContextMenu">
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="play">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE768;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="move-top">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xF090;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="move-up">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE70E;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="move-down">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE70D;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="move-bottom">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xF08E;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="remove">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE74D;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="copy-title">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE8C8;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="copy-path">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE62F;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem
-                Click="PlaylistMenu_Click"
-                Tag="open-location">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE838;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-        </MenuFlyout>
+        <!-- The queue row menu. Contents come from Menus\menus.scenes.json
+             (scene "queue") through MpvPlayerPage_SceneMenu; this element is the
+             flyout the menu is drawn into and nothing else. Kept as a resource
+             because the menu is shared by the queue section and the side panel,
+             and one flyout with one owner is what keeps the two from disagreeing. -->
+        <MenuFlyout x:Key="PlaylistContextMenu" />
 
         <!-- A library card, in Fluent's media-tile form: the thumbnail is the
              tile. No card background and no border, because a bordered box
@@ -247,61 +184,12 @@
         </DataTemplate>
 
 
-        <!-- The card's overflow menu, one definition shared by every card.
-             A MenuFlyout is shown with ShowAt and does not have to live inside
-             the item it points at, so keeping it here leaves the item template
-             free of command wiring and gives the menu texts a single place to be
-             localized (ApplyCardStrings). Items are enabled per target in
-             CardMore_Click, the way the playlist pane's own menu is. -->
-        <MenuFlyout x:Key="LibraryCardContextMenu">
-            <MenuFlyoutItem
-                Click="CardMenu_Click"
-                Tag="play">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE768;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem
-                Click="CardMenu_Click"
-                Tag="add-queue">
-                <MenuFlyoutItem.Icon>
-                    <SymbolIcon Symbol="Add" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem
-                Click="CardMenu_Click"
-                Tag="open-location">
-                <MenuFlyoutItem.Icon>
-                    <SymbolIcon Symbol="OpenFile" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutSeparator />
-            <MenuFlyoutItem
-                Click="CardMenu_Click"
-                Tag="copy-path">
-                <MenuFlyoutItem.Icon>
-                    <SymbolIcon Symbol="Copy" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutItem
-                Click="CardMenu_Click"
-                Tag="copy-title">
-                <MenuFlyoutItem.Icon>
-                    <SymbolIcon Symbol="Copy" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-            <MenuFlyoutSeparator />
-            <!-- Enters selection mode. The reference puts it last in the card menu,
-                 which is also where this one ends. -->
-            <MenuFlyoutItem
-                Click="CardMenu_Click"
-                Tag="select">
-                <MenuFlyoutItem.Icon>
-                    <FontIcon Glyph="&#xE73A;" />
-                </MenuFlyoutItem.Icon>
-            </MenuFlyoutItem>
-        </MenuFlyout>
+        <!-- The card overflow menu. Contents come from Menus\menus.scenes.json
+             (scene "libraryCard") through MpvPlayerPage_SceneMenu; this element is
+             the flyout the menu is drawn into and nothing else. Kept as a resource
+             because every card shares one flyout and its Closed handler is what
+             puts the hover overlay away. -->
+        <MenuFlyout x:Key="LibraryCardContextMenu" />
 
         <!-- The video library's underline tabs.
              A RadioButton rather than a Pivot or a SelectorBar: the project
@@ -1143,12 +1031,10 @@
 
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="QueueColumn" Width="0" />
             </Grid.ColumnDefinitions>
 
-            <!-- The stage: everything that fills the window, laid out in the
-                 first column so the playlist pane below can take width away
-                 from it rather than float over it. -->
+            <!-- Column one is reserved only after the host window has gained that width. -->
             <Grid
                 x:Name="StageHost"
                 Grid.Column="0">
@@ -1190,6 +1076,42 @@
                     ContextRequested="PlayerView_ContextRequested">
                     <Border Background="Transparent" />
                 </SwapChainPanel>
+                <!-- The DLSS 5 bridge's output, when the user turns the preview on.
+                     It sits above the swap chain because mpv presents into that
+                     chain and cannot be asked to present something else; the
+                     caption is part of the overlay so a processed frame can never
+                     be mistaken for the player's own picture, and it names the
+                     backend that produced it (the self-check pass says so). -->
+                <Image
+                    x:Name="Dlss5PreviewImage"
+                    Stretch="Uniform"
+                    Canvas.ZIndex="4"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+                <!-- Native HDR10 output. The Image above is BGRA8/SDR; a PQ
+                     frame is presented through this swap chain so HDR is not
+                     silently tonemapped into an SDR image. -->
+                <SwapChainPanel
+                    x:Name="Dlss5PreviewHdrPanel"
+                    Canvas.ZIndex="4"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed" />
+                <Border
+                    x:Name="Dlss5PreviewBadge"
+                    Canvas.ZIndex="5"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="12,12,0,0"
+                    Padding="8,3"
+                    CornerRadius="4"
+                    Background="{ThemeResource SmokeFillColorDefaultBrush}"
+                    IsHitTestVisible="False"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="Dlss5PreviewBadgeText"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                </Border>
                 <preview:MpvSoftwarePreviewControl
                     x:Name="MpvPreview"
                     Width="192"
@@ -2392,6 +2314,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button
                             x:Name="SavedPlaylistBackButton"
@@ -2405,14 +2328,16 @@
                             VerticalAlignment="Center"
                             Style="{StaticResource SubtitleTextBlockStyle}"
                             TextTrimming="CharacterEllipsis" />
+                        <Button x:Name="SavedPlaylistClear" Grid.Column="2" Visibility="Collapsed"
+                                Click="SavedPlaylistClear_Click" Style="{StaticResource MpvPageActionButtonStyle}" />
                         <Button
                             x:Name="SavedPlaylistQueueButton"
-                            Grid.Column="2"
+                            Grid.Column="3"
                             Click="SavedPlaylistQueue_Click"
                             Style="{StaticResource MpvPageActionButtonStyle}" />
                         <Button
                             x:Name="SavedPlaylistPlayButton"
-                            Grid.Column="3"
+                            Grid.Column="4"
                             Click="SavedPlaylistPlay_Click"
                             Style="{StaticResource MpvPageActionButtonStyle}" />
                     </Grid>
@@ -2421,7 +2346,9 @@
                         Grid.Row="1"
                         ItemContainerStyle="{StaticResource MpvQueueItemStyle}"
                         ItemTemplate="{StaticResource QueueRowTemplate}"
-                        SelectionMode="None" />
+                        SelectionMode="Multiple"
+                        IsMultiSelectCheckBoxEnabled="True"
+                        SelectionChanged="SavedPlaylistSelectionChanged" />
                     <TextBlock
                         x:Name="SavedPlaylistEmpty"
                         Grid.Row="1"
@@ -3606,57 +3533,55 @@
 
             </Grid>
 
-            <!-- The playlist, as an IN-LAYOUT side pane.
+            <!-- The dismiss target absorbs a video click without forwarding it to mpv. -->
+            <Border x:Name="QueueDismissLayer" Background="Transparent"
+                    PointerPressed="QueueDismissLayer_PointerPressed" Visibility="Collapsed" />
+        </Grid>
 
-     This is the second reversal on this surface, so the reasoning is written
-     down rather than left in a commit message.
-
-     It was an in-layout pane, then a Popup that pops out over the window, and
-     it is an in-layout pane again. The pop-out was chosen for a real reason:
-     a docked panel takes width from the picture while it is up, and it is
-     clipped to the window instead of floating past its edge. The requirement
-     now is the opposite one - a large pane that slides out from the right and
-     belongs to the layout - so the pop-out is reverted deliberately, not
-     because it broke.
-
-     What that costs, stated plainly so nobody rediscovers it: the pane is a
-     grid column, so it cannot extend past the window edge, it cannot overlay
-     the picture, and it must not be given a translucent surface as if it
-     floated. It narrows the stage instead. That is the requested behaviour.
-
-     What it buys: the queue can be long and still scroll to its last row
-     (a Popup with ShouldConstrainToRootBounds="False" had to be clamped by
-     hand, and before that clamp existed its lower half left the screen on a
-     1366x768 display), it participates in the page's own layout and visual
-     states, and it cannot end up behind another island window.
-
-     The rows are the very same PlaylistItems the queue section binds to, so
-     the two views cannot disagree about what is queued. -->
+        <!-- At minimum height only a sliver of video remains. The compact
+             card may cover part of the menu row without moving the video. -->
+        <Grid
+            x:Name="PlaylistPanelSurface"
+            Grid.Row="1"
+            HorizontalAlignment="Right"
+            Width="{StaticResource MpvPlaylistPanelWidth}"
+            Visibility="Collapsed">
             <Border
-                x:Name="PlaylistPanelSurface"
-                Grid.Column="1"
-                HorizontalAlignment="Right"
-                KeyDown="PlaylistPanel_KeyDown"
-                Width="{StaticResource MpvPlaylistPanelWidth}"
-                Background="{ThemeResource MpvShellPaneBrush}"
+                x:Name="PlaylistPanelCard"
+                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1,0,0,0"
-                Visibility="Collapsed">
+                BorderThickness="1"
+                CornerRadius="10">
+                <Border.Shadow>
+                    <ThemeShadow />
+                </Border.Shadow>
                 <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
                     <Grid
+                        x:Name="QueueHeader"
                         Grid.Row="0"
                         Height="{StaticResource MpvPlaylistPanelHeaderHeight}"
                         Padding="16,0,8,0">
                         <TextBlock
                             x:Name="PlaylistPanelTitle"
+                            Margin="0,0,88,0"
+                            TextTrimming="CharacterEllipsis"
                             VerticalAlignment="Center"
                             FontSize="{StaticResource MpvPanelTitleFontSize}"
                             FontWeight="SemiBold" />
+                        <Button x:Name="QueueModeButton" HorizontalAlignment="Right" Margin="0,0,42,0"
+                                Padding="8" Background="Transparent" BorderThickness="0"
+                                Click="QueueModeButton_Click">
+                            <FontIcon x:Name="QueueModeIcon" FontSize="16" Glyph="&#xE89F;" />
+                        </Button>
                         <Button
                             x:Name="PlaylistPanelCloseButton"
                             HorizontalAlignment="Right"

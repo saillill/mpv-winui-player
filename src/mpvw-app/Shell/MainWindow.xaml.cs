@@ -14,6 +14,7 @@ using mpv_winui.Infrastructure.Common.View;
 using mpv_winui.Lexicon.Language;
 using mpv_winui.Domains.MediaInfo;
 using mpv_winui.Domains.Menu.MenuEditor;
+using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Domains.MpvConf;
 using mpv_winui.Domains.Playback;
 using mpv_winui.Domains.Settings;
@@ -53,14 +54,18 @@ namespace mpv_winui
             // control bar left the accessible tree (53 elements / 52 ids -> 15 / 15) and
             // could not be brought back by a click, because the row it had moved to was
             // collapsed by a handler that thought it was still in row 2.
-            ShellPlayerBar.OnPanelVisibleChanged += visible =>
+            ShellPlayerBar.OnPanelVisibleChanged += hide =>
             {
                 if (_fullWindow)
                 {
                     return;
                 }
 
-                ShellBarRow.Height = visible ? MpvShellBarRowLength : new GridLength(0);
+                // The event argument is hide: true while the overlay retracts,
+                // false when it is shown or repaired. Grow the row back on
+                // false; the old polarity collapsed the whole bar row right
+                // after leaving fullscreen.
+                ShellBarRow.Height = hide ? new GridLength(0) : MpvShellBarRowLength;
             };
 
             ShellPlayerBar.OnFullScreenRequest += () =>
@@ -2600,7 +2605,7 @@ namespace mpv_winui
         }
 
         private SettingsWindow? _settingsWindow;
-        public void OpenSettingWindow(bool showPlaybackDefaults = false)
+        public void OpenSettingWindow(bool showPlaybackDefaults = false, bool showDlss5Detail = false)
         {
             if (null == _settingsWindow)
             {
@@ -2619,6 +2624,10 @@ namespace mpv_winui
             if (showPlaybackDefaults)
             {
                 _settingsWindow?.ShowPlaybackDefaults();
+            }
+            else if (showDlss5Detail)
+            {
+                _settingsWindow?.ShowDlss5Detail();
             }
             _settingsWindow?.ShowWindow();
         }
@@ -2647,11 +2656,26 @@ namespace mpv_winui
             _windowsManager.Open("menueditor_" + HashUtil.ComputeMd5(filePath ?? string.Empty), () => new MenuEditorWindow(filePath ?? string.Empty, type), this, 0.8, 720, 480);
         }
 
+        /// <summary>
+        /// Opens the scene editor on one scene.
+        ///
+        /// <para>Dedupe key is the scene, not the file path: the scene editor has
+        /// no path (it edits one section of a shared file), and two windows on
+        /// the same scene would both hold unsaved trees. Picking another scene
+        /// inside the window moves it, so a path-shaped key would be wrong
+        /// anyway.</para>
+        /// </summary>
+        public void OpenSceneMenuEditorWindow(SceneKind scene)
+        {
+            _windowsManager.Open("menusceneeditor_" + SceneKindNames.ToWire(scene),
+                () => new MenuEditorWindow(MenuEditorParam.ForScene(scene)), this, 0.8, 720, 480);
+        }
+
         private void Window_Closed(object sender, WindowEventArgs args)
         {
             AppContext.SettingChanged -= MainWindow_SettingChanged;
             AppContext.LanguageChanged -= MainWindow_LanguageChanged;
-            _settingsWindow?.Close();
+            _settingsWindow?.CloseForShutdown(_systemShutdownRequested);
             CleanupStyle();
             AppContext.AppSetting.Flush();
         }

@@ -9,6 +9,7 @@ using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Infrastructure.Common.View;
 using mpv_winui.Platform.FileSystem;
 using mpv_winui.Domains.MpvConf;
+using mpv_winui.Domains.Dlss5;
 using NLog;
 using System;
 using System.Linq;
@@ -52,6 +53,8 @@ namespace mpv_winui.Domains.Playback
             _selfWeakReference = new(this);
             _appWindow = App.Window?.AppWindow!;
             InitializeComponent();
+            AttachQueueDrag(QueueView);
+            AttachQueueDrag(PlaylistPanelView);
             ApplyLocalizedStrings();
 
             // Localize the menu bar here, not from CreateAsync's success path.
@@ -176,10 +179,22 @@ namespace mpv_winui.Domains.Playback
                 // which is what mpv's own OSD used to do - see MpvPlayerPage.Osd.cs.
                 AttachOsdEvents();
 
+                // The scene menus' component switches read the component layer,
+                // and a menu cannot await one: prime the answer here so the first
+                // right-click already knows. Until it arrives a switch would be
+                // indistinguishable from an uninstalled component.
+                PrimeSceneComponentStates();
+
+                // The taskbar hover preview's three buttons. Created once the
+                // player exists; every state after that is the player's own
+                // events, so this line is the whole setup.
+                SetupTaskbarThumbnails();
+
                 AppContext.RunMpvCommand = cmd => _ = _mediaPlayer.RunCommandAsync(cmd);
                 AppContext.GetMpvShaderPaths = () => _mediaPlayer.GetShaderPaths().ToArray();
                 AppContext.SetMpvShaderPaths = async paths => await Task.Run(() => _mediaPlayer.SetShaderPaths(paths.ToList()));
                 AppContext.GetMpvProperty = name => _mediaPlayer.GetPropertyString(name);
+                Dlss5PreviewHub.MediaProbe = ProbeDlss5Media;
                 AppContext.SetMpvLogLevel = level => _mediaPlayer.SetLogLevel(level);
                 AppContext.GetAudioDevices = () => _mediaPlayer.GetAudioDevices();
                 AppContext.GetGpuAdapters = () => _mediaPlayer.GetGpuAdapters();
@@ -308,6 +323,7 @@ namespace mpv_winui.Domains.Playback
             AppContext.GetMpvShaderPaths = null;
             AppContext.SetMpvShaderPaths = null;
             AppContext.GetMpvProperty = null;
+            Dlss5PreviewHub.MediaProbe = null;
             AppContext.SetMpvLogLevel = null;
             AppContext.GetAudioDevices = null;
             AppContext.GetGpuAdapters = null;
@@ -338,12 +354,19 @@ namespace mpv_winui.Domains.Playback
 
             DetachOsdEvents();
 
+            // A transient InfoBar timer captures the page; stop it before the
+            // page is destroyed rather than letting a later tick reach a bar
+            // whose visual tree is gone.
+            _playbackInfoBarTimer?.Stop();
+            _playbackInfoBarTimer = null;
+
             TeardownPlayerView();
             CleanupKeyboardInput();
             CleanupMouseInput();
             CleanupPreview();
             ClosePiPWindow();
             CleanupPlayControl();
+            DisposeTaskbarThumbnails();
             _mediaPlayer.Destroy();
         }
 

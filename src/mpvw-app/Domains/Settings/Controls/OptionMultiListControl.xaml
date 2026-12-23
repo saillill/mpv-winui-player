@@ -9,7 +9,7 @@
 
     <Grid VerticalAlignment="Center" Background="Transparent">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="320" />
+            <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <!-- No ErrorText and no text column: this control has no validation for
              any of its four options (they are all free-text lists with

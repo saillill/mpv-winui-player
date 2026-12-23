@@ -10,6 +10,7 @@
 
     <ItemGroup>
         <Content Include="..\..\src\mpvw-app\Components\catalog.json" Link="component-catalog.json" CopyToOutputDirectory="PreserveNewest" />
+        <Content Include="..\..\data\input.conf" Link="Fixtures\input.conf" CopyToOutputDirectory="PreserveNewest" />
         <!-- The network-source layer. Three files, all pure BCL: the record and its
              UNC rules, the store over one JSON file, and the scan cache. Linked
              rather than project-referenced for the usual reason - the properties
@@ -147,6 +148,42 @@
         <Compile Include="..\..\src\mpvw-app\Domains\MpvConf\Option\**\*.cs" Link="MpvConf\Conf\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\..\src\mpvw-app\Domains\MpvConf\Schema\**\*.cs" Link="MpvConf\Conf\%(RecursiveDir)%(Filename)%(Extension)" />
         <Compile Include="..\..\src\mpvw-app\Domains\Menu\MpvMenu\**\*.cs" Link="Menu\MpvMenu\%(RecursiveDir)%(Filename)%(Extension)" />
+        <!-- The scene menu's model, store and planner. Linked for the usual
+             reason: every rule they carry is a decision about data - which scene
+             a section belongs to, whether a hidden entry still renders, does
+             hiding one entry take its separator with it, does restoring one
+             scene leave the other three alone - and none of them needs a window.
+             The store takes both paths as constructor arguments, so these tests
+             point it at a temporary directory and never touch the app's own data
+             root. SceneComponentSwitches is NOT linked: it reaches through
+             AppContext into the real mpv chain, and its behaviour is asserted by
+             driving the installed app rather than by faking a runtime. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneKind.cs" Link="Menu\Scene\SceneKind.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneMenuItem.cs" Link="Menu\Scene\SceneMenuItem.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneMenuDocument.cs" Link="Menu\Scene\SceneMenuDocument.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneMenuStore.cs" Link="Menu\Scene\SceneMenuStore.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneMenuPlanner.cs" Link="Menu\Scene\SceneMenuPlanner.cs" />
+        <!-- What a surface's state callback returns. Linked because the value it
+             carries is the whole content of "is this entry clickable", and the
+             one defect it had - Shown built with new(), which zeroes a record
+             struct's fields and ignored Enabled = true - made all four menus
+             render disabled while looking healthy in every other test. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneItemState.cs" Link="Menu\Scene\SceneItemState.cs" />
+        <!-- The switch's rendered state, and the record it is a function of.
+             Linked for the same reason as SceneItemState: "what does a component
+             switch draw" is a value question with a right answer, and the wrong
+             answer shipped twice — every switch enabled and unticked regardless
+             of the layer, and a tick that followed the live chain while the click
+             wrote the saved preference. SceneComponentSwitches itself stays
+             unlinked: it reaches through AppContext into the real mpv chain. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneComponentState.cs" Link="Menu\Scene\SceneComponentState.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\Scene\SceneComponentSwitchState.cs" Link="Menu\Scene\SceneComponentSwitchState.cs" />
+        <!-- The editor's tree node. Linked because the save path is
+             node-model -> JSON and the load path is JSON -> node-model, and a
+             field that survives one direction but not the other is invisible in
+             the UI until the user reopens the window. It touches no AppLang and
+             no WinUI, only the model, which is why it can be linked here. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Menu\MenuEditor\SceneItemNode.cs" Link="Menu\MenuEditor\SceneItemNode.cs" />
         <!-- The quote/unquote pair. Linked rather than project-referenced so the
              round-trip assertion runs here: the defect it guards against (an
              escaped value re-escaped on every launch, reaching 896 MB) was
@@ -168,10 +205,67 @@
              only visible by asking the table directly. -->
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Common\AccentPalette.cs" Link="Common\AccentPalette.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\ControlBarAdaptiveLayout.cs" Link="Player\ControlBarAdaptiveLayout.cs" />
+        <!-- The taskbar thumbnail toolbar's rules and its three marks. Both are
+             pure: the rules are a function of "is anything loaded / is it paused /
+             how many items" and the marks are coverage arithmetic over the unit
+             square. The three states a user can reach - idle, a one-item queue,
+             paused - are not reachable by a static checker and are tedious to
+             reach by hand, and a swapped previous/next is invisible until someone
+             hovers the taskbar. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\TaskbarThumbnailPolicy.cs" Link="Player\TaskbarThumbnailPolicy.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Playback\TaskbarThumbnailGlyphs.cs" Link="Player\TaskbarThumbnailGlyphs.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingDescriptor.cs" Link="Settings\SettingDescriptor.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsNavigationHistory.cs" Link="Settings\SettingsNavigationHistory.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsBrowsePages.cs" Link="Settings\SettingsBrowsePages.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsTopNavigation.cs" Link="Settings\SettingsTopNavigation.cs" />
+    <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsLastCategoryStore.cs" Link="Settings\SettingsLastCategoryStore.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\ShortcutBindingCatalog.cs" Link="Settings\ShortcutBindingCatalog.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsComponentCenter.cs" Link="Settings\SettingsComponentCenter.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\ComponentCenterSearch.cs" Link="Settings\ComponentCenterSearch.cs" />
+        <!-- The navigation rules. Linked because every one of them is a pure
+             function of a tag and a page list, and the defect they were written
+             for was exactly this: the DLSS 5 row's tag resolved to nothing, the
+             click fell through to the category overview, and no static check
+             could see it because the tag and the page were both valid strings. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsRouting.cs" Link="Settings\SettingsRouting.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsSearch.cs" Link="Settings\SettingsSearch.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\BilingualSearchVocabulary.cs" Link="Settings\BilingualSearchVocabulary.cs" />
+        <!-- UI25 exit/draft contract: the snapshot-and-undo stack, the real
+             JSON store and the pure re-entry state machine are linked so the
+             tests exercise the production code against temp files only. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\LayoutDraft.cs" Link="Settings\LayoutDraft.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsLayout.cs" Link="Settings\SettingsLayout.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsLayoutJsonContext.cs" Link="Settings\SettingsLayoutJsonContext.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\CustomizeExitFlow.cs" Link="Settings\CustomizeExitFlow.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\ControlState\**\*.cs" Link="Player\ControlState\%(RecursiveDir)%(Filename)%(Extension)" />
+        <!-- The DLSS 5 host route's value layer: which folder is used, what the
+             host's one-line probe answer means, and which add-on log lines make a
+             session "feature 18 ran". Linked rather than project-referenced for
+             the usual reason - each is a pure function over a path or a string,
+             and the exact strings here are what this machine's ReShade, Feeder and
+             RenoDX actually wrote. Dlss5PreviewController is NOT linked: it needs
+             a WinUI dispatcher and a real player. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5HostFolder.cs" Link="Dlss5\Dlss5HostFolder.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5ComponentState.cs" Link="Dlss5\Dlss5ComponentState.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5MediaGate.cs" Link="Dlss5\Dlss5MediaGate.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5HostSession.cs" Link="Dlss5\Dlss5HostSession.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5HostEvidence.cs" Link="Dlss5\Dlss5HostEvidence.cs" />
+        <!-- The display gate is a pure timing decision: the measured splash
+             ceiling and the post-verification margin, with no dispatcher and no
+             frame loop. Linked so the boundary cases are asserted directly. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5DisplayGate.cs" Link="Dlss5\Dlss5DisplayGate.cs" />
+        <!-- The settings file: the AOT build disables reflection-based JSON, so
+             this type has to name its generated context. Linked so the round trip
+             (write, read, case-insensitive keys, session-only Enabled) is tested
+             without a window; the context itself is compiled into this assembly
+             by the same source generator. -->
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5BridgeSettings.cs" Link="Dlss5\Dlss5BridgeSettings.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5BridgeSettingsJsonContext.cs" Link="Dlss5\Dlss5BridgeSettingsJsonContext.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5RenoDxSpec.cs" Link="Dlss5\Dlss5RenoDxSpec.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Dlss5\Dlss5RenoDxIni.cs" Link="Dlss5\Dlss5RenoDxIni.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Shell\SettingsShellRowLayout.cs" Link="Settings\SettingsShellRowLayout.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\Shell\FlowLayout.cs" Link="Settings\FlowLayout.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Settings\ComponentCenterUiModel.cs" Link="Settings\ComponentCenterUiModel.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\LibraryIndexLetter.cs" Link="Player\LibraryIndexLetter.cs" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\Cards\**\*.cs" Link="Player\Cards\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\src\mpvw-app\Domains\Playback\IndexRailHover.cs" Link="Player\IndexRailHover.cs" />
@@ -204,6 +298,7 @@
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\LyricsParser.cs" Link="Player\LyricsParser.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playback\SongLyricStore.cs" Link="Player\SongLyricStore.cs" />
         <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\SpringMath.cs" Link="Motion\SpringMath.cs" />
+        <Compile Include="..\..\src\mpvw-app\Infrastructure\Motion\PanelAnimationGuard.cs" Link="Motion\PanelAnimationGuard.cs" />
         <!-- The atomic-replace writer the settings layer now uses for mpv.conf,
              its state file and script-opts. Linked for the usual reason: the
              property that matters is not "it wrote something" but "a reader
@@ -266,5 +361,15 @@
     <ItemGroup>
       <Compile Remove="..\..\src\mpvw-app\Domains\MpvConf\Option\MpvConfOptionControl.xaml.cs" />
       <Compile Remove="..\..\src\mpvw-app\Domains\MpvConf\Option\MpvConfOptionControlBase.cs" />
+    </ItemGroup>
+    <!-- UI16 bilingual group captions. Link the real AppLang/LanguageManager
+         implementation and copy the real language JSON, so fallback is tested
+         by loading actual files through production code, not a test double. -->
+    <ItemGroup>
+      <Compile Include="..\..\src\mpvw-app\Lexicon\Language\AppLang*.cs" Link="Language\AppLang\%(Filename)%(Extension)" />
+      <Compile Include="..\..\src\mpvw-app\Lexicon\Language\CustomizeStrings.cs" Link="Language\CustomizeStrings.cs" />
+      <Compile Include="..\..\src\mpvw-app\Lexicon\Language\LanguageFile.cs" Link="Language\LanguageFile.cs" />
+      <Compile Include="..\..\src\mpvw-app\Lexicon\Language\LanguageManager.cs" Link="Language\LanguageManager.cs" />
+      <Content Include="..\..\src\mpvw-app\Languages\*.json" Link="Languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

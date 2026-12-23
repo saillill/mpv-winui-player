@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -265,6 +265,7 @@ public sealed class Option : INotifyPropertyChanged
         {
             Set(ref _isHiddenByUser, value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardOpacity)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HiddenBadgeVisibility)));
         }
     }
     private bool _isHiddenByUser;
@@ -286,6 +287,15 @@ public sealed class Option : INotifyPropertyChanged
     /// computed property.
     /// </summary>
     public double CardOpacity => _isHiddenByUser ? 0.45 : 1.0;
+
+    /// <summary>
+    /// Visibility of the "Hidden" badge on the customize card. Opacity alone
+    /// made a hidden row only paler, which is easy to read as disabled rather
+    /// than set aside; the badge names the state and stays outside the dimmed
+    /// content so it is never faded with the text it explains.
+    /// </summary>
+    public Microsoft.UI.Xaml.Visibility HiddenBadgeVisibility =>
+        _isHiddenByUser ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
     /// <summary>Read-only display (e.g. shortcut bindings); the value can still be selected and copied.</summary>
     public bool ReadOnly
@@ -432,6 +442,47 @@ public sealed class Option : INotifyPropertyChanged
         get; set;
     }
 
+    /// <summary>
+    /// True while the row's own action is running and the value cannot be
+    /// changed yet (the DLSS 5 switch while one frame is being verified).
+    ///
+    /// <para>A separate flag from <see cref="IsEnabled"/> instead of a disable
+    /// with no explanation: a disabled switch and a finished-looking switch look
+    /// the same, and the busy row has to say "something is happening" -- a
+    /// spinner, not a control that silently refuses. Notifies because the row
+    /// swaps its editor for the spinner on this flag.</para>
+    /// </summary>
+    public bool Busy
+    {
+        get => _busy;
+        set => Set(ref _busy, value);
+    }
+    private bool _busy;
+
+    /// <summary>
+    /// A one-shot request for the component centre to expand and focus one local
+    /// entry after it opens. It is set by the DLSS 5 detail's navigation card,
+    /// consumed by <c>ComponentCenterControl</c>, and cleared by the page when
+    /// the user leaves the component centre before it loads. It is deliberately
+    /// not persisted and raises no notification: it describes the next view, not
+    /// the option's value.
+    /// </summary>
+    public string? PendingComponentCenterFocus { get; set; }
+
+    /// <summary>
+    /// Draw the numeric range as a slider beside the number box, instead of the
+    /// number box alone.
+    ///
+    /// <para>Opt in, not the default: most numeric rows here are precise values
+    /// (a gain, a crop offset, a cache size) where a slider would only add an
+    /// imprecise way to set them. A bounded scale with round steps -- the DLSS 5
+    /// strength is 0 to 100 in fives -- is the case a slider is for.</para>
+    /// </summary>
+    public bool RangeSlider
+    {
+        get; set;
+    }
+
     public IList<string>? Options
     {
         get; set;
@@ -446,6 +497,14 @@ public sealed class Option : INotifyPropertyChanged
     /// instead of on <see cref="Section"/>.
     /// </summary>
     public string? SectionId { get; set; }
+
+    /// <summary>
+    /// Purpose group of a runtime shortcut row (playback, navigation, volume,
+    /// speed, video, audio, subtitle, filters, tools, view, screenshot or other).
+    /// Presentation only: it is derived from the live input.conf comment and
+    /// never changes the row's key, command or rebinding identity.
+    /// </summary>
+    public string? ShortcutGroupKey { get; set; }
 
     /// <summary>
     /// True when <see cref="Section"/> is a folder the user created rather than
@@ -474,6 +533,12 @@ public sealed class Option : INotifyPropertyChanged
         get; set;
     }
 
+    /// <summary>Single-value reset for settings whose backing store is not an AppSettings property.</summary>
+    public Action? ResetAction
+    {
+        get; set;
+    }
+
     /// <summary>
     /// Name of the notification raised when a row's action result line is
     /// ready. It is not a property: the text itself lives in the page's
@@ -484,6 +549,22 @@ public sealed class Option : INotifyPropertyChanged
     /// list happened to recycle next.
     /// </summary>
     public const string ActionStatusChanged = nameof(ActionStatusChanged);
+
+    /// <summary>
+    /// Name of the notification that says the row's VALUE changed outside its
+    /// own editor.
+    ///
+    /// <para>Separate from the ordinary property notifications on purpose. An
+    /// editor owns its value while the user is using it; the only thing that
+    /// should make it re-read is a writer the user cannot see -- the DLSS 5 hub
+    /// switching the enhancement off when the preview loop falls back. Firing
+    /// this on every change would make a slider reload itself mid-drag.</para>
+    /// </summary>
+    public const string ValueChanged = nameof(ValueChanged);
+
+    /// <summary>Tells the row's control to re-read its value from the getter.</summary>
+    public void NotifyValueChanged() =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(ValueChanged));
 
     /// <summary>Tells the row's own control to re-read its result line.</summary>
     public void NotifyActionStatusChanged() =>

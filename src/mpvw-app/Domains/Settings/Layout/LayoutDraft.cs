@@ -105,6 +105,65 @@ internal sealed class LayoutDraft
         return true;
     }
 
+    /// <summary>
+    /// A detached copy of the session baseline, for exit paths that must
+    /// persist the restored layout before changing the live model.
+    ///
+    /// Null means this draft has no captured baseline (or its snapshot cannot
+    /// be decoded). The callers keep the session and report the failure
+    /// instead of mutating the live layout or disk with a partial restore.
+    /// </summary>
+    internal SettingsLayout? CreateBaselineCopy()
+    {
+        if (string.Equals(_baseline, Empty, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize(
+                _baseline, SettingsLayoutJsonContext.Default.SettingsLayout);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Copies one whole layout over another in place.</summary>
+    internal static void CopyInto(SettingsLayout target, SettingsLayout source)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(source);
+
+        target.Version = source.Version;
+        target.Order = source.Order ?? [];
+        target.Entries = source.Entries
+            ?? new Dictionary<string, SettingsLayoutEntry>(StringComparer.Ordinal);
+        target.CategoryOrder = source.CategoryOrder ?? [];
+        target.HiddenCategories = source.HiddenCategories ?? [];
+        target.Added = source.Added ?? [];
+        target.SectionOrder = source.SectionOrder ?? [];
+        target.HiddenSections = source.HiddenSections ?? [];
+        target.CustomSections = source.CustomSections ?? [];
+        target.CustomCategories = source.CustomCategories ?? [];
+    }
+
+    /// <summary>
+    /// Drops all session history. Called when customize mode actually exits,
+    /// so an ended session cannot leave dirty/undo/redo state behind for the
+    /// next one.
+    /// </summary>
+    internal void Reset()
+    {
+        _undo.Clear();
+        _redo.Clear();
+        _baseline = Empty;
+        _current = Empty;
+        _suspended = false;
+    }
+
     /// <summary>Restores the baseline (the state the mode opened with) as one undoable step.</summary>
     internal bool Discard(SettingsLayout layout)
     {
@@ -154,16 +213,7 @@ internal sealed class LayoutDraft
         }
 
         // In place: the page and every control hold this exact instance.
-        layout.Version = restored.Version;
-        layout.Order = restored.Order ?? [];
-        layout.Entries = restored.Entries ?? new Dictionary<string, SettingsLayoutEntry>(StringComparer.Ordinal);
-        layout.CategoryOrder = restored.CategoryOrder ?? [];
-        layout.HiddenCategories = restored.HiddenCategories ?? [];
-        layout.Added = restored.Added ?? [];
-        layout.SectionOrder = restored.SectionOrder ?? [];
-        layout.HiddenSections = restored.HiddenSections ?? [];
-        layout.CustomSections = restored.CustomSections ?? [];
-        layout.CustomCategories = restored.CustomCategories ?? [];
+        CopyInto(layout, restored);
     }
 
     private static string Serialize(SettingsLayout layout)

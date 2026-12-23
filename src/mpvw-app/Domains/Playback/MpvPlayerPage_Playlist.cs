@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using mpv_winrt;
+using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Domains.Playlist;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Platform.FileSystem;
@@ -69,6 +70,7 @@ namespace mpv_winui.Domains.Playback
         private DispatcherQueueTimer? _playlistRefreshTimer;
         private bool _playlistRefreshPending;
         private int _lastCurrentPlaylistIndex = -1;
+        private int _lastPanelItemId = -1;
 
         private void RefreshPlaylistAsync()
         {
@@ -228,20 +230,13 @@ namespace mpv_winui.Domains.Playback
         }
 
         /// <summary>
-        /// Scrolls the queue to the row that is on air.
-        ///
-        /// The playlist used to have two renderings - the play queue section and
-        /// a right-hand pane - and this method kept the pane in step. The pane
-        /// is gone, so there is one target left, and it is only touched while
-        /// the queue section is the surface on screen: scrolling a collapsed
-        /// list would be work with no observer.
+        /// Follow the current entry once per change. Each view has its own
+        /// viewport, and metadata refreshes must not undo manual scrolling.
         /// </summary>
         private void SelectCurrentPlayListItem()
         {
-            if (_librarySection != LibrarySectionQueue || !_libraryVisible)
-            {
-                return;
-            }
+            var libraryQueue = _librarySection == LibrarySectionQueue && _libraryVisible;
+            if (!_playlistPanelOpen && !libraryQueue) return;
 
             var currentIndex = -1;
             for (int i = 0; i < PlaylistItems.Count; i++)
@@ -252,6 +247,17 @@ namespace mpv_winui.Domains.Playback
                     break;
                 }
             }
+
+            if (_playlistPanelOpen)
+            {
+                int id = currentIndex < 0 ? -1 : PlaylistItems[currentIndex].Id;
+                if (id != _lastPanelItemId && currentIndex >= 0)
+                {
+                    PlaylistPanelView.ScrollIntoView(PlaylistItems[currentIndex]);
+                }
+                _lastPanelItemId = id;
+            }
+            if (!libraryQueue) return;
 
             // Only scroll when the current row actually changed; playlist
             // refresh events otherwise keep re-scrolling the same row and
@@ -503,47 +509,105 @@ namespace mpv_winui.Domains.Playback
             }
 
             _contextMenuItem = item;
-            var count = PlaylistItems.Count;
-            var index = item.Index;
 
             if (Resources["PlaylistContextMenu"] is MenuFlyout flyout)
             {
-                var lang = AppContext.AppLang;
-                foreach (var flyoutItem in flyout.Items)
+                Windows.Foundation.Point? position =
+                    args.TryGetPosition(view, out var point) ? point : null;
+
+                // The queue's menu is a scene menu: its entries come from
+                // Menus\menus.scenes.json. What stays here is the part that needs
+                // this row — which entries a given position allows.
+                ShowSceneMenu(
+                    SceneKind.Queue,
+                    flyout,
+                    view,
+                    position,
+                    registerActions: RegisterQueueSceneActions,
+                    state: node => QueueSceneState(node, item.Index, PlaylistItems.Count));
+
+                args.Handled = true;
+            }
+        }
+
+        /// <summary>
+        /// What this queue row allows.
+        ///
+        /// <para>"Move up" on the first row and "move down" on the last are
+        /// shown but dead, which is the rule the hand-built menu already applied:
+        /// the user learns the command exists and this row is the wrong place
+        /// for it, where hiding it would make the menu's shape change from row
+        /// to row with no explanation.</para>
+        /// </summary>
+        private static SceneItemState QueueSceneState(SceneMenuNode node, int index, int count)
+        {
+            return node.Action switch
+            {
+                "queue-move-up" or "queue-move-top" =>
+                    index > 0 ? SceneItemState.Shown : SceneItemState.Disabled(),
+                "queue-move-down" or "queue-move-bottom" =>
+                    index < count - 1 ? SceneItemState.Shown : SceneItemState.Disabled(),
+                _ => SceneItemState.Shown,
+            };
+        }
+
+        /// <summary>
+        /// Runs one queue action against the row the menu was opened on.
+        ///
+        /// <para>The row is re-read from the live queue rather than trusted from
+        /// the captured entry: the queue changes while a menu is open (a track
+        /// can finish and be removed), so the index recorded at open time may
+        /// point at a different item by the time the click lands. Looking the
+        /// entry up again by id is the existing handler's rule, kept.</para>
+        /// </summary>
+        private void QueueAction(string action)
+        {
+            var item = _contextMenuItem;
+            try
+            {
+                var queue = _mediaPlayer.GetPlaylist();
+                var entry = queue.FirstOrDefault(candidate => candidate.Id == item.Id);
+                if (entry is null)
                 {
-                    if (flyoutItem is MenuFlyoutItem menuItem && menuItem.Tag is string tag)
-                    {
-                        menuItem.Text = tag switch
-                        {
-                            "play" => lang.PlaylistPlay,
-                            "move-up" => lang.PlaylistMoveUp,
-                            "move-down" => lang.PlaylistMoveDown,
-                            "move-top" => lang.PlaylistMoveTop,
-                            "move-bottom" => lang.PlaylistMoveBottom,
-                            "remove" => lang.PlaylistRemove,
-                            "copy-title" => lang.PlaylistCopyTitle,
-                            "copy-path" => lang.PlaylistCopyPath,
-                            "open-location" => lang.PlaylistOpenLocation,
-                            _ => menuItem.Text,
-                        };
-                        menuItem.IsEnabled = tag switch
-                        {
-                            "move-up" or "move-top" => index > 0,
-                            "move-down" or "move-bottom" => index < count - 1,
-                            _ => true,
-                        };
-                    }
+                    return;
                 }
 
-                if (args.TryGetPosition(view, out var point))
+                var index = entry.Index;
+                switch (action)
                 {
-                    flyout.ShowAt(view, point);
+                    case "play":
+                        _mediaPlayer.PlaylistPlayIndex(index);
+                        break;
+                    case "move-up":
+                        MovePlaylistItem(index, Math.Max(0, index - 1));
+                        break;
+                    case "move-down":
+                        MovePlaylistItem(index, Math.Min(queue.Count - 1, index + 1));
+                        break;
+                    case "move-top":
+                        MovePlaylistItem(index, 0);
+                        break;
+                    case "move-bottom":
+                        MovePlaylistItem(index, queue.Count - 1);
+                        break;
+                    case "remove":
+                        _mediaPlayer.PlaylistRemove(index);
+                        RefreshPlaylistAsync();
+                        break;
+                    case "copy-title":
+                        ClipboardHelper.SetCopyText(item.Title);
+                        break;
+                    case "copy-path":
+                        ClipboardHelper.SetCopyText(item.Path);
+                        break;
+                    case "open-location":
+                        _ = FileLauncher.ShellLaunchFileAsync(item.Path);
+                        break;
                 }
-                else
-                {
-                    flyout.ShowAt(view);
-                }
-                args.Handled = true;
+            }
+            catch (Exception ex)
+            {
+                OnException(ex);
             }
         }
 
@@ -559,61 +623,6 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
-        private void PlaylistMenu_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuFlyoutItem { Tag: string action })
-            {
-                var item = _contextMenuItem;
-                try
-                {
-                    // The queue may have changed while the flyout was open.
-                    var queue = _mediaPlayer.GetPlaylist();
-                    var entry = queue.FirstOrDefault(entry => entry.Id == item.Id);
-                    if (entry is null)
-                    {
-                        return;
-                    }
-
-                    var index = entry.Index;
-                    switch (action)
-                    {
-                        case "play":
-                            _mediaPlayer.PlaylistPlayIndex(index);
-                            break;
-                        case "move-up":
-                            MovePlaylistItem(index, Math.Max(0, index - 1));
-                            break;
-                        case "move-down":
-                            MovePlaylistItem(index, Math.Min(queue.Count - 1, index + 1));
-                            break;
-                        case "move-top":
-                            MovePlaylistItem(index, 0);
-                            break;
-                        case "move-bottom":
-                            MovePlaylistItem(index, queue.Count - 1);
-                            break;
-                        case "remove":
-                            _mediaPlayer.PlaylistRemove(index);
-                            RefreshPlaylistAsync();
-                            break;
-                        case "copy-title":
-                            ClipboardHelper.SetCopyText(item.Title);
-                            break;
-                        case "copy-path":
-                            ClipboardHelper.SetCopyText(item.Path);
-                            break;
-                        case "open-location":
-                            _ = FileLauncher.ShellLaunchFileAsync(item.Path);
-                            break;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    OnException(ex);
-                }
-            }
-        }
-
         private void MovePlaylistItem(int from, int visualTo)
         {
             // PlaylistMove in the native component converts the visual index for mpv.
@@ -621,15 +630,17 @@ namespace mpv_winui.Domains.Playback
             RefreshPlaylistAsync();
         }
 
-        // Manual drag-reorder, on the queue's rows. WinUI 3 ListView's built-in
-        // drag/reorder (CanDragItems/CanReorderItems) is unreliable for mouse in
-        // desktop mode, so the drag is driven from the pointer events below: a
-        // press on a row followed by a move past the threshold marks the drag
-        // active, and release moves the item to the row under the cursor (or to
-        // the end when dropped on empty space). A plain press+release stays a
-        // click and is handled by ItemClick.
+        // Observe handled events as well: ListViewItem consumes the mouse
+        // press for ItemClick. Never reorder the collection independently of mpv.
+        private void AttachQueueDrag(ListView list)
+        {
+            list.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(QueueView_PointerPressed), true);
+            list.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(QueueView_PointerMoved), true);
+            list.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(QueueView_PointerReleased), true);
+        }
+
         private const double DragThreshold = 12.0;
-        private int _dragSourceIndex = -1;
+        private int _dragSourceId = -1;
         private Point _dragStartPoint;
         private bool _dragActive;
 
@@ -648,68 +659,58 @@ namespace mpv_winui.Domains.Playback
 
         private void QueueView_PointerPressed(object sender, PointerRoutedEventArgs e)
         {
-            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse)
-            {
-                return;
-            }
-            var item = FindPlaylistItem(e.OriginalSource as DependencyObject);
-            if (item is null)
-            {
-                return;
-            }
-            _dragSourceIndex = item.Value.Index;
-            _dragStartPoint = e.GetCurrentPoint(QueueView).Position;
+            _dragSourceId = -1;
             _dragActive = false;
+            var point = e.GetCurrentPoint((ListView)sender);
+            if (e.Pointer.PointerDeviceType != PointerDeviceType.Mouse || !point.Properties.IsLeftButtonPressed
+                || FindPlaylistItem(e.OriginalSource as DependencyObject) is not { } item) return;
+            _dragSourceId = item.Id;
+            _dragStartPoint = point.Position;
         }
 
         private void QueueView_PointerMoved(object sender, PointerRoutedEventArgs e)
         {
-            if (_dragSourceIndex < 0)
+            if (_dragSourceId < 0 || _dragActive) return;
+            var point = e.GetCurrentPoint((ListView)sender);
+            if (!point.Properties.IsLeftButtonPressed)
             {
+                _dragSourceId = -1;
                 return;
             }
-            var position = e.GetCurrentPoint(QueueView).Position;
-            if (!_dragActive)
-            {
-                var delta = new Point(position.X - _dragStartPoint.X, position.Y - _dragStartPoint.Y);
-                if (Math.Sqrt(delta.X * delta.X + delta.Y * delta.Y) < DragThreshold)
-                {
-                    return;
-                }
-                _dragActive = true;
-                // No CapturePointer here: on WinUI 3 desktop capturing the
-                // pointer from an injected mouse stopped subsequent moves from
-                // reaching the view (observed via instrumentation). A short
-                // within-list drag does not need capture.
-            }
+            _dragActive = Math.Abs(point.Position.Y - _dragStartPoint.Y) >= DragThreshold;
         }
 
         private void QueueView_PointerReleased(object sender, PointerRoutedEventArgs e)
         {
-            if (_dragSourceIndex < 0)
-            {
-                return;
-            }
-            int from = _dragSourceIndex;
-            _dragSourceIndex = -1;
-            if (!_dragActive)
-            {
-                return; // a plain click; ItemClick handles it
-            }
+            var id = _dragSourceId;
+            _dragSourceId = -1;
+            if (!_dragActive || id < 0) return;
             _dragActive = false;
-            if (QueueView.PointerCaptures?.Count > 0)
-            {
-                QueueView.ReleasePointerCaptures();
-            }
 
-            var target = FindPlaylistItem(e.OriginalSource as DependencyObject);
-            int to = target is { } t ? t.Index : PlaylistItems.Count - 1;
-            if (from == to)
+            var list = (ListView)sender;
+            var point = e.GetCurrentPoint(list).Position;
+            if (point.X < 0 || point.X >= list.ActualWidth || point.Y < 0 || point.Y >= list.ActualHeight) return;
+
+            // The pressed ListViewItem can retain capture until release. Hit
+            // test the realized rows instead of trusting OriginalSource.
+            if (list.ItemsPanelRoot is not ItemsStackPanel rows) return;
+            for (int i = rows.FirstVisibleIndex; i >= 0 && i <= rows.LastVisibleIndex; i++)
             {
+                if (list.ContainerFromIndex(i) is not ListViewItem row || row.Content is not PlaylistItem item) continue;
+                var bottom = row.TransformToVisual(list).TransformPoint(new Point(0, row.ActualHeight)).Y;
+                if (point.Y > bottom && i != PlaylistItems.Count - 1) continue;
+
+                // Re-resolve both ids in case the playlist changed mid-drag.
+                var entries = _mediaPlayer.GetPlaylist();
+                var source = entries.FirstOrDefault(x => x.Id == id);
+                var target = entries.FirstOrDefault(x => x.Id == item.Id);
+                if (source is not null && target is not null && source.Id != target.Id)
+                {
+                    MovePlaylistItem(source.Index, target.Index);
+                    e.Handled = true;
+                }
                 return;
             }
-
-            MovePlaylistItem(from, to);
         }
     }
 }

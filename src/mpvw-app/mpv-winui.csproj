@@ -235,6 +235,13 @@
         <Content Include="Menus\menus.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
+        <!-- The four per-scene right-click menus. Read by SceneMenuStore; a user
+             override of the same name in the mpv config directory wins per
+             scene. Listed explicitly rather than by wildcard so a file added to
+             Menus\ by accident is not silently shipped. -->
+        <Content Include="Menus\menus.scenes.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 
     <!-- Option metadata for the mpv.conf editor, generated from the mpv build's

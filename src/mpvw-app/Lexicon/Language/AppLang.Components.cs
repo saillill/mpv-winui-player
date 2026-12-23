@@ -44,5 +44,78 @@ namespace mpv_winui.Lexicon.Language
         public string ComponentsAnime4K { get; set; } = "Anime restoration and upscaling with official A/B/C modes and speed/quality presets.";
         public string ComponentsFsrcnnx { get; set; } = "Neural network video upscaling shader with 8/16 variants. Runs when both scale ratios exceed 1.3.";
         public string ComponentsBackend { get; set; } = "Requires the gpu or gpu-next rendering backend.";
+
+        // ===== Local DLSS 5 component =====
+        // The component centre's one local entry. These strings deliberately do
+        // not say "download" or "install": the DLSS 5 payload is a folder the
+        // user already has, or the one the deploy placed beside the app.
+        public string SettingsComponentCenterTitle { get; set; } = "Component centre";
+        public string ComponentsDlss5LocalGroup { get; set; } = "Local components";
+        public string ComponentsDlss5Manage { get; set; } = "Manage DLSS 5 components";
+        public string ComponentsDlss5ChooseFolder { get; set; } = "Choose component folder…";
+        public string ComponentsDlss5ChooseFolderHelp { get; set; } = "Select the complete component folder that contains dlss5-host.exe. You do not need to choose when the default location works.";
+        public string ComponentsDlss5UseDefault { get; set; } = "Use default folder";
+        public string ComponentsDlss5UseDefaultHelp { get; set; } = "Clears the custom path only; no files are deleted.";
+        public string ComponentsDlss5Reprobe { get; set; } = "Detect again";
+        public string ComponentsDlss5StateMissingHost { get; set; } = "dlss5-host.exe was not found.";
+        public string ComponentsDlss5StateIncomplete { get; set; } = "Component files are incomplete: {0}";
+        public string ComponentsDlss5StateChecking { get; set; } = "Checking the component…";
+        public string ComponentsDlss5StateLoaded { get; set; } = "The component can load; it has not been verified during playback.";
+        public string ComponentsDlss5StateUnloadable { get; set; } = "The component exists but cannot load: {0}";
+        public string ComponentsDlss5StateVerifying { get; set; } = "Verifying during playback…";
+        public string ComponentsDlss5StateVerified { get; set; } = "Verified during playback.";
+        public string ComponentsDlss5DefaultLocationFormat { get; set; } = "Default location: {0}";
+        public string ComponentsDlss5CustomLocationFormat { get; set; } = "Custom location: {0}";
+        public string ComponentsDlss5Diagnostics { get; set; } = "Diagnostics";
+        public string ComponentsDlss5HostFile { get; set; } = "Component program";
+        public string ComponentsDlss5PayloadFiles { get; set; } = "Component files";
+        public string ComponentsDlss5LoadState { get; set; } = "Load state";
+        public string ComponentsDlss5PlaybackState { get; set; } = "Playback verification";
+        public string ComponentsDlss5NotVerified { get; set; } = "Not verified (files present do not prove it works)";
+        public string ComponentsDlss5Verified { get; set; } = "Verified";
+        public string ComponentsDlss5Present { get; set; } = "Present";
+        public string ComponentsDlss5Absent { get; set; } = "Missing";
+        public string SettingsDlss5NeedsVideo { get; set; } = "Play a video first";
+        public string PanelDlss5Starting { get; set; } = "Starting enhancement… about 13 s";
+        public string PanelDlss5Probing { get; set; } = "Detecting components…";
+        public string PanelDlss5Available { get; set; } = "Ready";
+        public string PanelDlss5Check { get; set; } = "Check components";
+        public string SettingsDlss5HlgUnsupported { get; set; } = "HLG output is not supported; use PQ or SDR";
+        public string PanelDlss5CompareOriginal { get; set; } = "Original";
+        public string PanelDlss5CompareEnhanced { get; set; } = "Enhanced";
+        public string SettingsDlss5NrIntensity { get; set; } = "Enhancement strength";
+        public string SettingsDlss5NrIntensityDesc { get; set; } = "Higher values make the enhancement more noticeable.";
+        public string SettingsDlss5CharacterMask { get; set; } = "Face mask";
+        public string SettingsDlss5CharacterMaskDesc { get; set; } = "Finds faces for skin adjustments; skin controls do nothing when off. Enabling may also change the rest of the picture slightly.";
+        public string SettingsDlss5Skin { get; set; } = "Skin effect";
+        public string SettingsDlss5SkinDesc { get; set; } = "Adjusts how much the model reworks skin; requires Face mask.";
+        public string SettingsDlss5Compare { get; set; } = "View original";
+        public string SettingsDlss5CompareDesc { get; set; } = "Turn off to return to the enhanced picture. Pause the video to compare the same frame.";
+        public string SettingsDlss5RenoDxGroup { get; set; } = "Enhancement adjustments";
+        public string SettingsDlss5RenoDxNote { get; set; } = "Changes take effect after you turn DLSS 5 off and on again.";
+        public string SettingsDlss5CompareGroup { get; set; } = "Compare";
+        public string SettingsDlss5AdvancedGroup { get; set; } = "Advanced adjustments";
+        public string SettingsDlss5RenoDxReset { get; set; } = "Restore defaults";
+        public string SettingsDlss5RenoDxResetDesc { get; set; } = "Restores only the enhancement settings shown here; other settings stay unchanged.";
+        public string SettingsDlss5NextStart { get; set; } = "Applies next time DLSS 5 is enabled";
+        public string PanelDlss5Apply { get; set; } = "Apply and restart DLSS 5";
+        public string PanelDlss5DragHint { get; set; } = "Drag to move";
+        public string SettingsDlss5NrTone { get; set; } = "Overall tone";
+        public string SettingsDlss5NrToneDesc { get; set; } = "Adjusts the overall tone of the model's result.";
+        public string SettingsDlss5NrStructure { get; set; } = "Structure";
+        public string SettingsDlss5NrStructureDesc { get; set; } = "Adjusts structural changes; the effect is capped when Face mask is on.";
+        public string SettingsDlss5NrDetail { get; set; } = "Detail strength";
+        public string SettingsDlss5NrDetailDesc { get; set; } = "Adjusts how much model detail is kept in the final picture.";
+        public string SettingsDlss5NrColour { get; set; } = "Colour strength";
+        public string SettingsDlss5NrColourDesc { get; set; } = "Adjusts how much model colour is kept in the final picture.";
+        public string SettingsDlss5NrStability { get; set; } = "Detail stability";
+        public string SettingsDlss5NrStabilityDesc { get; set; } = "Controls how steady fine detail stays over time.";
+        public string SettingsDlss5NrStabilityAuto { get; set; } = "Auto";
+        public string SettingsDlss5NrStabilityOff { get; set; } = "Off";
+        public string SettingsDlss5NrStabilityAlways { get; set; } = "Always";
+        public string SettingsDlss5NrPasses { get; set; } = "Passes";
+        public string SettingsDlss5NrPassesDesc { get; set; } = "More passes strengthen the result and use more graphics power.";
+        public string SettingsDlss5NrResolution { get; set; } = "Processing resolution";
+        public string SettingsDlss5NrResolutionDesc { get; set; } = "Lower values process faster with less fine detail.";
     }
 }

@@ -7,13 +7,12 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <!-- The title and description are drawn by the SettingsCard that wraps this
-         control; only the style cards are left. -->
     <Grid
         VerticalAlignment="Center"
         Background="Transparent">
         <ItemsControl
-            x:Name="StyleCards">
+            x:Name="StyleCards"
+            HorizontalContentAlignment="Stretch">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                     <StackPanel Spacing="{StaticResource MpvSpaceM}" />
