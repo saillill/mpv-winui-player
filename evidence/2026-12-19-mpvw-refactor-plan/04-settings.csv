@@ -1,0 +1,718 @@
+﻿稳定键,简中标签（资源）,历史用途或键,当前一级,当前页ID,原分区,目标一级,目标页或组,编辑器,声明类型,源文件,历史mpv名供核对,兼容要求,语言键
+MusicLibraryFolders,音乐库文件夹,Music library folders,音乐,music-library,SectionLibraryFolders,常规,媒体库,CheckList,手写,SettingsPage.Options.PathFolders.cs,,保留原键和值,SettingsMusicLibraryFolders
+VideoLibraryFolders,视频库文件夹,Video library folders,常规,general-application,SectionLibraryFolders,常规,媒体库,CheckList,手写,SettingsPage.Options.PathFolders.cs,,保留原键和值,SettingsVideoLibraryFolders
+CurrentLanguage,界面语言,App language,常规,general-application,SectionProgramLanguageLog,常规,应用,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingLanguages
+ActionUnassociateFiles,取消文件关联,Remove file associations,常规,general-application,SectionProgramAssociations,常规,文件关联,Action,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsUnassociateFiles
+FileAssociationCheckList,关联媒体文件,Associate media files,常规,general-application,SectionProgramAssociations,常规,文件关联,CheckList,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsAssociateFiles
+Mpv_clipboard_backends,剪贴板后端顺序,SchemaLabel_Mpv_clipboard_backends,常规,desktop-system,SectionGenClipboard,常规,系统集成,String,生成,SettingsPage.Options.Gen.cs,clipboard-backends,保留原键和值,SchemaLabel_Mpv_clipboard_backends
+Mpv_clipboard_monitor,监视剪贴板变化,SchemaLabel_Mpv_clipboard_monitor,常规,desktop-system,SectionGenClipboard,常规,系统集成,Boolean,生成,SettingsPage.Options.Gen.cs,clipboard-monitor,保留原键和值,SchemaLabel_Mpv_clipboard_monitor
+Mpv_drag_and_drop,拖放行为,SchemaLabel_Mpv_drag_and_drop,常规,desktop-system,SectionGenGeneralDesktop,常规,系统集成,StringList,生成,SettingsPage.Options.Gen.cs,drag-and-drop,保留原键和值,SchemaLabel_Mpv_drag_and_drop
+Mpv_media_controls,系统媒体控制,SchemaLabel_Mpv_media_controls,常规,desktop-system,SectionGenGeneralDesktop,常规,系统集成,Boolean,生成,SettingsPage.Options.Gen.cs,media-controls,保留原键和值,SchemaLabel_Mpv_media_controls
+Mpv_show_in_taskbar,显示在任务栏,SchemaLabel_Mpv_show_in_taskbar,外观,desktop-window,SectionGenWindowFrame,常规,系统集成,Boolean,生成,SettingsPage.Options.Gen.cs,show-in-taskbar,保留原键和值,SchemaLabel_Mpv_show_in_taskbar
+Mpv_snap_window,贴靠屏幕边缘,SchemaLabel_Mpv_snap_window,常规,desktop-system,SectionGenGeneralDesktop,常规,系统集成,Boolean,生成,SettingsPage.Options.Gen.cs,snap-window,保留原键和值,SchemaLabel_Mpv_snap_window
+Mpv_stop_screensaver,抑制屏幕保护,SchemaLabel_Mpv_stop_screensaver,常规,desktop-system,SectionGenGeneralDesktop,常规,系统集成,StringList,生成,SettingsPage.Options.Gen.cs,stop-screensaver,保留原键和值,SchemaLabel_Mpv_stop_screensaver
+Mpv_taskbar_progress,任务栏进度,SchemaLabel_Mpv_taskbar_progress,常规,desktop-system,SectionGenGeneralDesktop,常规,系统集成,Boolean,生成,SettingsPage.Options.Gen.cs,taskbar-progress,保留原键和值,SchemaLabel_Mpv_taskbar_progress
+EnableDebugLog,调试日志,Debug Log,关于,tools-diagnostics,SectionProgramLanguageLog,常规,诊断与工具,Boolean,手写,SettingsPage.Options.Program.cs,,保留原键和值,DebugLog
+InputIpcServer,mpv IPC 服务,mpv IPC server,关于,tools-config,SectionProgramConfig,常规,诊断与工具,String,手写,SettingsPage.Options.Advanced.cs,input-ipc-server,保留原键和值,SettingsInputIpcServer
+Mpv_msg_level,日志详细程度,SchemaLabel_Mpv_msg_level,常规,desktop-config,SectionGenWindowScripts,常规,诊断与工具,String,生成,SettingsPage.Options.Gen.cs,msg-level,保留原键和值,SchemaLabel_Mpv_msg_level
+TestMpvCommandLog,记录 mpv 命令,Log mpv commands,关于,tools-diagnostics,SectionProgramLanguageLog,常规,诊断与工具,Boolean,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsTestMpvCommandLog
+TestSignal,测试信号,Test signal,常规,general-application,SectionProgramTesting,常规,诊断与工具,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsTestSignal
+ActionExportConfig,导出设置,Export settings,关于,tools-config,SectionProgramConfig,常规,配置与脚本,Action,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsExportConfig
+ActionImportConfig,导入设置,Import settings,关于,tools-config,SectionProgramConfig,常规,配置与脚本,Action,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsImportConfig
+ActionOpenMpvConf,编辑 mpv.conf,Edit mpv.conf,关于,tools-config,SectionProgramConfig,常规,配置与脚本,Action,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsOpenMpvConf
+Mpv_config,读取配置文件,SchemaLabel_Mpv_config,常规,desktop-config,SectionGenConfigProfile,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,config,保留原键和值,SchemaLabel_Mpv_config
+Mpv_idle,无文件时保持运行,SchemaLabel_Mpv_idle,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,StringList,生成,SettingsPage.Options.Gen.cs,idle,保留原键和值,SchemaLabel_Mpv_idle
+Mpv_include,追加配置文件,SchemaLabel_Mpv_include,常规,desktop-config,SectionGenConfigProfile,常规,配置与脚本,String,生成,SettingsPage.Options.Gen.cs,include,保留原键和值,SchemaLabel_Mpv_include
+Mpv_load_auto_profiles,条件配置,SchemaLabel_Mpv_load_auto_profiles,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,StringList,生成,SettingsPage.Options.Gen.cs,load-auto-profiles,保留原键和值,SchemaLabel_Mpv_load_auto_profiles
+Mpv_load_commands,命令输入台,SchemaLabel_Mpv_load_commands,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-commands,保留原键和值,SchemaLabel_Mpv_load_commands
+Mpv_load_console,控制台脚本,SchemaLabel_Mpv_load_console,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-console,保留原键和值,SchemaLabel_Mpv_load_console
+Mpv_load_context_menu,右键菜单脚本,SchemaLabel_Mpv_load_context_menu,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-context-menu,保留原键和值,SchemaLabel_Mpv_load_context_menu
+Mpv_load_positioning,平移缩放键位,SchemaLabel_Mpv_load_positioning,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-positioning,保留原键和值,SchemaLabel_Mpv_load_positioning
+Mpv_load_scripts,自动加载脚本,SchemaLabel_Mpv_load_scripts,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-scripts,保留原键和值,SchemaLabel_Mpv_load_scripts
+Mpv_load_select,列表选择脚本,SchemaLabel_Mpv_load_select,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-select,保留原键和值,SchemaLabel_Mpv_load_select
+Mpv_load_stats_overlay,统计信息叠加层,SchemaLabel_Mpv_load_stats_overlay,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-stats-overlay,保留原键和值,SchemaLabel_Mpv_load_stats_overlay
+Mpv_load_unsafe_playlists,允许不安全的播放列表,SchemaLabel_Mpv_load_unsafe_playlists,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,load-unsafe-playlists,保留原键和值,SchemaLabel_Mpv_load_unsafe_playlists
+Mpv_player_operation_mode,播放器模式,SchemaLabel_Mpv_player_operation_mode,常规,desktop-config,SectionGenConfigProfile,常规,配置与脚本,StringList,生成,SettingsPage.Options.Gen.cs,player-operation-mode,保留原键和值,SchemaLabel_Mpv_player_operation_mode
+Mpv_profile,配置档案,SchemaLabel_Mpv_profile,常规,desktop-config,SectionGenConfigProfile,常规,配置与脚本,String,生成,SettingsPage.Options.Gen.cs,profile,保留原键和值,SchemaLabel_Mpv_profile
+Mpv_reset_on_next_file,换文件时重置的选项,SchemaLabel_Mpv_reset_on_next_file,常规,desktop-config,SectionGenConfigProfile,常规,配置与脚本,String,生成,SettingsPage.Options.Gen.cs,reset-on-next-file,保留原键和值,SchemaLabel_Mpv_reset_on_next_file
+Mpv_script_opts,脚本参数,SchemaLabel_Mpv_script_opts,常规,desktop-config,SectionGenWindowScripts,常规,配置与脚本,String,生成,SettingsPage.Options.Gen.cs,script-opts,保留原键和值,SchemaLabel_Mpv_script_opts
+Mpv_scripts,加载脚本,SchemaLabel_Mpv_scripts,常规,desktop-config,SectionGenGeneralScripting,常规,配置与脚本,String,生成,SettingsPage.Options.Gen.cs,scripts,保留原键和值,SchemaLabel_Mpv_scripts
+Mpv_use_filedir_conf,读取同目录配置,SchemaLabel_Mpv_use_filedir_conf,常规,desktop-config,SectionGenConfigProfile,常规,配置与脚本,Boolean,生成,SettingsPage.Options.Gen.cs,use-filedir-conf,保留原键和值,SchemaLabel_Mpv_use_filedir_conf
+AccentColor,调色板,Color palette,外观,appearance,SectionPlayerAppearance,外观,主题与界面,Color,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsAccentColor
+AccentColorMode,强调色,Accent color,外观,appearance,SectionPlayerAppearance,外观,主题与界面,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsAccentColorMode
+BackdropType,背景,Backdrop,外观,appearance,SectionPlayerAppearance,外观,主题与界面,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,Backdrop
+Mpv_backdrop_type,窗口背景材质,SchemaLabel_Mpv_backdrop_type,外观,appearance,SectionGenGeneralDesktop,外观,主题与界面,StringList,生成,SettingsPage.Options.Gen.cs,backdrop-type,保留原键和值,SchemaLabel_Mpv_backdrop_type
+Mpv_force_rgba_osd_rendering,强制 RGBA 渲染 OSD,SchemaLabel_Mpv_force_rgba_osd_rendering,外观,appearance,SectionGenPlayerWindow,外观,主题与界面,Boolean,生成,SettingsPage.Options.Gen.cs,force-rgba-osd-rendering,保留原键和值,SchemaLabel_Mpv_force_rgba_osd_rendering
+Mpv_osc,屏幕播放控制条,SchemaLabel_Mpv_osc,外观,appearance,SectionGenGeneralDesktop,外观,主题与界面,Boolean,生成,SettingsPage.Options.Gen.cs,osc,保留原键和值,SchemaLabel_Mpv_osc
+ThemeType,主题,Theme,外观,appearance,SectionPlayerAppearance,外观,主题与界面,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,AppSettingTheme
+UiFont,界面字体,UI font,外观,appearance,SectionPlayerAppearance,外观,主题与界面,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsUiFont
+CursorAutohideFsOnly,仅全屏时隐藏鼠标,Only in fullscreen,外观,desktop-window,SectionWindowBehavior,外观,全屏与画中画,Boolean,手写,SettingsPage.Options.Program.cs,cursor-autohide-fs-only,保留原键和值,SettingsCursorAutohideFsOnly
+Mpv_fs_screen,全屏所在显示器,SchemaLabel_Mpv_fs_screen,外观,desktop-window,SectionGenWindowFrame,外观,全屏与画中画,StringList,生成,SettingsPage.Options.Gen.cs,fs-screen,保留原键和值,SchemaLabel_Mpv_fs_screen
+Mpv_fs_screen_name,按名称指定全屏显示器,SchemaLabel_Mpv_fs_screen_name,外观,desktop-window,SectionGenWindowFrame,外观,全屏与画中画,String,生成,SettingsPage.Options.Gen.cs,fs-screen-name,保留原键和值,SchemaLabel_Mpv_fs_screen_name
+StartFullscreen,启动时进入全屏,Start in fullscreen,外观,desktop-window,SectionWindow,外观,全屏与画中画,Boolean,手写,SettingsPage.Options.Playback.cs,fullscreen,保留原键和值,SettingsStartFullscreen
+WindowPiP,画中画（迷你播放器）,Picture-in-picture (mini player),外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiP
+WindowPiPAnchor,迷你播放器默认位置,Mini player default position,外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,StringList,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiPAnchor
+WindowPiPAspectRatioLock,锁定迷你播放器宽高比,Lock mini player aspect ratio,外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiPAspectRatioLock
+WindowPiPOpacity,迷你播放器不透明度,Mini player opacity,外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,Double,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiPOpacity
+WindowPiPShowControls,迷你播放器控制条,Mini-player control bar,外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiPControls
+WindowPiPShowTopButtons,顶部悬浮按钮,Top overlay buttons,外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiPTopButtons
+WindowPiPSize,迷你播放器大小,Mini player size,外观,desktop-pip,SectionWindowPiP,外观,全屏与画中画,StringList,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsPiPSize
+MetadataOsdAutohideForAudio,音频元数据 OSD 自动隐藏,Auto-hide metadata OSD for audio,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdAutohideForAudio
+MetadataOsdAutohideForAudioWithAlbumArt,专辑封面音频元数据 OSD 自动隐藏,Auto-hide metadata OSD for album art audio,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdAutohideForAudioWithAlbumArt
+MetadataOsdAutohideStatusTimeout,元数据状态 OSD 自动隐藏（秒）,Metadata status OSD auto-hide (s),快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdAutohideStatusTimeout
+MetadataOsdAutohideTimeout,元数据 OSD 自动隐藏（秒）,Metadata OSD auto-hide (s),快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdAutohideTimeout
+MetadataOsdEnableForAudio,音频显示元数据 OSD,Show metadata OSD for audio,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdEnableForAudio
+MetadataOsdEnableForAudioWithAlbumArt,专辑封面音频显示元数据 OSD,Show metadata OSD for album art audio,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdEnableForAudioWithAlbumArt
+MetadataOsdEnableForImage,图片文件显示元数据 OSD,Metadata OSD for images,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdEnableForImage
+MetadataOsdEnableForVideo,视频文件显示元数据 OSD,Metadata OSD for video,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdEnableForVideo
+MetadataOsdEnabled,启用元数据 OSD,Enable metadata OSD,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdEnabled
+MetadataOsdMessageMaxLength,元数据 OSD 消息长度,Metadata OSD message length,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdMessageMaxLength
+MetadataOsdShowAlbumTrack,元数据 OSD 显示专辑音轨号,Metadata OSD album track number,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdShowAlbumTrack
+MetadataOsdShowChapter,元数据 OSD 章节号,Metadata OSD chapter number,快捷键与操作,osd-metadata,SectionOsdMetadata,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsMetadataOsdShowChapter
+Mpv_osd_bar,进度条,SchemaLabel_Mpv_osd_bar,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Boolean,生成,SettingsPage.Options.Gen.cs,osd-bar,保留原键和值,SchemaLabel_Mpv_osd_bar
+Mpv_osd_bar_align_x,进度条水平位置,SchemaLabel_Mpv_osd_bar_align_x,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Double,生成,SettingsPage.Options.Gen.cs,osd-bar-align-x,保留原键和值,SchemaLabel_Mpv_osd_bar_align_x
+Mpv_osd_bar_align_y,进度条垂直位置,SchemaLabel_Mpv_osd_bar_align_y,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Double,生成,SettingsPage.Options.Gen.cs,osd-bar-align-y,保留原键和值,SchemaLabel_Mpv_osd_bar_align_y
+Mpv_osd_bar_marker_min_size,位置标记最小尺寸,SchemaLabel_Mpv_osd_bar_marker_min_size,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Double,生成,SettingsPage.Options.Gen.cs,osd-bar-marker-min-size,保留原键和值,SchemaLabel_Mpv_osd_bar_marker_min_size
+Mpv_osd_bar_marker_scale,位置标记缩放倍率,SchemaLabel_Mpv_osd_bar_marker_scale,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Double,生成,SettingsPage.Options.Gen.cs,osd-bar-marker-scale,保留原键和值,SchemaLabel_Mpv_osd_bar_marker_scale
+Mpv_osd_bar_marker_style,位置标记样式,SchemaLabel_Mpv_osd_bar_marker_style,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,StringList,生成,SettingsPage.Options.Gen.cs,osd-bar-marker-style,保留原键和值,SchemaLabel_Mpv_osd_bar_marker_style
+Mpv_osd_bar_outline_size,进度条粗细,SchemaLabel_Mpv_osd_bar_outline_size,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Double,生成,SettingsPage.Options.Gen.cs,osd-bar-outline-size,保留原键和值,SchemaLabel_Mpv_osd_bar_outline_size
+Mpv_osd_bitmap_max_size,OSD 位图缓存上限,SchemaLabel_Mpv_osd_bitmap_max_size,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Integer,生成,SettingsPage.Options.Gen.cs,osd-bitmap-max-size,保留原键和值,SchemaLabel_Mpv_osd_bitmap_max_size
+Mpv_osd_border_style,OSD 文字边框样式,SchemaLabel_Mpv_osd_border_style,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,StringList,生成,SettingsPage.Options.Gen.cs,osd-border-style,保留原键和值,SchemaLabel_Mpv_osd_border_style
+Mpv_osd_glyph_limit,OSD 字形缓存上限,SchemaLabel_Mpv_osd_glyph_limit,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Integer,生成,SettingsPage.Options.Gen.cs,osd-glyph-limit,保留原键和值,SchemaLabel_Mpv_osd_glyph_limit
+Mpv_osd_msg1,一级 OSD 文本,SchemaLabel_Mpv_osd_msg1,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,String,生成,SettingsPage.Options.Gen.cs,osd-msg1,保留原键和值,SchemaLabel_Mpv_osd_msg1
+Mpv_osd_msg2,二级 OSD 文本,SchemaLabel_Mpv_osd_msg2,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,String,生成,SettingsPage.Options.Gen.cs,osd-msg2,保留原键和值,SchemaLabel_Mpv_osd_msg2
+Mpv_osd_msg3,三级 OSD 文本,SchemaLabel_Mpv_osd_msg3,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,String,生成,SettingsPage.Options.Gen.cs,osd-msg3,保留原键和值,SchemaLabel_Mpv_osd_msg3
+Mpv_osd_playlist_entry,播放列表条目显示内容,SchemaLabel_Mpv_osd_playlist_entry,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,StringList,生成,SettingsPage.Options.Gen.cs,osd-playlist-entry,保留原键和值,SchemaLabel_Mpv_osd_playlist_entry
+Mpv_osd_prune_delay,OSD 事件清理延迟,SchemaLabel_Mpv_osd_prune_delay,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,Double,生成,SettingsPage.Options.Gen.cs,osd-prune-delay,保留原键和值,SchemaLabel_Mpv_osd_prune_delay
+Mpv_osd_status_msg,自定义状态文字,SchemaLabel_Mpv_osd_status_msg,快捷键与操作,osd-options,SectionGenOsd,外观,屏幕显示,String,生成,SettingsPage.Options.Gen.cs,osd-status-msg,保留原键和值,SchemaLabel_Mpv_osd_status_msg
+OsdAlignX,OSD 水平对齐,OSD horizontal alignment,快捷键与操作,osd-position,SectionOsdPosition,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-align-x,保留原键和值,SettingsOsdAlignX
+OsdAlignY,OSD 垂直对齐,OSD vertical alignment,快捷键与操作,osd-position,SectionOsdPosition,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-align-y,保留原键和值,SettingsOsdAlignY
+OsdBackColor,OSD 背景色,OSD background,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Color,手写,SettingsPage.Options.Advanced.cs,osd-back-color,保留原键和值,SettingsOsdBackColor
+OsdBarHeight,OSD 进度条高度,OSD progress bar height,快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Double,手写,SettingsPage.Options.Advanced.cs,osd-bar-h,保留原键和值,SettingsOsdBarHeight
+OsdBarWidth,OSD 进度条宽度（%）,OSD progress bar width (%),快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-bar-w,保留原键和值,SettingsOsdBarWidth
+OsdBlur,OSD 模糊,OSD blur,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Double,手写,SettingsPage.Options.Advanced.cs,osd-blur,保留原键和值,SettingsOsdBlur
+OsdBold,OSD 粗体,Bold OSD,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,osd-bold,保留原键和值,SettingsOsdBold
+OsdColor,OSD 文字颜色,OSD text color,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Color,手写,SettingsPage.Options.Advanced.cs,osd-color,保留原键和值,SettingsOsdColor
+OsdDuration,OSD 显示时长（毫秒）,OSD duration (ms),快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-duration,保留原键和值,SettingsOsdDuration
+OsdFont,OSD 字体,OSD font,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-font,保留原键和值,SettingsOsdFont
+OsdFontProvider,OSD 字体后端,Font provider,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-font-provider,保留原键和值,SettingsOsdFontProvider
+OsdFontSize,OSD 字号,OSD font size,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-font-size,保留原键和值,SettingsOsdFontSize
+OsdFontsDir,OSD 额外字体目录,Extra font folder,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,String,手写,SettingsPage.Options.Advanced.cs,osd-fonts-dir,保留原键和值,SettingsOsdFontsDir
+OsdFractions,OSD 小数时间戳,OSD fractional timestamps,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,osd-fractions,保留原键和值,SettingsOsdFractions
+OsdItalic,OSD 斜体,Italic OSD,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,osd-italic,保留原键和值,SettingsOsdItalic
+OsdJustify,OSD 对齐方式,OSD alignment,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-justify,保留原键和值,SettingsOsdJustify
+OsdLevel,OSD 信息量,OSD verbosity,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-level,保留原键和值,SettingsOsdLevel
+OsdMarginX,OSD 水平边距,OSD horizontal margin,快捷键与操作,osd-position,SectionOsdPosition,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-margin-x,保留原键和值,SettingsOsdMarginX
+OsdMarginY,OSD 垂直边距,OSD vertical margin,快捷键与操作,osd-position,SectionOsdPosition,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-margin-y,保留原键和值,SettingsOsdMarginY
+OsdMarginYOffset,OSD 垂直偏移,OSD vertical offset,快捷键与操作,osd-position,SectionOsdPosition,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-margin-y-offset,保留原键和值,SettingsOsdMarginYOffset
+OsdOnSeek,跳转时 OSD 显示,OSD on seek,快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-on-seek,保留原键和值,SettingsOsdOnSeek
+OsdOutlineColor,OSD 描边颜色,OSD outline color,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Color,手写,SettingsPage.Options.Advanced.cs,osd-outline-color,保留原键和值,SettingsOsdOutlineColor
+OsdOutlineSize,OSD 描边大小,OSD outline size,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Double,手写,SettingsPage.Options.Advanced.cs,osd-outline-size,保留原键和值,SettingsOsdOutlineSize
+OsdPlayingMsg,播放开始时的 OSD 消息,Message at playback start,快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,String,手写,SettingsPage.Options.Advanced.cs,osd-playing-msg,保留原键和值,SettingsOsdPlayingMsg
+OsdPlayingMsgDuration,播放消息显示时长（毫秒）,Playback message duration (ms),快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Integer,手写,SettingsPage.Options.Advanced.cs,osd-playing-msg-duration,保留原键和值,SettingsOsdPlayingMsgDuration
+OsdScale,OSD 缩放倍数,OSD scale,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,Double,手写,SettingsPage.Options.Advanced.cs,osd-scale,保留原键和值,SettingsOsdScale
+OsdScaleByWindow,OSD 随窗口缩放,Scale OSD with the window,快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,osd-scale-by-window,保留原键和值,SettingsOsdScaleByWindow
+OsdSelectedColor,OSD 选中项颜色,OSD selection colour,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Color,手写,SettingsPage.Options.Advanced.cs,osd-selected-color,保留原键和值,SettingsOsdSelectedColor
+OsdSelectedOutlineColor,OSD 选中项描边色,Selection outline colour,快捷键与操作,osd-appearance,SectionOsdAppearance,外观,屏幕显示,Color,手写,SettingsPage.Options.Advanced.cs,osd-selected-outline-color,保留原键和值,SettingsOsdSelectedOutlineColor
+OsdShadowOffset,OSD 阴影偏移,OSD shadow offset,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,Double,手写,SettingsPage.Options.Advanced.cs,osd-shadow-offset,保留原键和值,SettingsOsdShadowOffset
+OsdShaper,OSD 字形整形,OSD glyph shaping,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,StringList,手写,SettingsPage.Options.Advanced.cs,osd-shaper,保留原键和值,SettingsOsdShaper
+OsdSpacing,OSD 字距,OSD letter spacing,快捷键与操作,osd-text,SectionOsdText,外观,屏幕显示,Double,手写,SettingsPage.Options.Advanced.cs,osd-spacing,保留原键和值,SettingsOsdSpacing
+ShowOsdPlayingMsg,启动时显示 OSD 消息,Show playback-start OSD message,快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsShowOsdPlayingMsg
+TestOsdMessage,发送测试 OSD 消息,Send test OSD message,快捷键与操作,osd-behavior,SectionOsdBehavior,外观,屏幕显示,Action,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsTestOsdMessage
+ControlBarLayout,状态栏排版,Control bar layout,外观,appearance,SectionPlayerAppearance,外观,播放控制栏,Layout,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsControlBarLayout
+PlayerStyle,状态栏皮肤,Control bar skin,外观,appearance,SectionPlayerAppearance,外观,播放控制栏,StringList,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsPlayerStyle
+AlwaysOnTop,窗口置顶,Always on top,外观,desktop-window,SectionWindow,外观,播放窗口,Boolean,手写,SettingsPage.Options.Program.cs,ontop,保留原键和值,SettingsAlwaysOnTop
+AutoWindowResize,自动适配窗口大小,Auto-fit window to video,外观,desktop-window,SectionWindow,外观,播放窗口,Boolean,手写,SettingsPage.Options.Playback.cs,auto-window-resize,保留原键和值,SettingsAutoWindowResize
+CursorAutohide,自动隐藏鼠标,Hide the pointer,外观,desktop-window,SectionWindowBehavior,外观,播放窗口,StringList,手写,SettingsPage.Options.Program.cs,cursor-autohide,保留原键和值,SettingsCursorAutohide
+Mpv_autofit,初始窗口尺寸上限,SchemaLabel_Mpv_autofit,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,String,生成,SettingsPage.Options.Gen.cs,autofit,保留原键和值,SchemaLabel_Mpv_autofit
+Mpv_autofit_larger,窗口最大尺寸,SchemaLabel_Mpv_autofit_larger,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,String,生成,SettingsPage.Options.Gen.cs,autofit-larger,保留原键和值,SchemaLabel_Mpv_autofit_larger
+Mpv_autofit_smaller,窗口最小尺寸,SchemaLabel_Mpv_autofit_smaller,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,String,生成,SettingsPage.Options.Gen.cs,autofit-smaller,保留原键和值,SchemaLabel_Mpv_autofit_smaller
+Mpv_border_background,黑边区域背景,SchemaLabel_Mpv_border_background,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,StringList,生成,SettingsPage.Options.Gen.cs,border-background,保留原键和值,SchemaLabel_Mpv_border_background
+Mpv_force_window,无画面也开窗口,SchemaLabel_Mpv_force_window,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,StringList,生成,SettingsPage.Options.Gen.cs,force-window,保留原键和值,SchemaLabel_Mpv_force_window
+Mpv_force_window_position,自动缩放后归位,SchemaLabel_Mpv_force_window_position,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,Boolean,生成,SettingsPage.Options.Gen.cs,force-window-position,保留原键和值,SchemaLabel_Mpv_force_window_position
+Mpv_geometry,窗口位置与尺寸,SchemaLabel_Mpv_geometry,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,String,生成,SettingsPage.Options.Gen.cs,geometry,保留原键和值,SchemaLabel_Mpv_geometry
+Mpv_hidpi_window_scale,按系统缩放倍率调整窗口,SchemaLabel_Mpv_hidpi_window_scale,外观,desktop-window,SectionGenGeneralDesktop,外观,播放窗口,Boolean,生成,SettingsPage.Options.Gen.cs,hidpi-window-scale,保留原键和值,SchemaLabel_Mpv_hidpi_window_scale
+Mpv_title,窗口标题,SchemaLabel_Mpv_title,外观,desktop-window,SectionGenGeneralDesktop,外观,播放窗口,String,生成,SettingsPage.Options.Gen.cs,title,保留原键和值,SchemaLabel_Mpv_title
+Mpv_window_affinity,窗口捕获亲和性,SchemaLabel_Mpv_window_affinity,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,StringList,生成,SettingsPage.Options.Gen.cs,window-affinity,保留原键和值,SchemaLabel_Mpv_window_affinity
+Mpv_window_corners,窗口圆角,SchemaLabel_Mpv_window_corners,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,StringList,生成,SettingsPage.Options.Gen.cs,window-corners,保留原键和值,SchemaLabel_Mpv_window_corners
+Mpv_window_dragging,按住画面拖动窗口,SchemaLabel_Mpv_window_dragging,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,Boolean,生成,SettingsPage.Options.Gen.cs,window-dragging,保留原键和值,SchemaLabel_Mpv_window_dragging
+Mpv_window_maximized,最大化窗口,SchemaLabel_Mpv_window_maximized,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,Boolean,生成,SettingsPage.Options.Gen.cs,window-maximized,保留原键和值,SchemaLabel_Mpv_window_maximized
+Mpv_window_minimized,最小化窗口,SchemaLabel_Mpv_window_minimized,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,Boolean,生成,SettingsPage.Options.Gen.cs,window-minimized,保留原键和值,SchemaLabel_Mpv_window_minimized
+Mpv_window_scale,窗口缩放倍率,SchemaLabel_Mpv_window_scale,外观,desktop-window,SectionGenWindowFrame,外观,播放窗口,Double,生成,SettingsPage.Options.Gen.cs,window-scale,保留原键和值,SchemaLabel_Mpv_window_scale
+TitleBar,显示标题栏,Title bar,外观,desktop-window,SectionWindowBehavior,外观,播放窗口,StringList,手写,SettingsPage.Options.Program.cs,title-bar,保留原键和值,SettingsTitleBar
+WindowAspectRatioLock,固定长宽比（跟随视频）,Lock aspect ratio to the video,外观,desktop-window,SectionWindow,外观,播放窗口,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsWindowAspectRatioLock
+WindowBorder,显示窗口边框,Window border,外观,desktop-window,SectionWindowBehavior,外观,播放窗口,Boolean,手写,SettingsPage.Options.Program.cs,border,保留原键和值,SettingsWindowBorder
+WindowRememberSize,记忆窗口大小与位置,Remember window size and position,外观,desktop-window,SectionWindow,外观,播放窗口,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsRememberWindowSize
+WindowStartMaximized,启动时最大化,Start maximized,外观,desktop-window,SectionWindow,外观,播放窗口,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsStartMaximized
+WindowTitle,自定义窗口标题,Custom window title,外观,desktop-window,SectionWindow,外观,播放窗口,String,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsWindowTitle
+Mpv_ignore_path_in_watch_later_config,续播记录忽略路径,SchemaLabel_Mpv_ignore_path_in_watch_later_config,播放,desktop-playback,SectionGenHistory,播放,播放历史,Boolean,生成,SettingsPage.Options.Gen.cs,ignore-path-in-watch-later-config,保留原键和值,SchemaLabel_Mpv_ignore_path_in_watch_later_config
+Mpv_resume_playback_check_mtime,续播前核对文件,SchemaLabel_Mpv_resume_playback_check_mtime,播放,desktop-playback,SectionGenHistory,播放,播放历史,Boolean,生成,SettingsPage.Options.Gen.cs,resume-playback-check-mtime,保留原键和值,SchemaLabel_Mpv_resume_playback_check_mtime
+Mpv_save_watch_history,记录观看历史,SchemaLabel_Mpv_save_watch_history,播放,desktop-playback,SectionGenHistory,播放,播放历史,Boolean,生成,SettingsPage.Options.Gen.cs,save-watch-history,保留原键和值,SchemaLabel_Mpv_save_watch_history
+Mpv_watch_history_path,观看历史路径,SchemaLabel_Mpv_watch_history_path,播放,desktop-playback,SectionGenHistory,播放,播放历史,String,生成,SettingsPage.Options.Gen.cs,watch-history-path,保留原键和值,SchemaLabel_Mpv_watch_history_path
+Mpv_write_filename_in_watch_later_config,续播记录标注源文件,SchemaLabel_Mpv_write_filename_in_watch_later_config,播放,desktop-playback,SectionGenHistory,播放,播放历史,Boolean,生成,SettingsPage.Options.Gen.cs,write-filename-in-watch-later-config,保留原键和值,SchemaLabel_Mpv_write_filename_in_watch_later_config
+ResumePlayback,恢复播放进度,Resume playback position,播放,playback-controls,SectionPlayback,播放,播放历史,Boolean,手写,SettingsPage.Options.Playback.cs,resume-playback,保留原键和值,SettingsResumePlayback
+SavePositionOnQuit,记忆播放进度,Save playback position,播放,playback-controls,SectionPlayback,播放,播放历史,Boolean,手写,SettingsPage.Options.Playback.cs,save-position-on-quit,保留原键和值,SettingsSavePositionOnQuit
+WatchLaterDir,稍后观看数据目录,Watch-later folder,播放,playback-storage,SectionWatchLaterStorage,播放,播放历史,String,手写,SettingsPage.Options.PathFolders.cs,watch-later-dir,保留原键和值,SettingsWatchLaterDir
+WatchLaterOptions,稍后观看保存的属性,Watch-later saved properties,播放,playback-storage,SectionWatchLaterStorage,播放,播放历史,MultiList,手写,SettingsPage.Options.Playback.cs,watch-later-options,保留原键和值,SettingsWatchLaterOptions
+AbLoopA,A-B 循环起点（秒）,A-B repeat start (s),播放,playback-controls,SectionPlayback,播放,播放行为,Double,手写,SettingsPage.Options.Playback.cs,ab-loop-a,保留原键和值,SettingsAbLoopA
+AbLoopB,A-B 循环终点（秒）,A-B repeat end (s),播放,playback-controls,SectionPlayback,播放,播放行为,Double,手写,SettingsPage.Options.Playback.cs,ab-loop-b,保留原键和值,SettingsAbLoopB
+AbLoopCount,A-B 重复次数,A-B repeat count,播放,playback-controls,SectionPlayback,播放,播放行为,Integer,手写,SettingsPage.Options.Playback.cs,ab-loop-count,保留原键和值,SettingsAbLoopCount
+AudioReversalBuffer,音频倒放缓冲（字节）,Audio reversal buffer (bytes),播放,playback-reverse,SectionReversePlayback,播放,播放行为,Integer,手写,SettingsPage.Options.Advanced.cs,audio-reversal-buffer,保留原键和值,SettingsAudioReversalBuffer
+KeepOpen,播放结束时的行为,Playback end behavior,播放,playback-controls,SectionWindow,播放,播放行为,StringList,手写,SettingsPage.Options.Playback.cs,keep-open,保留原键和值,SettingsKeepOpen
+LoopFile,循环当前文件,Loop current file,播放,playback-controls,SectionPlayback,播放,播放行为,Boolean,手写,SettingsPage.Options.Playback.cs,loop-file,保留原键和值,SettingsLoopFile
+Mpv_force_render,始终渲染画面,SchemaLabel_Mpv_force_render,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,Boolean,生成,SettingsPage.Options.Gen.cs,force-render,保留原键和值,SchemaLabel_Mpv_force_render
+Mpv_frames,限制帧数,SchemaLabel_Mpv_frames,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,StringList,生成,SettingsPage.Options.Gen.cs,frames,保留原键和值,SchemaLabel_Mpv_frames
+Mpv_hr_seek_demuxer_offset,精确定位补偿,SchemaLabel_Mpv_hr_seek_demuxer_offset,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,Double,生成,SettingsPage.Options.Gen.cs,hr-seek-demuxer-offset,保留原键和值,SchemaLabel_Mpv_hr_seek_demuxer_offset
+Mpv_keep_open_pause,播完暂停,SchemaLabel_Mpv_keep_open_pause,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,Boolean,生成,SettingsPage.Options.Gen.cs,keep-open-pause,保留原键和值,SchemaLabel_Mpv_keep_open_pause
+Mpv_pause,启动时暂停,SchemaLabel_Mpv_pause,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,Boolean,生成,SettingsPage.Options.Gen.cs,pause,保留原键和值,SchemaLabel_Mpv_pause
+Mpv_play_direction,播放方向,SchemaLabel_Mpv_play_direction,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,StringList,生成,SettingsPage.Options.Gen.cs,play-direction,保留原键和值,SchemaLabel_Mpv_play_direction
+Mpv_priority,进程优先级,SchemaLabel_Mpv_priority,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,StringList,生成,SettingsPage.Options.Gen.cs,priority,保留原键和值,SchemaLabel_Mpv_priority
+Mpv_rebase_start_time,起始时间归零,SchemaLabel_Mpv_rebase_start_time,播放,desktop-playback,SectionGenHistory,播放,播放行为,Boolean,生成,SettingsPage.Options.Gen.cs,rebase-start-time,保留原键和值,SchemaLabel_Mpv_rebase_start_time
+Mpv_sstep,逐段步进,SchemaLabel_Mpv_sstep,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,Double,生成,SettingsPage.Options.Gen.cs,sstep,保留原键和值,SchemaLabel_Mpv_sstep
+Mpv_stop_playback_on_init_failure,某路初始化失败即停止,SchemaLabel_Mpv_stop_playback_on_init_failure,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放行为,Boolean,生成,SettingsPage.Options.Gen.cs,stop-playback-on-init-failure,保留原键和值,SchemaLabel_Mpv_stop_playback_on_init_failure
+Speed,默认速度,Default speed,播放,playback-controls,SectionPlayback,播放,播放行为,Double,手写,SettingsPage.Options.Playback.cs,speed,保留原键和值,SettingsSpeed
+VideoReversalBuffer,视频倒放缓冲（字节）,Video reversal buffer (bytes),播放,playback-reverse,SectionReversePlayback,播放,播放行为,Integer,手写,SettingsPage.Options.Advanced.cs,video-reversal-buffer,保留原键和值,SettingsVideoReversalBuffer
+AutoCreatePlaylist,打开文件时自动加入播放列表,Auto-add files to playlist,播放,playback-playlist,SectionDemuxerPlaylist,播放,播放队列,StringList,手写,SettingsPage.Options.Playback.cs,autocreate-playlist,保留原键和值,SettingsAutoCreatePlaylist
+DirectoryFilterTypes,播放列表文件类型,Playlist file types,播放,playback-playlist,SectionDemuxerPlaylist,播放,播放队列,CheckList,手写,SettingsPage.Options.Playback.cs,directory-filter-types,保留原键和值,SettingsDirectoryFilterTypes
+DirectoryMode,文件夹打开方式,Folder open mode,播放,playback-playlist,SectionDemuxerPlaylist,播放,播放队列,StringList,手写,SettingsPage.Options.Playback.cs,directory-mode,保留原键和值,SettingsDirectoryMode
+ImageDisplayDuration,图片显示时长（秒）,Image display duration (seconds),播放,playback-playlist,SectionDemuxerPlaylist,播放,播放队列,Double,手写,SettingsPage.Options.Playback.cs,image-display-duration,保留原键和值,SettingsImageDisplayDuration
+ImageExts,图片扩展名,Image extensions,播放,playback-playlist,SectionDemuxerPlaylist,播放,播放队列,CheckList,手写,SettingsPage.Options.Playback.cs,image-exts,保留原键和值,SettingsImageExts
+LoopPlaylist,循环播放列表,Loop playlist,播放,playback-controls,SectionPlayback,播放,播放队列,StringList,手写,SettingsPage.Options.Playback.cs,loop-playlist,保留原键和值,SettingsLoopPlaylist
+Mpv_playlist_exts,播放列表扩展名,SchemaLabel_Mpv_playlist_exts,播放,desktop-media,SectionGenWindowMedia,播放,播放队列,String,生成,SettingsPage.Options.Gen.cs,playlist-exts,保留原键和值,SchemaLabel_Mpv_playlist_exts
+Mpv_playlist_inherit_options,播放列表选项继承,SchemaLabel_Mpv_playlist_inherit_options,播放,desktop-media,SectionGenWindowMedia,播放,播放队列,StringList,生成,SettingsPage.Options.Gen.cs,playlist-inherit-options,保留原键和值,SchemaLabel_Mpv_playlist_inherit_options
+Mpv_playlist_start,起始播放列表条目,SchemaLabel_Mpv_playlist_start,播放,desktop-media,SectionGenWindowMedia,播放,播放队列,StringList,生成,SettingsPage.Options.Gen.cs,playlist-start,保留原键和值,SchemaLabel_Mpv_playlist_start
+Mpv_shuffle,乱序播放,SchemaLabel_Mpv_shuffle,播放,desktop-playback,SectionGenPlaybackBehavior,播放,播放队列,Boolean,生成,SettingsPage.Options.Gen.cs,shuffle,保留原键和值,SchemaLabel_Mpv_shuffle
+VideoExts,视频扩展名,Video extensions,播放,playback-playlist,SectionDemuxerPlaylist,播放,播放队列,CheckList,手写,SettingsPage.Options.Playback.cs,video-exts,保留原键和值,SettingsVideoExts
+Mpv_archive_exts,压缩包扩展名,SchemaLabel_Mpv_archive_exts,播放,desktop-media,SectionGenAutoload,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,archive-exts,保留原键和值,SchemaLabel_Mpv_archive_exts
+Mpv_autoload_files,自动加载同名附属文件,SchemaLabel_Mpv_autoload_files,播放,desktop-media,SectionGenAutoload,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,autoload-files,保留原键和值,SchemaLabel_Mpv_autoload_files
+Mpv_bluray_angle,蓝光视角,SchemaLabel_Mpv_bluray_angle,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,Integer,生成,SettingsPage.Options.Gen.cs,bluray-angle,保留原键和值,SchemaLabel_Mpv_bluray_angle
+Mpv_bluray_device,蓝光碟路径,SchemaLabel_Mpv_bluray_device,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,bluray-device,保留原键和值,SchemaLabel_Mpv_bluray_device
+Mpv_chapter_merge_threshold,章节合并阈值,SchemaLabel_Mpv_chapter_merge_threshold,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,Integer,生成,SettingsPage.Options.Gen.cs,chapter-merge-threshold,保留原键和值,SchemaLabel_Mpv_chapter_merge_threshold
+Mpv_chapter_seek_threshold,上一章判定距离,SchemaLabel_Mpv_chapter_seek_threshold,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,Double,生成,SettingsPage.Options.Gen.cs,chapter-seek-threshold,保留原键和值,SchemaLabel_Mpv_chapter_seek_threshold
+Mpv_chapters_file,外部章节文件,SchemaLabel_Mpv_chapters_file,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,chapters-file,保留原键和值,SchemaLabel_Mpv_chapters_file
+Mpv_dvd_angle,DVD 视角,SchemaLabel_Mpv_dvd_angle,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,Integer,生成,SettingsPage.Options.Gen.cs,dvd-angle,保留原键和值,SchemaLabel_Mpv_dvd_angle
+Mpv_dvd_device,DVD 设备或镜像,SchemaLabel_Mpv_dvd_device,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,dvd-device,保留原键和值,SchemaLabel_Mpv_dvd_device
+Mpv_dvd_speed,DVD 读取速度,SchemaLabel_Mpv_dvd_speed,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,Integer,生成,SettingsPage.Options.Gen.cs,dvd-speed,保留原键和值,SchemaLabel_Mpv_dvd_speed
+Mpv_edition,Matroska 版本集,SchemaLabel_Mpv_edition,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,StringList,生成,SettingsPage.Options.Gen.cs,edition,保留原键和值,SchemaLabel_Mpv_edition
+Mpv_end,到指定时间停止,SchemaLabel_Mpv_end,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,end,保留原键和值,SchemaLabel_Mpv_end
+Mpv_external_files,合并另一文件的所有轨道,SchemaLabel_Mpv_external_files,播放,desktop-media,SectionGenAutoload,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,external-files,保留原键和值,SchemaLabel_Mpv_external_files
+Mpv_flatten_editions,合并版本集,SchemaLabel_Mpv_flatten_editions,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,flatten-editions,保留原键和值,SchemaLabel_Mpv_flatten_editions
+Mpv_force_media_title,强制媒体标题,SchemaLabel_Mpv_force_media_title,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,force-media-title,保留原键和值,SchemaLabel_Mpv_force_media_title
+Mpv_force_seekable,强制允许跳转,SchemaLabel_Mpv_force_seekable,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,force-seekable,保留原键和值,SchemaLabel_Mpv_force_seekable
+Mpv_index,跳转索引,SchemaLabel_Mpv_index,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,StringList,生成,SettingsPage.Options.Gen.cs,index,保留原键和值,SchemaLabel_Mpv_index
+Mpv_length,播放指定时长后停止,SchemaLabel_Mpv_length,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,length,保留原键和值,SchemaLabel_Mpv_length
+Mpv_merge_files,合并输入文件,SchemaLabel_Mpv_merge_files,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,merge-files,保留原键和值,SchemaLabel_Mpv_merge_files
+Mpv_ordered_chapters,有序章节,SchemaLabel_Mpv_ordered_chapters,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,ordered-chapters,保留原键和值,SchemaLabel_Mpv_ordered_chapters
+Mpv_ordered_chapters_files,有序章节引用列表,SchemaLabel_Mpv_ordered_chapters_files,播放,desktop-media,SectionGenGeneralChapters,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,ordered-chapters-files,保留原键和值,SchemaLabel_Mpv_ordered_chapters_files
+Mpv_rar_list_all_volumes,列出全部 RAR 分卷,SchemaLabel_Mpv_rar_list_all_volumes,播放,desktop-media,SectionGenGeneralRendering,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,rar-list-all-volumes,保留原键和值,SchemaLabel_Mpv_rar_list_all_volumes
+Mpv_start,起始播放位置,SchemaLabel_Mpv_start,播放,desktop-media,SectionGenWindowMedia,播放,章节与媒体,String,生成,SettingsPage.Options.Gen.cs,start,保留原键和值,SchemaLabel_Mpv_start
+Mpv_untimed,不限速输出,SchemaLabel_Mpv_untimed,播放,desktop-media,SectionGenAutoload,播放,章节与媒体,Boolean,生成,SettingsPage.Options.Gen.cs,untimed,保留原键和值,SchemaLabel_Mpv_untimed
+EnableVideoPreview,视频预览缩略图,Video preview thumbnails,播放,playback-preview,SectionPlaybackSeekPreview,播放,缩略图,Boolean,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsVideoPreview
+ThumbnailPreviewWidth,预览缩略图尺寸,Thumbnail preview size,播放,playback-preview,SectionPlaybackSeekPreview,播放,缩略图,StringList,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsThumbnailSize
+ThumbnailUpdateInterval,缩略图更新间隔,Thumbnail update interval,播放,playback-preview,SectionPlaybackSeekPreview,播放,缩略图,Integer,手写,SettingsPage.Options.Playback.cs,,保留原键和值,SettingsThumbnailInterval
+Mpv_aid,音频轨,SchemaLabel_Mpv_aid,播放,playback-tracks,SectionGenTracks,播放,轨道选择,StringList,生成,SettingsPage.Options.Gen.cs,aid,保留原键和值,SchemaLabel_Mpv_aid
+Mpv_show_dependent_tracks,显示附属轨道,SchemaLabel_Mpv_show_dependent_tracks,播放,playback-tracks,SectionGenTracks,播放,轨道选择,Boolean,生成,SettingsPage.Options.Gen.cs,show-dependent-tracks,保留原键和值,SchemaLabel_Mpv_show_dependent_tracks
+Mpv_sid,字幕轨,SchemaLabel_Mpv_sid,播放,playback-tracks,SectionGenTracks,播放,轨道选择,StringList,生成,SettingsPage.Options.Gen.cs,sid,保留原键和值,SchemaLabel_Mpv_sid
+Mpv_track_auto_selection,自动选择轨道,SchemaLabel_Mpv_track_auto_selection,播放,playback-tracks,SectionGenTracks,播放,轨道选择,Boolean,生成,SettingsPage.Options.Gen.cs,track-auto-selection,保留原键和值,SchemaLabel_Mpv_track_auto_selection
+Mpv_vid,视频轨,SchemaLabel_Mpv_vid,播放,playback-tracks,SectionGenTracks,播放,轨道选择,StringList,生成,SettingsPage.Options.Gen.cs,vid,保留原键和值,SchemaLabel_Mpv_vid
+Mpv_vlang,视频语言顺序,SchemaLabel_Mpv_vlang,播放,playback-tracks,SectionGenTracks,播放,轨道选择,String,生成,SettingsPage.Options.Gen.cs,vlang,保留原键和值,SchemaLabel_Mpv_vlang
+HrSeek,高精度定位,HR seek,播放,playback-seeking,SectionPlaybackSeeking,播放,进度与跳转,Boolean,手写,SettingsPage.Options.Video.cs,hr-seek,保留原键和值,SettingsHrSeek
+HrSeekFramedrop,跳转时允许丢帧,Drop frames while seeking,播放,playback-seeking,SectionPlaybackSeeking,播放,进度与跳转,Boolean,手写,SettingsPage.Options.Video.cs,hr-seek-framedrop,保留原键和值,SettingsHrSeekFramedrop
+SeekHoldEnabled,拖动进度时保持窗口大小,Keep window size while seeking,播放,playback-seeking,SectionPlaybackSeeking,播放,进度与跳转,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsSeekHold
+HdrAutoLog,RTX HDR 诊断日志,RTX HDR diagnostic log,视频,nvidia-enhanced,SectionVideoFilters,视频,NVIDIA增强,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsHdrAutoLog
+HdrAutoMode,RTX HDR,RTX Video HDR mode,视频,nvidia-enhanced,SectionVideoFilters,视频,NVIDIA增强,StringList,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsHdrAutoMode
+NvidiaEnhanceStatus,NVIDIA 状态,NvidiaEnhanceStatus,视频,nvidia-enhanced,SectionVideoFilters,视频,NVIDIA增强,Action,手写,SettingsPage.Options.Nvidia.cs,,保留原键和值,SettingsNvidiaStatus
+VsrAutoEnabled,RTX 视频超分辨率,Auto NVIDIA VSR,视频,nvidia-enhanced,SectionVideoFilters,视频,NVIDIA增强,Boolean,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsVsrAuto
+ActionDlss5CharacterMask,面部遮罩,ActionDlss5CharacterMask,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Boolean,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5CharacterMask
+ActionDlss5Compare,查看原画,ActionDlss5Compare,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Boolean,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5Compare
+ActionDlss5Preview,启用 DLSS 5,ActionDlss5Preview,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Boolean,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5Use
+ActionDlss5Rate,处理帧率,ActionDlss5Rate,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,StringList,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5Rate
+ActionDlss5RenoDxColour,色彩强度,ActionDlss5RenoDxColour,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,补列工厂行,SettingsPage.Nvidia.Dlss5.cs,,RenoDouble 创建，核实临时与全局作用域,SettingsDlss5NrColour
+ActionDlss5RenoDxDetail,细节强度,ActionDlss5RenoDxDetail,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,补列工厂行,SettingsPage.Nvidia.Dlss5.cs,,RenoDouble 创建，核实临时与全局作用域,SettingsDlss5NrDetail
+ActionDlss5RenoDxPasses,处理遍数,ActionDlss5RenoDxPasses,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,补列工厂行,SettingsPage.Nvidia.Dlss5.cs,,RenoDouble 创建，核实临时与全局作用域,SettingsDlss5NrPasses
+ActionDlss5RenoDxReset,恢复默认,ActionDlss5RenoDxReset,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Action,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5RenoDxReset
+ActionDlss5RenoDxResolution,处理分辨率,ActionDlss5RenoDxResolution,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,补列工厂行,SettingsPage.Nvidia.Dlss5.cs,,RenoDouble 创建，核实临时与全局作用域,SettingsDlss5NrResolution
+ActionDlss5RenoDxStability,细节稳定性,ActionDlss5RenoDxStability,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,StringList,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5NrStability
+ActionDlss5RenoDxStructure,结构变化,ActionDlss5RenoDxStructure,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,补列工厂行,SettingsPage.Nvidia.Dlss5.cs,,RenoDouble 创建，核实临时与全局作用域,SettingsDlss5NrStructure
+ActionDlss5RenoDxTone,整体色调,ActionDlss5RenoDxTone,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,补列工厂行,SettingsPage.Nvidia.Dlss5.cs,,RenoDouble 创建，核实临时与全局作用域,SettingsDlss5NrTone
+ActionDlss5Skin,皮肤效果,ActionDlss5Skin,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5Skin
+ActionDlss5Strength,增强强度,ActionDlss5Strength,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Double,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5NrIntensity
+NvidiaDlss5Status,DLSS 5 状态,NvidiaDlss5Status,视频,dlss5,SectionVideoFilters,视频,NVIDIA增强/DLSS5,Action,手写,SettingsPage.Nvidia.Dlss5.cs,,保留原键和值,SettingsDlss5Status
+Interpolation,帧插值,Frame interpolation,视频,video-sync,SectionVideoSync,视频,同步,Boolean,手写,SettingsPage.Options.Playback.cs,interpolation,保留原键和值,SettingsInterpolation
+Mpv_container_fps_override,覆盖视频帧率,SchemaLabel_Mpv_container_fps_override,视频,video-sync,SectionGenFrameSync,视频,同步,Double,生成,SettingsPage.Options.Gen.cs,container-fps-override,保留原键和值,SchemaLabel_Mpv_container_fps_override
+Mpv_display_fps_override,覆盖显示器刷新率,SchemaLabel_Mpv_display_fps_override,视频,video-sync,SectionGenFrameSync,视频,同步,Double,生成,SettingsPage.Options.Gen.cs,display-fps-override,保留原键和值,SchemaLabel_Mpv_display_fps_override
+Mpv_framedrop,丢帧策略,SchemaLabel_Mpv_framedrop,视频,video-sync,SectionGenFrameSync,视频,同步,StringList,生成,SettingsPage.Options.Gen.cs,framedrop,保留原键和值,SchemaLabel_Mpv_framedrop
+Mpv_swapchain_depth,在途帧数上限,SchemaLabel_Mpv_swapchain_depth,视频,video-sync,SectionGenFrameSync,视频,同步,Integer,生成,SettingsPage.Options.Gen.cs,swapchain-depth,保留原键和值,SchemaLabel_Mpv_swapchain_depth
+Mpv_video_sync_max_audio_change,音频调速上限,SchemaLabel_Mpv_video_sync_max_audio_change,视频,video-sync,SectionGenFrameSync,视频,同步,Double,生成,SettingsPage.Options.Gen.cs,video-sync-max-audio-change,保留原键和值,SchemaLabel_Mpv_video_sync_max_audio_change
+Mpv_video_sync_max_factor,帧率同步倍率上限,SchemaLabel_Mpv_video_sync_max_factor,视频,video-sync,SectionGenFrameSync,视频,同步,Integer,生成,SettingsPage.Options.Gen.cs,video-sync-max-factor,保留原键和值,SchemaLabel_Mpv_video_sync_max_factor
+Mpv_video_timing_offset,画面提前渲染量,SchemaLabel_Mpv_video_timing_offset,视频,video-sync,SectionGenFrameSync,视频,同步,Double,生成,SettingsPage.Options.Gen.cs,video-timing-offset,保留原键和值,SchemaLabel_Mpv_video_timing_offset
+OverrideDisplayFps,覆盖显示器刷新率（fps）,Override display refresh rate (fps),视频,video-sync,SectionVideoSync,视频,同步,Double,手写,SettingsPage.Options.Video.cs,override-display-fps,保留原键和值,SettingsOverrideDisplayFps
+VideoSync,视频同步模式,Video sync mode,视频,video-sync,SectionVideoSync,视频,同步,StringList,手写,SettingsPage.Options.Video.cs,video-sync,保留原键和值,SettingsVideoSync
+VideoSyncMaxVideoChange,最大视频速率变化（%）,Max video rate change (%),视频,video-sync,SectionVideoSync,视频,同步,Integer,手写,SettingsPage.Options.Video.cs,video-sync-max-video-change,保留原键和值,SettingsVideoSyncMaxVideoChange
+Mpv_screenshot_avif_opts,AVIF 编码参数,SchemaLabel_Mpv_screenshot_avif_opts,视频,video-screenshot,SectionGenScreenshot,视频,截图,String,生成,SettingsPage.Options.Gen.cs,screenshot-avif-opts,保留原键和值,SchemaLabel_Mpv_screenshot_avif_opts
+Mpv_screenshot_avif_pixfmt,AVIF 像素格式,SchemaLabel_Mpv_screenshot_avif_pixfmt,视频,video-screenshot,SectionGenScreenshot,视频,截图,String,生成,SettingsPage.Options.Gen.cs,screenshot-avif-pixfmt,保留原键和值,SchemaLabel_Mpv_screenshot_avif_pixfmt
+Mpv_screenshot_dir,截图保存目录,SchemaLabel_Mpv_screenshot_dir,视频,video-screenshot,SectionGenScreenshot,视频,截图,String,生成,SettingsPage.Options.Gen.cs,screenshot-dir,同一目录别名，保留旧值并查冲突，仅展示一个主入口,SchemaLabel_Mpv_screenshot_dir
+ScreenshotAvifEncoder,AVIF 编码器,AVIF encoder,视频,video-screenshot,SectionScreenshotQuality,视频,截图,String,手写,SettingsPage.Options.Screenshot.cs,screenshot-avif-encoder,保留原键和值,SettingsScreenshotAvifEncoder
+ScreenshotDirectory,截图目录,Screenshot folder,视频,video-screenshot,SectionScreenshotLocation,视频,截图,String,手写,SettingsPage.Options.Screenshot.cs,screenshot-directory,同一目录别名，保留旧值并查冲突，仅展示一个主入口,SettingsScreenshotDirectory
+ScreenshotFormat,截图格式,Screenshot format,视频,video-screenshot,SectionScreenshotLocation,视频,截图,StringList,手写,SettingsPage.Options.Screenshot.cs,screenshot-format,保留原键和值,SettingsScreenshotFormat
+ScreenshotHighBitDepth,高色深截图,High bit depth screenshots,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Boolean,手写,SettingsPage.Options.Screenshot.cs,screenshot-high-bit-depth,保留原键和值,SettingsScreenshotHighBitDepth
+ScreenshotJpegQuality,截图 JPEG 质量,Screenshot JPEG quality,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-jpeg-quality,保留原键和值,SettingsScreenshotJpegQuality
+ScreenshotJpegSourceChroma,JPEG 源色度,JPEG source chroma,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Boolean,手写,SettingsPage.Options.Screenshot.cs,screenshot-jpeg-source-chroma,保留原键和值,SettingsScreenshotJpegSourceChroma
+ScreenshotJxlDistance,JXL 距离,JXL distance,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-jxl-distance,保留原键和值,SettingsScreenshotJxlDistance
+ScreenshotJxlEffort,JXL 压缩等级,JXL effort,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-jxl-effort,保留原键和值,SettingsScreenshotJxlEffort
+ScreenshotPngCompression,PNG 压缩等级,PNG compression level,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-png-compression,保留原键和值,SettingsScreenshotPngCompression
+ScreenshotPngFilter,PNG 过滤器,PNG filter,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-png-filter,保留原键和值,SettingsScreenshotPngFilter
+ScreenshotSw,软件方式截图,Software screenshots,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Boolean,手写,SettingsPage.Options.Screenshot.cs,screenshot-sw,保留原键和值,SettingsScreenshotSw
+ScreenshotTagColorspace,截图色彩空间标记,Tag screenshot colorspace,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Boolean,手写,SettingsPage.Options.Screenshot.cs,screenshot-tag-colorspace,保留原键和值,SettingsScreenshotTagColorspace
+ScreenshotTemplate,截图文件名模板,Screenshot filename template,视频,video-screenshot,SectionScreenshotLocation,视频,截图,StringList,手写,SettingsPage.Options.Screenshot.cs,screenshot-template,保留原键和值,SettingsScreenshotTemplate
+ScreenshotWebpCompression,WebP 压缩,WebP compression,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-webp-compression,保留原键和值,SettingsScreenshotWebpCompression
+ScreenshotWebpLossless,WebP 无损,WebP lossless,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Boolean,手写,SettingsPage.Options.Screenshot.cs,screenshot-webp-lossless,保留原键和值,SettingsScreenshotWebpLossless
+ScreenshotWebpQuality,WebP 质量,WebP quality,视频,video-screenshot,SectionScreenshotQuality,视频,截图,Integer,手写,SettingsPage.Options.Screenshot.cs,screenshot-webp-quality,保留原键和值,SettingsScreenshotWebpQuality
+Deband,去色带,Deband,视频,filters-shaders,SectionGpuScaling,视频,滤镜与着色器,Boolean,手写,SettingsPage.Options.Video.cs,deband,保留原键和值,SettingsDeband
+Deinterlace,反交错,Deinterlace,视频,filters-shaders,SectionVideoImage,视频,滤镜与着色器,StringList,手写,SettingsPage.Options.Video.cs,deinterlace,保留原键和值,SettingsDeinterlace
+GlslShaders,着色器列表（覆盖）,Shader list (overwrite),视频,filters-shaders,SectionGpuShaders,视频,滤镜与着色器,ShaderList,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsGlslShaders
+Mpv_lavfi_complex,多路滤镜图,SchemaLabel_Mpv_lavfi_complex,视频,filters-shaders,SectionGenVideoProcess,视频,滤镜与着色器,String,生成,SettingsPage.Options.Gen.cs,lavfi-complex,保留原键和值,SchemaLabel_Mpv_lavfi_complex
+PictureSharpen,锐化强度,Sharpening,视频,filters-shaders,SectionVideoImage,视频,滤镜与着色器,Double,手写,SettingsPage.Options.Video.cs,sharpen,保留原键和值,SettingsPictureSharpen
+GlslShaderOpts,着色器参数,Shader options,视频,shader-settings,SectionGpuShaders,视频,滤镜与着色器/着色器设置,String,手写,SettingsPage.Options.Advanced.cs,glsl-shader-opts,保留原键和值,SettingsGlslShaderOpts
+GlslShadersAppend,附加 GLSL 着色器,Extra GLSL shaders,视频,shader-settings,SectionGpuShaders,视频,滤镜与着色器/着色器设置,MultiList,手写,SettingsPage.Options.Advanced.cs,glsl-shaders-append,保留原键和值,SettingsGlslShadersAppend
+GpuShaderCache,缓存已编译着色器,Cache compiled shaders,视频,shader-settings,SectionGpuShaders,视频,滤镜与着色器/着色器设置,Boolean,手写,SettingsPage.Options.Advanced.cs,gpu-shader-cache,保留原键和值,SettingsGpuShaderCache
+GpuShaderCacheDir,着色器缓存目录,Shader cache folder,视频,shader-settings,SectionGpuShaders,视频,滤镜与着色器/着色器设置,String,手写,SettingsPage.Options.PathFolders.cs,gpu-shader-cache-dir,保留原键和值,SettingsGpuShaderCacheDir
+AspectRatio,画面比例,Aspect ratio,视频,video-image,SectionVideoImage,视频,画面,StringList,手写,SettingsPage.Options.Video.cs,video-aspect-override,保留原键和值,SettingsAspect
+BackgroundTileColor0,背景棋盘格颜色 1,Background tile color 1,视频,video-image,SectionGpuBackground,视频,画面,Color,手写,SettingsPage.Options.Video.cs,background-tile-color-0,保留原键和值,SettingsBackgroundTileColor0
+BackgroundTileColor1,背景棋盘格颜色 2,Background tile color 2,视频,video-image,SectionGpuBackground,视频,画面,Color,手写,SettingsPage.Options.Video.cs,background-tile-color-1,保留原键和值,SettingsBackgroundTileColor1
+BackgroundTileSize,背景棋盘格大小,Background tile size,视频,video-image,SectionGpuBackground,视频,画面,Integer,手写,SettingsPage.Options.Video.cs,background-tile-size,保留原键和值,SettingsBackgroundTileSize
+Mpv_deinterlace_field_parity,去隔行场序,SchemaLabel_Mpv_deinterlace_field_parity,视频,video-image,SectionGenVideoProcess,视频,画面,StringList,生成,SettingsPage.Options.Gen.cs,deinterlace-field-parity,保留原键和值,SchemaLabel_Mpv_deinterlace_field_parity
+Mpv_interpolation_preserve,保留插帧缓存,SchemaLabel_Mpv_interpolation_preserve,视频,video-image,SectionGenVideoProcess,视频,画面,Boolean,生成,SettingsPage.Options.Gen.cs,interpolation-preserve,保留原键和值,SchemaLabel_Mpv_interpolation_preserve
+Mpv_interpolation_threshold,插帧启用阈值,SchemaLabel_Mpv_interpolation_threshold,视频,video-image,SectionGenVideoProcess,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,interpolation-threshold,保留原键和值,SchemaLabel_Mpv_interpolation_threshold
+Mpv_keepaspect,保持画面比例,SchemaLabel_Mpv_keepaspect,视频,video-image,SectionGenGeometry,视频,画面,Boolean,生成,SettingsPage.Options.Gen.cs,keepaspect,保留原键和值,SchemaLabel_Mpv_keepaspect
+Mpv_keepaspect_window,窗口锁定画面比例,SchemaLabel_Mpv_keepaspect_window,视频,video-image,SectionGenGeometry,视频,画面,Boolean,生成,SettingsPage.Options.Gen.cs,keepaspect-window,保留原键和值,SchemaLabel_Mpv_keepaspect_window
+Mpv_monitoraspect,显示器宽高比,SchemaLabel_Mpv_monitoraspect,视频,video-image,SectionGenGeometry,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,monitoraspect,保留原键和值,SchemaLabel_Mpv_monitoraspect
+Mpv_monitorpixelaspect,显示器像素宽高比,SchemaLabel_Mpv_monitorpixelaspect,视频,video-image,SectionGenGeometry,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,monitorpixelaspect,保留原键和值,SchemaLabel_Mpv_monitorpixelaspect
+Mpv_video_aspect_method,宽高比判定方式,SchemaLabel_Mpv_video_aspect_method,视频,video-image,SectionGenGeometry,视频,画面,StringList,生成,SettingsPage.Options.Gen.cs,video-aspect-method,保留原键和值,SchemaLabel_Mpv_video_aspect_method
+Mpv_video_crop,画面裁剪,SchemaLabel_Mpv_video_crop,视频,video-image,SectionGenGeometry,视频,画面,String,生成,SettingsPage.Options.Gen.cs,video-crop,保留原键和值,SchemaLabel_Mpv_video_crop
+Mpv_video_latency_hacks,低延迟取舍,SchemaLabel_Mpv_video_latency_hacks,视频,video-image,SectionGenVideoProcess,视频,画面,Boolean,生成,SettingsPage.Options.Gen.cs,video-latency-hacks,保留原键和值,SchemaLabel_Mpv_video_latency_hacks
+Mpv_video_margin_ratio_bottom,画面下外边距,SchemaLabel_Mpv_video_margin_ratio_bottom,视频,video-image,SectionGenGeometry,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,video-margin-ratio-bottom,保留原键和值,SchemaLabel_Mpv_video_margin_ratio_bottom
+Mpv_video_margin_ratio_left,画面左外边距,SchemaLabel_Mpv_video_margin_ratio_left,视频,video-image,SectionGenGeometry,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,video-margin-ratio-left,保留原键和值,SchemaLabel_Mpv_video_margin_ratio_left
+Mpv_video_margin_ratio_right,画面右外边距,SchemaLabel_Mpv_video_margin_ratio_right,视频,video-image,SectionGenGeometry,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,video-margin-ratio-right,保留原键和值,SchemaLabel_Mpv_video_margin_ratio_right
+Mpv_video_margin_ratio_top,画面上外边距,SchemaLabel_Mpv_video_margin_ratio_top,视频,video-image,SectionGenGeometry,视频,画面,Double,生成,SettingsPage.Options.Gen.cs,video-margin-ratio-top,保留原键和值,SchemaLabel_Mpv_video_margin_ratio_top
+Mpv_video_osd,画面上的 OSD,SchemaLabel_Mpv_video_osd,视频,video-image,SectionGenGeometry,视频,画面,Boolean,生成,SettingsPage.Options.Gen.cs,video-osd,保留原键和值,SchemaLabel_Mpv_video_osd
+Mpv_video_recenter,小画面自动居中,SchemaLabel_Mpv_video_recenter,视频,video-image,SectionGenGeometry,视频,画面,Boolean,生成,SettingsPage.Options.Gen.cs,video-recenter,保留原键和值,SchemaLabel_Mpv_video_recenter
+Panscan,画面裁剪/缩放,Panscan,视频,video-image,SectionVideoImage,视频,画面,Double,手写,SettingsPage.Options.Video.cs,panscan,保留原键和值,SettingsPanscan
+PictureBrightness,亮度调整,Picture brightness,视频,video-image,SectionVideoImage,视频,画面,Integer,手写,SettingsPage.Options.Video.cs,brightness,保留原键和值,SettingsPictureBrightness
+PictureContrast,对比度调整,Picture contrast,视频,video-image,SectionVideoImage,视频,画面,Integer,手写,SettingsPage.Options.Video.cs,contrast,保留原键和值,SettingsPictureContrast
+PictureGamma,伽马调整,Picture gamma,视频,video-image,SectionVideoImage,视频,画面,Integer,手写,SettingsPage.Options.Video.cs,gamma,保留原键和值,SettingsPictureGamma
+PictureHue,色相调整,Picture hue,视频,video-image,SectionVideoImage,视频,画面,Integer,手写,SettingsPage.Options.Video.cs,hue,保留原键和值,SettingsPictureHue
+PictureSaturation,饱和度调整,Picture saturation,视频,video-image,SectionVideoImage,视频,画面,Integer,手写,SettingsPage.Options.Video.cs,saturation,保留原键和值,SettingsPictureSaturation
+VideoAlignX,水平对齐,Horizontal alignment,视频,video-image,SectionVideoGeometry,视频,画面,Double,手写,SettingsPage.Options.Video.cs,video-align-x,保留原键和值,SettingsVideoAlignX
+VideoAlignY,垂直对齐,Vertical alignment,视频,video-image,SectionVideoGeometry,视频,画面,Double,手写,SettingsPage.Options.Video.cs,video-align-y,保留原键和值,SettingsVideoAlignY
+VideoOutputLevels,视频输出电平,Video output levels,视频,video-image,SectionVideoImage,视频,画面,StringList,手写,SettingsPage.Options.Advanced.cs,video-output-levels,保留原键和值,SettingsVideoOutputLevels
+VideoPanX,水平平移,Pan horizontally,视频,video-image,SectionVideoGeometry,视频,画面,Double,手写,SettingsPage.Options.Video.cs,video-pan-x,保留原键和值,SettingsVideoPanX
+VideoPanY,垂直平移,Pan vertically,视频,video-image,SectionVideoGeometry,视频,画面,Double,手写,SettingsPage.Options.Video.cs,video-pan-y,保留原键和值,SettingsVideoPanY
+VideoRotate,视频旋转,Video rotation,视频,video-image,SectionVideoImage,视频,画面,StringList,手写,SettingsPage.Options.Video.cs,video-rotate,保留原键和值,SettingsVideoRotate
+VideoUnscaled,视频原始尺寸显示,Video unscaled,视频,video-image,SectionVideoImage,视频,画面,StringList,手写,SettingsPage.Options.Video.cs,video-unscaled,保留原键和值,SettingsVideoUnscaled
+VideoZoom,画面缩放,Zoom,视频,video-image,SectionVideoGeometry,视频,画面,Double,手写,SettingsPage.Options.Video.cs,video-zoom,保留原键和值,SettingsVideoZoom
+Mpv_oac,输出音频编码器,SchemaLabel_Mpv_oac,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,oac,保留原键和值,SchemaLabel_Mpv_oac
+Mpv_oacopts,输出音频编码参数,SchemaLabel_Mpv_oacopts,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,oacopts,保留原键和值,SchemaLabel_Mpv_oacopts
+Mpv_ocopy_metadata,复制元数据,SchemaLabel_Mpv_ocopy_metadata,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,Boolean,生成,SettingsPage.Options.Gen.cs,ocopy-metadata,保留原键和值,SchemaLabel_Mpv_ocopy_metadata
+Mpv_of,输出容器格式,SchemaLabel_Mpv_of,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,of,保留原键和值,SchemaLabel_Mpv_of
+Mpv_ofopts,输出容器参数,SchemaLabel_Mpv_ofopts,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,ofopts,保留原键和值,SchemaLabel_Mpv_ofopts
+Mpv_orawts,原样传递时间戳,SchemaLabel_Mpv_orawts,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,Boolean,生成,SettingsPage.Options.Gen.cs,orawts,保留原键和值,SchemaLabel_Mpv_orawts
+Mpv_oremove_metadata,排除的元数据,SchemaLabel_Mpv_oremove_metadata,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,oremove-metadata,保留原键和值,SchemaLabel_Mpv_oremove_metadata
+Mpv_oset_metadata,写入的元数据,SchemaLabel_Mpv_oset_metadata,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,oset-metadata,保留原键和值,SchemaLabel_Mpv_oset_metadata
+Mpv_ovc,输出视频编码器,SchemaLabel_Mpv_ovc,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,ovc,保留原键和值,SchemaLabel_Mpv_ovc
+Mpv_ovcopts,输出视频编码参数,SchemaLabel_Mpv_ovcopts,视频,desktop-encoding,SectionGenGeneralEncoding,视频,编码输出,String,生成,SettingsPage.Options.Gen.cs,ovcopts,保留原键和值,SchemaLabel_Mpv_ovcopts
+CorrectDownscaling,正确缩放（校正降采样）,Correct downscaling,视频,video-scale,SectionGpuScaling,视频,缩放,Boolean,手写,SettingsPage.Options.Video.cs,correct-downscaling,保留原键和值,SettingsCorrectDownscaling
+Cscale,色度上采样,Chroma upscaling,视频,video-scale,SectionGpuScaling,视频,缩放,StringList,手写,SettingsPage.Options.Video.cs,cscale,保留原键和值,SettingsCscale
+CscaleAntiring,色度抗振铃,Chroma anti-ringing,视频,video-scale,SectionGpuScaling,视频,缩放,Double,手写,SettingsPage.Options.Advanced.cs,cscale-antiring,保留原键和值,SettingsCscaleAntiring
+DScale,缩小算法,Downscaling algorithm,视频,video-scale,SectionGpuScaling,视频,缩放,StringList,手写,SettingsPage.Options.Video.cs,dscale,保留原键和值,SettingsDScale
+Dither,抖动算法,Dithering algorithm,视频,video-scale,SectionGpuScaling,视频,缩放,StringList,手写,SettingsPage.Options.Video.cs,dither,保留原键和值,SettingsDither
+DitherDepth,抖动深度,Dither depth,视频,video-scale,SectionGpuScaling,视频,缩放,StringList,手写,SettingsPage.Options.Video.cs,dither-depth,保留原键和值,SettingsDitherDepth
+LinearDownscaling,线性缩小,Linear downscaling,视频,video-scale,SectionGpuScaling,视频,缩放,Boolean,手写,SettingsPage.Options.Video.cs,linear-downscaling,保留原键和值,SettingsLinearDownscaling
+LinearUpscaling,线性光上采样,Linear light upscaling,视频,video-scale,SectionGpuScaling,视频,缩放,Boolean,手写,SettingsPage.Options.Video.cs,linear-upscaling,保留原键和值,SettingsLinearUpscaling
+Mpv_correct_pts,校正时间戳,SchemaLabel_Mpv_correct_pts,视频,video-scale,SectionGenVideoScale,视频,缩放,Boolean,生成,SettingsPage.Options.Gen.cs,correct-pts,保留原键和值,SchemaLabel_Mpv_correct_pts
+Mpv_error_diffusion,误差扩散核,SchemaLabel_Mpv_error_diffusion,视频,desktop-colour-gpu,SectionGenColourManagement,视频,缩放,String,生成,SettingsPage.Options.Gen.cs,error-diffusion,保留原键和值,SchemaLabel_Mpv_error_diffusion
+Mpv_mf_fps,图片序列帧率,SchemaLabel_Mpv_mf_fps,视频,video-scale,SectionGenVideoScale,视频,缩放,Double,生成,SettingsPage.Options.Gen.cs,mf-fps,保留原键和值,SchemaLabel_Mpv_mf_fps
+Mpv_mf_type,图片序列格式,SchemaLabel_Mpv_mf_type,视频,video-scale,SectionGenVideoScale,视频,缩放,String,生成,SettingsPage.Options.Gen.cs,mf-type,保留原键和值,SchemaLabel_Mpv_mf_type
+Mpv_scaler_resizes_only,仅在缩放时启用缩放器,SchemaLabel_Mpv_scaler_resizes_only,视频,desktop-colour-gpu,SectionGenGpuBackend,视频,缩放,Boolean,生成,SettingsPage.Options.Gen.cs,scaler-resizes-only,保留原键和值,SchemaLabel_Mpv_scaler_resizes_only
+Mpv_temporal_dither,时域抖动,SchemaLabel_Mpv_temporal_dither,视频,desktop-colour-gpu,SectionGenColourManagement,视频,缩放,Boolean,生成,SettingsPage.Options.Gen.cs,temporal-dither,保留原键和值,SchemaLabel_Mpv_temporal_dither
+Mpv_temporal_dither_period,抖动更新间隔,SchemaLabel_Mpv_temporal_dither_period,视频,desktop-colour-gpu,SectionGenColourManagement,视频,缩放,Integer,生成,SettingsPage.Options.Gen.cs,temporal-dither-period,保留原键和值,SchemaLabel_Mpv_temporal_dither_period
+Mpv_video_scale_x,画面显示倍率（水平）,SchemaLabel_Mpv_video_scale_x,视频,video-scale,SectionGenVideoScale,视频,缩放,Double,生成,SettingsPage.Options.Gen.cs,video-scale-x,保留原键和值,SchemaLabel_Mpv_video_scale_x
+Mpv_video_scale_y,画面显示倍率（垂直）,SchemaLabel_Mpv_video_scale_y,视频,video-scale,SectionGenVideoScale,视频,缩放,Double,生成,SettingsPage.Options.Gen.cs,video-scale-y,保留原键和值,SchemaLabel_Mpv_video_scale_y
+Scale,放大算法,Upscaling algorithm,视频,video-scale,SectionGpuScaling,视频,缩放,StringList,手写,SettingsPage.Options.Video.cs,scale,保留原键和值,SettingsScale
+ScaleAntiring,放大抗振铃,Upscale anti-ringing,视频,video-scale,SectionGpuScaling,视频,缩放,Double,手写,SettingsPage.Options.Advanced.cs,scale-antiring,保留原键和值,SettingsScaleAntiring
+SigmoidUpscaling,S 形曲线放大,Sigmoid upscaling,视频,video-scale,SectionGpuScaling,视频,缩放,Boolean,手写,SettingsPage.Options.Video.cs,sigmoid-upscaling,保留原键和值,SettingsSigmoidUpscaling
+Tscale,帧插值算法,Frame interpolation algorithm,视频,video-scale,SectionGpuScaling,视频,缩放,StringList,手写,SettingsPage.Options.Video.cs,tscale,保留原键和值,SettingsTscale
+D3d11OutputCsp,D3D11 输出色彩空间,D3D11 output colorspace,视频,video-hdr,SectionColorManagement,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,d3d11-output-csp,保留原键和值,SettingsD3d11OutputCsp
+DisplayPeak,显示峰值亮度（尼特）,Display peak brightness (nits),视频,video-hdr,SectionColorManagement,视频,色彩与HDR,Integer,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsDisplayPeak
+GamutMappingMode,色域映射模式,Gamut mapping mode,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,gamut-mapping-mode,保留原键和值,SettingsGamutMappingMode
+HdrComputePeak,计算 HDR 峰值,Compute HDR peak,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,hdr-compute-peak,保留原键和值,SettingsHdrComputePeak
+HdrContrastRecovery,HDR 对比度恢复,HDR contrast recovery,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Double,手写,SettingsPage.Options.Advanced.cs,hdr-contrast-recovery,保留原键和值,SettingsHdrContrastRecovery
+HdrContrastSmoothness,HDR 对比度平滑,HDR contrast smoothness,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Double,手写,SettingsPage.Options.Advanced.cs,hdr-contrast-smoothness,保留原键和值,SettingsHdrContrastSmoothness
+HdrOverrideMode,显示器 HDR 覆盖,Display HDR override,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,,保留原键和值,SettingsHdrOverrideMode
+HdrPeakDecayRate,HDR 峰值衰减率,HDR peak decay rate,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Double,手写,SettingsPage.Options.Advanced.cs,hdr-peak-decay-rate,保留原键和值,SettingsHdrPeakDecayRate
+HdrSceneThresholdHigh,HDR 场景阈值（高）,HDR scene threshold (high),视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Double,手写,SettingsPage.Options.Advanced.cs,hdr-scene-threshold-high,保留原键和值,SettingsHdrSceneThresholdHigh
+HdrSceneThresholdLow,HDR 场景阈值（低）,HDR scene threshold (low),视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Double,手写,SettingsPage.Options.Advanced.cs,hdr-scene-threshold-low,保留原键和值,SettingsHdrSceneThresholdLow
+Icc3dlutSize,ICC 3D LUT 大小,ICC 3D LUT size,视频,video-hdr,SectionColorManagement,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,icc-3dlut-size,保留原键和值,SettingsIcc3dlutSize
+IccCache,缓存 ICC 转换,Cache ICC conversions,视频,video-hdr,SectionColorManagement,视频,色彩与HDR,Boolean,手写,SettingsPage.Options.Advanced.cs,icc-cache,保留原键和值,SettingsIccCache
+IccCacheDir,ICC 缓存目录,ICC cache folder,视频,video-hdr,SectionColorManagement,视频,色彩与HDR,String,手写,SettingsPage.Options.Advanced.cs,icc-cache-dir,保留原键和值,SettingsIccCacheDir
+IccForceContrast,ICC 强制对比度,ICC forced contrast,视频,video-hdr,SectionColorManagement,视频,色彩与HDR,Integer,手写,SettingsPage.Options.Advanced.cs,icc-force-contrast,保留原键和值,SettingsIccForceContrast
+IccProfile,ICC 配置文件,ICC profile file,视频,video-hdr,SectionColorManagement,视频,色彩与HDR,String,手写,SettingsPage.Options.Advanced.cs,icc-profile,保留原键和值,SettingsIccProfile
+IccProfileAuto,自动校色（ICC）,Auto color profile (ICC),视频,video-hdr,SectionColorManagement,视频,色彩与HDR,Boolean,手写,SettingsPage.Options.Advanced.cs,icc-profile-auto,保留原键和值,SettingsIccProfileAuto
+InverseToneMapping,逆色调映射,Inverse tone mapping,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Boolean,手写,SettingsPage.Options.Advanced.cs,inverse-tone-mapping,保留原键和值,SettingsInverseToneMapping
+Mpv_allow_delayed_peak_detect,延迟峰值检测,SchemaLabel_Mpv_allow_delayed_peak_detect,视频,desktop-colour-gpu,SectionGenColourManagement,视频,色彩与HDR,Boolean,生成,SettingsPage.Options.Gen.cs,allow-delayed-peak-detect,保留原键和值,SchemaLabel_Mpv_allow_delayed_peak_detect
+Mpv_gamma_factor,额外伽马系数,SchemaLabel_Mpv_gamma_factor,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,Double,生成,SettingsPage.Options.Gen.cs,gamma-factor,保留原键和值,SchemaLabel_Mpv_gamma_factor
+Mpv_hdr_peak_percentile,HDR 峰值取样位,SchemaLabel_Mpv_hdr_peak_percentile,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,Double,生成,SettingsPage.Options.Gen.cs,hdr-peak-percentile,保留原键和值,SchemaLabel_Mpv_hdr_peak_percentile
+Mpv_hdr_reference_white,HDR 参考白,SchemaLabel_Mpv_hdr_reference_white,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,StringList,生成,SettingsPage.Options.Gen.cs,hdr-reference-white,保留原键和值,SchemaLabel_Mpv_hdr_reference_white
+Mpv_icc_intent,ICC 渲染意图,SchemaLabel_Mpv_icc_intent,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,Integer,生成,SettingsPage.Options.Gen.cs,icc-intent,保留原键和值,SchemaLabel_Mpv_icc_intent
+Mpv_icc_use_luma,采用 ICC 亮度,SchemaLabel_Mpv_icc_use_luma,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,Boolean,生成,SettingsPage.Options.Gen.cs,icc-use-luma,保留原键和值,SchemaLabel_Mpv_icc_use_luma
+Mpv_sdr_adjust_gamma,校正 SDR 伽马,SchemaLabel_Mpv_sdr_adjust_gamma,视频,desktop-colour-gpu,SectionGenColourManagement,视频,色彩与HDR,StringList,生成,SettingsPage.Options.Gen.cs,sdr-adjust-gamma,保留原键和值,SchemaLabel_Mpv_sdr_adjust_gamma
+Mpv_target_contrast,目标对比度,SchemaLabel_Mpv_target_contrast,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,StringList,生成,SettingsPage.Options.Gen.cs,target-contrast,保留原键和值,SchemaLabel_Mpv_target_contrast
+Mpv_target_lut,输出端 LUT 文件,SchemaLabel_Mpv_target_lut,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,String,生成,SettingsPage.Options.Gen.cs,target-lut,保留原键和值,SchemaLabel_Mpv_target_lut
+Mpv_tone_mapping_param,色调映射参数,SchemaLabel_Mpv_tone_mapping_param,视频,video-hdr,SectionGenColourHdr,视频,色彩与HDR,Double,生成,SettingsPage.Options.Gen.cs,tone-mapping-param,保留原键和值,SchemaLabel_Mpv_tone_mapping_param
+Mpv_treat_srgb_as_power22,把 sRGB 当作 2.2 幂曲线,SchemaLabel_Mpv_treat_srgb_as_power22,视频,desktop-colour-gpu,SectionGenColourManagement,视频,色彩与HDR,StringList,生成,SettingsPage.Options.Gen.cs,treat-srgb-as-power22,保留原键和值,SchemaLabel_Mpv_treat_srgb_as_power22
+Mpv_use_embedded_icc_profile,使用内嵌色彩配置,SchemaLabel_Mpv_use_embedded_icc_profile,视频,desktop-colour-gpu,SectionGenColourManagement,视频,色彩与HDR,Boolean,生成,SettingsPage.Options.Gen.cs,use-embedded-icc-profile,保留原键和值,SchemaLabel_Mpv_use_embedded_icc_profile
+TargetColorspaceHint,自动切换目标色彩空间,Auto target colorspace,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,target-colorspace-hint,保留原键和值,SettingsTargetColorspaceHint
+TargetColorspaceHintMode,目标色彩空间提示模式,Target colorspace hint mode,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,target-colorspace-hint-mode,保留原键和值,SettingsTargetColorspaceHintMode
+TargetColorspaceHintStrict,严格目标色彩空间提示,Strict target colorspace hint,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,Boolean,手写,SettingsPage.Options.Advanced.cs,target-colorspace-hint-strict,保留原键和值,SettingsTargetColorspaceHintStrict
+TargetGamut,目标色域,Target gamut,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,String,手写,SettingsPage.Options.Advanced.cs,target-gamut,保留原键和值,SettingsTargetGamut
+TargetPeak,目标峰值亮度（尼特）,Target peak brightness (nits),视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,Integer,手写,SettingsPage.Options.Advanced.cs,target-peak,保留原键和值,SettingsTargetPeak
+TargetPrim,目标基色,Target primaries,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,target-prim,保留原键和值,SettingsTargetPrim
+TargetTrc,目标传递曲线,Target transfer curve,视频,video-hdr,SectionTargetColorspace,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Advanced.cs,target-trc,保留原键和值,SettingsTargetTrc
+ToneMapping,HDR 色调映射,HDR tone mapping,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,StringList,手写,SettingsPage.Options.Video.cs,tone-mapping,保留原键和值,SettingsToneMapping
+ToneMappingMaxBoost,色调映射最大提亮,Tone mapping max boost,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Double,手写,SettingsPage.Options.Advanced.cs,tone-mapping-max-boost,保留原键和值,SettingsToneMappingMaxBoost
+ToneMappingVisualize,显示色调映射调试图,Tone mapping visualize,视频,video-hdr,SectionToneMapping,视频,色彩与HDR,Boolean,手写,SettingsPage.Options.Advanced.cs,tone-mapping-visualize,保留原键和值,SettingsToneMappingVisualize
+ActionInterpCore,专用 0.42.0 核心,ActionInterpCore,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpCore
+ActionInterpEnable,启用补帧（2×）,ActionInterpEnable,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpEnable
+ActionInterpReprobe,重新检测,ActionInterpReprobe,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpReprobe
+ActionInterpRuntime,补帧运行时,ActionInterpRuntime,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpRuntime
+ActionInterpUseCore,核心选择,ActionInterpUseCore,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpCoreChoice
+InterpModel,模型与倍率,InterpModel,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpModel
+InterpStatus,补帧状态,InterpStatus,视频,interpolation,SectionInterpolation,视频,补帧,Action,手写,SettingsPage.Interpolation.cs,,保留原键和值,SettingsInterpStatus
+Hwdec,硬解模式,Hardware decoding,视频,video-decode,SectionVideoDecode,视频,解码,StringList,手写,SettingsPage.Options.Playback.cs,hwdec,保留原键和值,SettingsHwdec
+HwdecCodecs,硬件解码编解码器,Hardware decoding codecs,视频,video-decode,SectionVideoDecode,视频,解码,String,手写,SettingsPage.Options.Playback.cs,hwdec-codecs,保留原键和值,SettingsHwdecCodecs
+Mpv_d3d11va_zero_copy,解码零拷贝,SchemaLabel_Mpv_d3d11va_zero_copy,视频,desktop-colour-gpu,SectionGenGpuBackend,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,d3d11va-zero-copy,保留原键和值,SchemaLabel_Mpv_d3d11va_zero_copy
+Mpv_gpu_hwdec_interop,硬件格式互操作后端,SchemaLabel_Mpv_gpu_hwdec_interop,视频,video-decode,SectionGenVideoDecode,视频,解码,String,生成,SettingsPage.Options.Gen.cs,gpu-hwdec-interop,保留原键和值,SchemaLabel_Mpv_gpu_hwdec_interop
+Mpv_gpu_tex_pad_x,纹理水平填充,SchemaLabel_Mpv_gpu_tex_pad_x,视频,video-decode,SectionGenVideoDecode,视频,解码,Integer,生成,SettingsPage.Options.Gen.cs,gpu-tex-pad-x,保留原键和值,SchemaLabel_Mpv_gpu_tex_pad_x
+Mpv_gpu_tex_pad_y,纹理垂直填充,SchemaLabel_Mpv_gpu_tex_pad_y,视频,video-decode,SectionGenVideoDecode,视频,解码,Integer,生成,SettingsPage.Options.Gen.cs,gpu-tex-pad-y,保留原键和值,SchemaLabel_Mpv_gpu_tex_pad_y
+Mpv_hwdec_extra_frames,硬件解码预留帧数,SchemaLabel_Mpv_hwdec_extra_frames,视频,video-decode,SectionGenVideoDecode,视频,解码,StringList,生成,SettingsPage.Options.Gen.cs,hwdec-extra-frames,保留原键和值,SchemaLabel_Mpv_hwdec_extra_frames
+Mpv_hwdec_image_format,硬件解码像素格式,SchemaLabel_Mpv_hwdec_image_format,视频,video-decode,SectionGenVideoDecode,视频,解码,String,生成,SettingsPage.Options.Gen.cs,hwdec-image-format,保留原键和值,SchemaLabel_Mpv_hwdec_image_format
+Mpv_hwdec_software_fallback,硬解失败回退软解,SchemaLabel_Mpv_hwdec_software_fallback,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,hwdec-software-fallback,保留原键和值,SchemaLabel_Mpv_hwdec_software_fallback
+Mpv_hwdec_threads,硬件解码线程数,SchemaLabel_Mpv_hwdec_threads,视频,video-decode,SectionGenVideoDecode,视频,解码,Integer,生成,SettingsPage.Options.Gen.cs,hwdec-threads,保留原键和值,SchemaLabel_Mpv_hwdec_threads
+Mpv_vd_apply_cropping,应用编码器裁剪,SchemaLabel_Mpv_vd_apply_cropping,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-apply-cropping,保留原键和值,SchemaLabel_Mpv_vd_apply_cropping
+Mpv_vd_lavc_assume_old_x264,按旧版 x264 处理,SchemaLabel_Mpv_vd_lavc_assume_old_x264,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-lavc-assume-old-x264,保留原键和值,SchemaLabel_Mpv_vd_lavc_assume_old_x264
+Mpv_vd_lavc_bitexact,位精确解码,SchemaLabel_Mpv_vd_lavc_bitexact,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-lavc-bitexact,保留原键和值,SchemaLabel_Mpv_vd_lavc_bitexact
+Mpv_vd_lavc_check_hw_profile,校验解码器档次,SchemaLabel_Mpv_vd_lavc_check_hw_profile,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-lavc-check-hw-profile,保留原键和值,SchemaLabel_Mpv_vd_lavc_check_hw_profile
+Mpv_vd_lavc_fast,非规范加速,SchemaLabel_Mpv_vd_lavc_fast,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-lavc-fast,保留原键和值,SchemaLabel_Mpv_vd_lavc_fast
+Mpv_vd_lavc_film_grain,GPU 胶片颗粒,SchemaLabel_Mpv_vd_lavc_film_grain,视频,video-decode,SectionGenVideoDecode,视频,解码,StringList,生成,SettingsPage.Options.Gen.cs,vd-lavc-film-grain,保留原键和值,SchemaLabel_Mpv_vd_lavc_film_grain
+Mpv_vd_lavc_framedrop,解码器丢帧模式,SchemaLabel_Mpv_vd_lavc_framedrop,视频,video-decode,SectionGenVideoDecode,视频,解码,StringList,生成,SettingsPage.Options.Gen.cs,vd-lavc-framedrop,保留原键和值,SchemaLabel_Mpv_vd_lavc_framedrop
+Mpv_vd_lavc_show_all,显示损坏帧,SchemaLabel_Mpv_vd_lavc_show_all,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-lavc-show-all,保留原键和值,SchemaLabel_Mpv_vd_lavc_show_all
+Mpv_vd_lavc_skipframe,整帧跳过,SchemaLabel_Mpv_vd_lavc_skipframe,视频,video-decode,SectionGenVideoDecode,视频,解码,StringList,生成,SettingsPage.Options.Gen.cs,vd-lavc-skipframe,保留原键和值,SchemaLabel_Mpv_vd_lavc_skipframe
+Mpv_vd_lavc_skipidct,跳过 IDCT,SchemaLabel_Mpv_vd_lavc_skipidct,视频,video-decode,SectionGenVideoDecode,视频,解码,StringList,生成,SettingsPage.Options.Gen.cs,vd-lavc-skipidct,保留原键和值,SchemaLabel_Mpv_vd_lavc_skipidct
+Mpv_vd_lavc_skiploopfilter,跳过环路滤波,SchemaLabel_Mpv_vd_lavc_skiploopfilter,视频,video-decode,SectionGenVideoDecode,视频,解码,StringList,生成,SettingsPage.Options.Gen.cs,vd-lavc-skiploopfilter,保留原键和值,SchemaLabel_Mpv_vd_lavc_skiploopfilter
+Mpv_vd_lavc_threads,解码线程数,SchemaLabel_Mpv_vd_lavc_threads,视频,video-decode,SectionGenVideoDecode,视频,解码,Integer,生成,SettingsPage.Options.Gen.cs,vd-lavc-threads,保留原键和值,SchemaLabel_Mpv_vd_lavc_threads
+Mpv_vd_queue_enable,解码独立线程,SchemaLabel_Mpv_vd_queue_enable,视频,video-decode,SectionGenVideoDecode,视频,解码,Boolean,生成,SettingsPage.Options.Gen.cs,vd-queue-enable,保留原键和值,SchemaLabel_Mpv_vd_queue_enable
+Mpv_vd_queue_max_bytes,队列上限（字节）,SchemaLabel_Mpv_vd_queue_max_bytes,视频,video-decode,SectionGenVideoDecode,视频,解码,String,生成,SettingsPage.Options.Gen.cs,vd-queue-max-bytes,保留原键和值,SchemaLabel_Mpv_vd_queue_max_bytes
+Mpv_vd_queue_max_samples,队列上限（帧数）,SchemaLabel_Mpv_vd_queue_max_samples,视频,video-decode,SectionGenVideoDecode,视频,解码,Integer,生成,SettingsPage.Options.Gen.cs,vd-queue-max-samples,保留原键和值,SchemaLabel_Mpv_vd_queue_max_samples
+Mpv_vd_queue_max_secs,队列上限（秒）,SchemaLabel_Mpv_vd_queue_max_secs,视频,video-decode,SectionGenVideoDecode,视频,解码,Double,生成,SettingsPage.Options.Gen.cs,vd-queue-max-secs,保留原键和值,SchemaLabel_Mpv_vd_queue_max_secs
+VideoDecodeDirect,解码直接输出到显存,Decode directly to GPU,视频,video-decode,SectionVideoDecode,视频,解码,StringList,手写,SettingsPage.Options.Advanced.cs,vd-lavc-dr,保留原键和值,SettingsVideoDecodeDirect
+D3d11Adapter,D3D11 显卡,D3D11 adapter,视频,video-output,SectionGpuD3d11,视频,输出,StringList,手写,SettingsPage.Options.Advanced.cs,d3d11-adapter,保留原键和值,SettingsD3d11Adapter
+D3d11ExclusiveFs,D3D11 独占全屏,D3D11 exclusive fullscreen,视频,video-output,SectionGpuD3d11,视频,输出,Boolean,手写,SettingsPage.Options.Advanced.cs,d3d11-exclusive-fs,保留原键和值,SettingsD3d11ExclusiveFs
+D3d11Flip,D3D11 翻转呈现,D3D11 flip presentation,视频,video-output,SectionGpuD3d11,视频,输出,Boolean,手写,SettingsPage.Options.Advanced.cs,d3d11-flip,保留原键和值,SettingsD3d11Flip
+D3d11OutputFormat,D3D11 输出格式,D3D11 output format,视频,video-output,SectionGpuD3d11,视频,输出,StringList,手写,SettingsPage.Options.Advanced.cs,d3d11-output-format,保留原键和值,SettingsD3d11OutputFormat
+D3d11SyncInterval,D3D11 同步间隔,D3D11 sync interval,视频,video-output,SectionGpuD3d11,视频,输出,Integer,手写,SettingsPage.Options.Advanced.cs,d3d11-sync-interval,保留原键和值,SettingsD3d11SyncInterval
+D3d11Warp,D3D11 软件渲染（WARP）,D3D11 software rendering (WARP),视频,video-output,SectionGpuD3d11,视频,输出,StringList,手写,SettingsPage.Options.Advanced.cs,d3d11-warp,保留原键和值,SettingsD3d11Warp
+GpuApi,图形 API,Graphics API,视频,video-output,SectionGpuD3d11,视频,输出,StringList,手写,SettingsPage.Options.Advanced.cs,gpu-api,保留原键和值,SettingsGpuApi
+GpuContext,图形上下文,Graphics context,视频,video-output,SectionGpuD3d11,视频,输出,StringList,手写,SettingsPage.Options.Advanced.cs,gpu-context,保留原键和值,SettingsGpuContext
+Mpv_background,透明背景填充,SchemaLabel_Mpv_background,视频,video-output,SectionGenVideoOutput,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,background,保留原键和值,SchemaLabel_Mpv_background
+Mpv_background_blur_radius,背景模糊半径,SchemaLabel_Mpv_background_blur_radius,视频,video-output,SectionGenVideoOutput,视频,输出,Double,生成,SettingsPage.Options.Gen.cs,background-blur-radius,保留原键和值,SchemaLabel_Mpv_background_blur_radius
+Mpv_background_color,背景颜色,SchemaLabel_Mpv_background_color,视频,video-output,SectionGenVideoOutput,视频,输出,String,生成,SettingsPage.Options.Gen.cs,background-color,保留原键和值,SchemaLabel_Mpv_background_color
+Mpv_corner_rounding,画面圆角,SchemaLabel_Mpv_corner_rounding,视频,desktop-colour-gpu,SectionGenGpuBackend,视频,输出,Double,生成,SettingsPage.Options.Gen.cs,corner-rounding,保留原键和值,SchemaLabel_Mpv_corner_rounding
+Mpv_d3d11_composition_size,D3D11 合成尺寸,SchemaLabel_Mpv_d3d11_composition_size,视频,video-output,SectionGenVideoOutput,视频,输出,String,生成,SettingsPage.Options.Gen.cs,d3d11-composition-size,保留原键和值,SchemaLabel_Mpv_d3d11_composition_size
+Mpv_d3d11_feature_level,D3D11 功能级别,SchemaLabel_Mpv_d3d11_feature_level,视频,video-output,SectionGenVideoOutput,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,d3d11-feature-level,保留原键和值,SchemaLabel_Mpv_d3d11_feature_level
+Mpv_d3d11_output_mode,D3D11 输出模式,SchemaLabel_Mpv_d3d11_output_mode,视频,video-output,SectionGenVideoOutput,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,d3d11-output-mode,保留原键和值,SchemaLabel_Mpv_d3d11_output_mode
+Mpv_display_tags,显示的元数据标签,SchemaLabel_Mpv_display_tags,视频,video-output,SectionGenVideoOutput,视频,输出,String,生成,SettingsPage.Options.Gen.cs,display-tags,保留原键和值,SchemaLabel_Mpv_display_tags
+Mpv_fbo_format,渲染目标格式,SchemaLabel_Mpv_fbo_format,视频,desktop-colour-gpu,SectionGenGpuBackend,视频,输出,String,生成,SettingsPage.Options.Gen.cs,fbo-format,保留原键和值,SchemaLabel_Mpv_fbo_format
+Mpv_image_lut,解码阶段 LUT 文件,SchemaLabel_Mpv_image_lut,视频,video-output,SectionGenVideoOutput,视频,输出,String,生成,SettingsPage.Options.Gen.cs,image-lut,保留原键和值,SchemaLabel_Mpv_image_lut
+Mpv_image_lut_type,解码阶段 LUT 类型,SchemaLabel_Mpv_image_lut_type,视频,video-output,SectionGenVideoOutput,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,image-lut-type,保留原键和值,SchemaLabel_Mpv_image_lut_type
+Mpv_libplacebo_opts,libplacebo 原始参数,SchemaLabel_Mpv_libplacebo_opts,视频,desktop-colour-gpu,SectionGenGpuBackend,视频,输出,String,生成,SettingsPage.Options.Gen.cs,libplacebo-opts,保留原键和值,SchemaLabel_Mpv_libplacebo_opts
+Mpv_lut,色彩转换 LUT 文件,SchemaLabel_Mpv_lut,视频,video-output,SectionGenVideoOutput,视频,输出,String,生成,SettingsPage.Options.Gen.cs,lut,保留原键和值,SchemaLabel_Mpv_lut
+Mpv_lut_type,LUT 类型,SchemaLabel_Mpv_lut_type,视频,video-output,SectionGenVideoOutput,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,lut-type,保留原键和值,SchemaLabel_Mpv_lut_type
+Mpv_spirv_compiler,SPIR-V 编译器,SchemaLabel_Mpv_spirv_compiler,视频,desktop-colour-gpu,SectionGenGpuBackend,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,spirv-compiler,保留原键和值,SchemaLabel_Mpv_spirv_compiler
+Mpv_vo_direct3d_disable_texture_align,禁用纹理对齐,SchemaLabel_Mpv_vo_direct3d_disable_texture_align,视频,video-output,SectionGenVideoOutput,视频,输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-direct3d-disable-texture-align,保留原键和值,SchemaLabel_Mpv_vo_direct3d_disable_texture_align
+Mpv_vo_direct3d_exact_backbuffer,后备缓冲精确匹配窗口,SchemaLabel_Mpv_vo_direct3d_exact_backbuffer,视频,video-output,SectionGenVideoOutput,视频,输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-direct3d-exact-backbuffer,保留原键和值,SchemaLabel_Mpv_vo_direct3d_exact_backbuffer
+Mpv_vo_direct3d_force_power_of_2,强制 2 的幂纹理,SchemaLabel_Mpv_vo_direct3d_force_power_of_2,视频,video-output,SectionGenVideoOutput,视频,输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-direct3d-force-power-of-2,保留原键和值,SchemaLabel_Mpv_vo_direct3d_force_power_of_2
+Mpv_vo_direct3d_swap_discard,交换效果 DISCARD,SchemaLabel_Mpv_vo_direct3d_swap_discard,视频,video-output,SectionGenVideoOutput,视频,输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-direct3d-swap-discard,保留原键和值,SchemaLabel_Mpv_vo_direct3d_swap_discard
+Mpv_vo_direct3d_texture_memory,纹理内存位置,SchemaLabel_Mpv_vo_direct3d_texture_memory,视频,video-output,SectionGenVideoOutput,视频,输出,StringList,生成,SettingsPage.Options.Gen.cs,vo-direct3d-texture-memory,保留原键和值,SchemaLabel_Mpv_vo_direct3d_texture_memory
+Mpv_vo_mmcss_profile,MMCSS 线程档位,SchemaLabel_Mpv_vo_mmcss_profile,视频,video-output,SectionGenVideoOutput,视频,输出,String,生成,SettingsPage.Options.Gen.cs,vo-mmcss-profile,保留原键和值,SchemaLabel_Mpv_vo_mmcss_profile
+Mpv_vo_image_avif_encoder,AVIF 编码器,SchemaLabel_Mpv_vo_image_avif_encoder,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,String,生成,SettingsPage.Options.Gen.cs,vo-image-avif-encoder,保留原键和值,SchemaLabel_Mpv_vo_image_avif_encoder
+Mpv_vo_image_avif_opts,AVIF 编码器参数,SchemaLabel_Mpv_vo_image_avif_opts,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,String,生成,SettingsPage.Options.Gen.cs,vo-image-avif-opts,保留原键和值,SchemaLabel_Mpv_vo_image_avif_opts
+Mpv_vo_image_avif_pixfmt,AVIF 像素格式,SchemaLabel_Mpv_vo_image_avif_pixfmt,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,String,生成,SettingsPage.Options.Gen.cs,vo-image-avif-pixfmt,保留原键和值,SchemaLabel_Mpv_vo_image_avif_pixfmt
+Mpv_vo_image_format,图片输出格式,SchemaLabel_Mpv_vo_image_format,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,StringList,生成,SettingsPage.Options.Gen.cs,vo-image-format,保留原键和值,SchemaLabel_Mpv_vo_image_format
+Mpv_vo_image_high_bit_depth,高位深截图,SchemaLabel_Mpv_vo_image_high_bit_depth,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-image-high-bit-depth,保留原键和值,SchemaLabel_Mpv_vo_image_high_bit_depth
+Mpv_vo_image_jpeg_quality,JPEG 质量,SchemaLabel_Mpv_vo_image_jpeg_quality,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Integer,生成,SettingsPage.Options.Gen.cs,vo-image-jpeg-quality,保留原键和值,SchemaLabel_Mpv_vo_image_jpeg_quality
+Mpv_vo_image_jpeg_source_chroma,JPEG 取源色度,SchemaLabel_Mpv_vo_image_jpeg_source_chroma,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-image-jpeg-source-chroma,保留原键和值,SchemaLabel_Mpv_vo_image_jpeg_source_chroma
+Mpv_vo_image_jxl_distance,JXL 压缩距离,SchemaLabel_Mpv_vo_image_jxl_distance,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Double,生成,SettingsPage.Options.Gen.cs,vo-image-jxl-distance,保留原键和值,SchemaLabel_Mpv_vo_image_jxl_distance
+Mpv_vo_image_jxl_effort,JXL 压缩力度,SchemaLabel_Mpv_vo_image_jxl_effort,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Integer,生成,SettingsPage.Options.Gen.cs,vo-image-jxl-effort,保留原键和值,SchemaLabel_Mpv_vo_image_jxl_effort
+Mpv_vo_image_outdir,截图输出目录,SchemaLabel_Mpv_vo_image_outdir,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,String,生成,SettingsPage.Options.Gen.cs,vo-image-outdir,保留原键和值,SchemaLabel_Mpv_vo_image_outdir
+Mpv_vo_image_png_compression,PNG 压缩级别,SchemaLabel_Mpv_vo_image_png_compression,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Integer,生成,SettingsPage.Options.Gen.cs,vo-image-png-compression,保留原键和值,SchemaLabel_Mpv_vo_image_png_compression
+Mpv_vo_image_png_filter,PNG 滤波方式,SchemaLabel_Mpv_vo_image_png_filter,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Integer,生成,SettingsPage.Options.Gen.cs,vo-image-png-filter,保留原键和值,SchemaLabel_Mpv_vo_image_png_filter
+Mpv_vo_image_tag_colorspace,写入色彩空间标记,SchemaLabel_Mpv_vo_image_tag_colorspace,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-image-tag-colorspace,保留原键和值,SchemaLabel_Mpv_vo_image_tag_colorspace
+Mpv_vo_image_webp_compression,WebP 压缩级别,SchemaLabel_Mpv_vo_image_webp_compression,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Integer,生成,SettingsPage.Options.Gen.cs,vo-image-webp-compression,保留原键和值,SchemaLabel_Mpv_vo_image_webp_compression
+Mpv_vo_image_webp_lossless,WebP 无损,SchemaLabel_Mpv_vo_image_webp_lossless,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Boolean,生成,SettingsPage.Options.Gen.cs,vo-image-webp-lossless,保留原键和值,SchemaLabel_Mpv_vo_image_webp_lossless
+Mpv_vo_image_webp_quality,WebP 质量,SchemaLabel_Mpv_vo_image_webp_quality,视频,video-screenshot,SectionGenScreenshot,视频,输出/图像文件输出,Integer,生成,SettingsPage.Options.Gen.cs,vo-image-webp-quality,保留原键和值,SchemaLabel_Mpv_vo_image_webp_quality
+AdLavcDownmix,解码器立体声下混,Decoder stereo downmix,音频,audio-quality,SectionAudioOutput,音频,声道,Boolean,手写,SettingsPage.Options.Audio.cs,ad-lavc-downmix,保留原键和值,SettingsAdLavcDownmix
+AudioChannels,声道,Audio channels,音频,audio-output,SectionAudioOutput,音频,声道,StringList,手写,SettingsPage.Options.Audio.cs,audio-channels,保留原键和值,SettingsAudioChannels
+AudioNormalizeDownmix,降混音标准化,Normalize downmix,音频,audio-quality,SectionAudioOutput,音频,声道,Boolean,手写,SettingsPage.Options.Audio.cs,audio-normalize-downmix,保留原键和值,SettingsAudioNormalizeDownmix
+AudioDisplay,音频文件显示,Audio file display,音频,audio-external,SectionAudioCoverArt,音频,外部音频,StringList,手写,SettingsPage.Options.Advanced.cs,audio-display,保留原键和值,SettingsAudioDisplay
+AudioExts,音频扩展名,Audio extensions,音频,audio-external,SectionAudioExternal,音频,外部音频,CheckList,手写,SettingsPage.Options.Playback.cs,audio-exts,保留原键和值,SettingsAudioExts
+AudioFileAuto,自动加载外挂音频,Auto-load audio files,音频,audio-external,SectionAudioExternal,音频,外部音频,StringList,手写,SettingsPage.Options.Audio.cs,audio-file-auto,保留原键和值,SettingsAudioFileAuto
+AudioFilePaths,外挂音频搜索目录,External audio folders,音频,audio-external,SectionAudioExternal,音频,外部音频,MultiList,手写,SettingsPage.Options.Audio.cs,audio-file-paths,保留原键和值,SettingsAudioFilePaths
+AudioLanguage,首选音频语言,Preferred audio language,音频,audio-external,SectionAudioOutput,音频,外部音频,StringList,手写,SettingsPage.Options.Audio.cs,alang,保留原键和值,SettingsAudioLanguage
+Mpv_audio_files,外挂音频文件,SchemaLabel_Mpv_audio_files,音频,audio-external,SectionGenAudioOut,音频,外部音频,String,生成,SettingsPage.Options.Gen.cs,audio-files,保留原键和值,SchemaLabel_Mpv_audio_files
+AudioBuffer,音频缓冲（秒）,Audio buffer (seconds),音频,audio-quality,SectionAudioOutput,音频,音质,Double,手写,SettingsPage.Options.Audio.cs,audio-buffer,保留原键和值,SettingsAudioBuffer
+AudioGapless,无缝播放,Gapless audio,音频,audio-quality,SectionAudioOutput,音频,音质,StringList,手写,SettingsPage.Options.Audio.cs,gapless-audio,保留原键和值,SettingsAudioGapless
+AudioWaitOpen,等待音频打开,Wait for audio open,音频,audio-quality,SectionAudioOutput,音频,音质,Double,手写,SettingsPage.Options.Audio.cs,audio-wait-open,保留原键和值,SettingsAudioWaitOpen
+Mpv_ad_lavc_ac3drc,AC-3 动态范围压缩,SchemaLabel_Mpv_ad_lavc_ac3drc,音频,audio-quality,SectionGenAudioDecode,音频,音质,Double,生成,SettingsPage.Options.Gen.cs,ad-lavc-ac3drc,保留原键和值,SchemaLabel_Mpv_ad_lavc_ac3drc
+Mpv_ad_lavc_threads,音频解码线程数,SchemaLabel_Mpv_ad_lavc_threads,音频,audio-quality,SectionGenAudioDecode,音频,音质,Integer,生成,SettingsPage.Options.Gen.cs,ad-lavc-threads,保留原键和值,SchemaLabel_Mpv_ad_lavc_threads
+Mpv_ad_queue_enable,解码独立线程,SchemaLabel_Mpv_ad_queue_enable,音频,audio-quality,SectionGenAudioDecode,音频,音质,Boolean,生成,SettingsPage.Options.Gen.cs,ad-queue-enable,保留原键和值,SchemaLabel_Mpv_ad_queue_enable
+Mpv_ad_queue_max_bytes,队列内存上限,SchemaLabel_Mpv_ad_queue_max_bytes,音频,audio-quality,SectionGenAudioDecode,音频,音质,String,生成,SettingsPage.Options.Gen.cs,ad-queue-max-bytes,保留原键和值,SchemaLabel_Mpv_ad_queue_max_bytes
+Mpv_ad_queue_max_samples,队列采样数上限,SchemaLabel_Mpv_ad_queue_max_samples,音频,audio-quality,SectionGenAudioDecode,音频,音质,Integer,生成,SettingsPage.Options.Gen.cs,ad-queue-max-samples,保留原键和值,SchemaLabel_Mpv_ad_queue_max_samples
+Mpv_ad_queue_max_secs,队列时长上限,SchemaLabel_Mpv_ad_queue_max_secs,音频,audio-quality,SectionGenAudioDecode,音频,音质,Double,生成,SettingsPage.Options.Gen.cs,ad-queue-max-secs,保留原键和值,SchemaLabel_Mpv_ad_queue_max_secs
+Mpv_audio_demuxer,外挂音频分离器,SchemaLabel_Mpv_audio_demuxer,音频,audio-quality,SectionGenAudioDecode,音频,音质,String,生成,SettingsPage.Options.Gen.cs,audio-demuxer,保留原键和值,SchemaLabel_Mpv_audio_demuxer
+Mpv_audio_fallback_to_null,无设备时静默播放,SchemaLabel_Mpv_audio_fallback_to_null,音频,audio-quality,SectionGenAudioDecode,音频,音质,Boolean,生成,SettingsPage.Options.Gen.cs,audio-fallback-to-null,保留原键和值,SchemaLabel_Mpv_audio_fallback_to_null
+Mpv_audio_resample_cutoff,重采样截止频率,SchemaLabel_Mpv_audio_resample_cutoff,音频,audio-quality,SectionGenResample,音频,音质,Double,生成,SettingsPage.Options.Gen.cs,audio-resample-cutoff,保留原键和值,SchemaLabel_Mpv_audio_resample_cutoff
+Mpv_audio_resample_filter_size,重采样滤波器长度,SchemaLabel_Mpv_audio_resample_filter_size,音频,audio-quality,SectionGenResample,音频,音质,Integer,生成,SettingsPage.Options.Gen.cs,audio-resample-filter-size,保留原键和值,SchemaLabel_Mpv_audio_resample_filter_size
+Mpv_audio_resample_linear,滤波器线性插值,SchemaLabel_Mpv_audio_resample_linear,音频,audio-quality,SectionGenResample,音频,音质,Boolean,生成,SettingsPage.Options.Gen.cs,audio-resample-linear,保留原键和值,SchemaLabel_Mpv_audio_resample_linear
+Mpv_audio_resample_max_output_size,重采样单帧上限,SchemaLabel_Mpv_audio_resample_max_output_size,音频,audio-quality,SectionGenResample,音频,音质,Double,生成,SettingsPage.Options.Gen.cs,audio-resample-max-output-size,保留原键和值,SchemaLabel_Mpv_audio_resample_max_output_size
+Mpv_audio_resample_phase_shift,重采样相位数量,SchemaLabel_Mpv_audio_resample_phase_shift,音频,audio-quality,SectionGenResample,音频,音质,Integer,生成,SettingsPage.Options.Gen.cs,audio-resample-phase-shift,保留原键和值,SchemaLabel_Mpv_audio_resample_phase_shift
+AudioPitchCorrection,音频音调校正,Audio pitch correction,音频,audio-volume,SectionAudioOutput,音频,音量与增益,Boolean,手写,SettingsPage.Options.Audio.cs,audio-pitch-correction,保留原键和值,SettingsAudioPitchCorrection
+Mpv_mute,启动时静音,SchemaLabel_Mpv_mute,音频,audio-volume,SectionGenAudio,音频,音量与增益,Boolean,生成,SettingsPage.Options.Gen.cs,mute,保留原键和值,SchemaLabel_Mpv_mute
+Mpv_pitch,音频音高,SchemaLabel_Mpv_pitch,音频,audio-volume,SectionGenAudioOut,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,pitch,保留原键和值,SchemaLabel_Mpv_pitch
+Mpv_replaygain_clip,允许削波,SchemaLabel_Mpv_replaygain_clip,音频,audio-volume,SectionGenAudio,音频,音量与增益,Boolean,生成,SettingsPage.Options.Gen.cs,replaygain-clip,保留原键和值,SchemaLabel_Mpv_replaygain_clip
+Mpv_replaygain_fallback,无标签时的增益,SchemaLabel_Mpv_replaygain_fallback,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,replaygain-fallback,保留原键和值,SchemaLabel_Mpv_replaygain_fallback
+Mpv_replaygain_preamp,增益调整量,SchemaLabel_Mpv_replaygain_preamp,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,replaygain-preamp,保留原键和值,SchemaLabel_Mpv_replaygain_preamp
+Mpv_volume,启动音量,SchemaLabel_Mpv_volume,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,volume,保留原键和值,SchemaLabel_Mpv_volume
+Mpv_volume_gain,音量增益,SchemaLabel_Mpv_volume_gain,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,volume-gain,保留原键和值,SchemaLabel_Mpv_volume_gain
+Mpv_volume_gain_max,音量增益上限,SchemaLabel_Mpv_volume_gain_max,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,volume-gain-max,保留原键和值,SchemaLabel_Mpv_volume_gain_max
+Mpv_volume_gain_min,音量增益下限,SchemaLabel_Mpv_volume_gain_min,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,volume-gain-min,保留原键和值,SchemaLabel_Mpv_volume_gain_min
+Mpv_volume_max,volume-max（源码默认，简中键缺失）,SchemaLabel_Mpv_volume_max,音频,audio-volume,SectionGenAudio,音频,音量与增益,Double,生成,SettingsPage.Options.Gen.cs,volume-max,同指 volume-max，先核读写、类型、覆盖与兼容，不可直接删键,SchemaLabel_Mpv_volume_max
+Replaygain,ReplayGain 响度均衡,ReplayGain,音频,audio-volume,SectionAudioVolume,音频,音量与增益,StringList,手写,SettingsPage.Options.Audio.cs,replaygain,保留原键和值,SettingsReplaygain
+VolumeMax,最大音量（%）,Max volume (%),音频,audio-volume,SectionAudioVolume,音频,音量与增益,Integer,手写,SettingsPage.Options.Playback.cs,volume-max,同指 volume-max，先核读写、类型、覆盖与兼容，不可直接删键,SettingsVolumeMax
+AudioDelay,音频延迟（秒）,Audio delay (s),音频,audio-volume,SectionAudioOutput,音频,音频同步,Double,手写,SettingsPage.Options.Audio.cs,audio-delay,保留原键和值,SettingsAudioDelay
+Mpv_autosync,自动音画同步,SchemaLabel_Mpv_autosync,音频,audio-volume,SectionGenSync,音频,音频同步,Integer,生成,SettingsPage.Options.Gen.cs,autosync,保留原键和值,SchemaLabel_Mpv_autosync
+Mpv_initial_audio_sync,起播时对齐音频,SchemaLabel_Mpv_initial_audio_sync,音频,audio-volume,SectionGenSync,音频,音频同步,Boolean,生成,SettingsPage.Options.Gen.cs,initial-audio-sync,保留原键和值,SchemaLabel_Mpv_initial_audio_sync
+AudioDevice,音频输出设备,Audio output device,音频,audio-output,SectionAudioOutput,音频,音频输出,StringList,手写,SettingsPage.Options.Audio.cs,audio-device,保留原键和值,SettingsAudioDevice
+AudioExclusive,独占音频模式,Exclusive audio mode,音频,audio-output,SectionAudioOutput,音频,音频输出,Boolean,手写,SettingsPage.Options.Audio.cs,audio-exclusive,保留原键和值,SettingsAudioExclusive
+AudioFormat,音频输出格式,Audio output format,音频,audio-output,SectionAudioOutput,音频,音频输出,StringList,手写,SettingsPage.Options.Audio.cs,audio-format,保留原键和值,SettingsAudioFormat
+AudioSampleRate,音频输出采样率,Audio output sample rate,音频,audio-output,SectionAudioOutput,音频,音频输出,Integer,手写,SettingsPage.Options.Audio.cs,audio-samplerate,保留原键和值,SettingsAudioSampleRate
+AudioSpdif,音频直通（SPDIF 比特流）,Bitstream audio (SPDIF passthrough),音频,audio-output,SectionAudioOutput,音频,音频输出,StringList,手写,SettingsPage.Options.Audio.cs,audio-spdif,保留原键和值,SettingsAudioSpdif
+AudioStreamSilence,无音频时输出静音,Output silence when no audio,音频,audio-output,SectionAudioOutput,音频,音频输出,Boolean,手写,SettingsPage.Options.Audio.cs,audio-stream-silence,保留原键和值,SettingsAudioStreamSilence
+Mpv_audio_client_name,上报的应用名称,SchemaLabel_Mpv_audio_client_name,音频,audio-output,SectionGenAudioOut,音频,音频输出,String,生成,SettingsPage.Options.Gen.cs,audio-client-name,保留原键和值,SchemaLabel_Mpv_audio_client_name
+Mpv_audio_set_media_role,上报媒体角色,SchemaLabel_Mpv_audio_set_media_role,音频,audio-output,SectionGenAudioOut,音频,音频输出,Boolean,生成,SettingsPage.Options.Gen.cs,audio-set-media-role,保留原键和值,SchemaLabel_Mpv_audio_set_media_role
+Mpv_wasapi_exclusive_buffer,WASAPI 独占缓冲,SchemaLabel_Mpv_wasapi_exclusive_buffer,音频,audio-output,SectionGenAudioOut,音频,音频输出,StringList,生成,SettingsPage.Options.Gen.cs,wasapi-exclusive-buffer,保留原键和值,SchemaLabel_Mpv_wasapi_exclusive_buffer
+BlendSubtitles,将字幕混合进视频,Blend subtitles into video,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,StringList,手写,SettingsPage.Options.Subtitles.cs,blend-subtitles,保留原键和值,SettingsBlendSubtitles
+Mpv_sub_ass,ASS 原生渲染,SchemaLabel_Mpv_sub_ass,字幕,subtitles-ass,SectionGenSubtitles,字幕,ASS字幕,Boolean,生成,SettingsPage.Options.Gen.cs,sub-ass,保留原键和值,SchemaLabel_Mpv_sub_ass
+Mpv_sub_ass_styles,附加 ASS 样式文件,SchemaLabel_Mpv_sub_ass_styles,字幕,subtitles-ass,SectionGenSubtitles,字幕,ASS字幕,String,生成,SettingsPage.Options.Gen.cs,sub-ass-styles,保留原键和值,SchemaLabel_Mpv_sub_ass_styles
+SecondarySubAssOverride,第二字幕 ASS 样式,Second track ASS styling,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,StringList,手写,SettingsPage.Options.Subtitles.cs,secondary-sub-ass-override,保留原键和值,SettingsSecondarySubAssOverride
+SubAssForceMargins,ASS 字幕输出到黑边,Force ASS subtitles to margins,字幕,subtitles-ass,SectionSubtitlePosition,字幕,ASS字幕,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-ass-force-margins,保留原键和值,SettingsSubAssForceMargins
+SubAssJustify,ASS 字幕两端对齐,Justify ASS subtitles,字幕,subtitles-ass,SectionSubtitlePosition,字幕,ASS字幕,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-ass-justify,保留原键和值,SettingsSubAssJustify
+SubAssOverride,ASS 覆盖模式,ASS override mode,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-ass-override,保留原键和值,SettingsSubAssOverride
+SubAssPruneDelay,ASS 事件保留时长,ASS event retention,字幕,subtitles-ass,SectionSubtitlePosition,字幕,ASS字幕,Double,手写,SettingsPage.Options.Subtitles.cs,sub-ass-prune-delay,保留原键和值,SettingsSubAssPruneDelay
+SubAssScaleWithWindow,ASS 字幕随窗口缩放,Scale ASS subtitles with window,字幕,subtitles-ass,SectionSubtitlePosition,字幕,ASS字幕,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-ass-scale-with-window,保留原键和值,SettingsSubAssScaleWithWindow
+SubAssStyleOverrides,ASS 样式覆盖,ASS style overrides,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,String,手写,SettingsPage.Options.Subtitles.cs,sub-ass-style-overrides,保留原键和值,SettingsSubAssStyleOverrides
+SubAssUseVideoData,ASS 视频数据,ASS video data,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-ass-use-video-data,保留原键和值,SettingsSubAssUseVideoData
+SubAssVideoAspectOverride,ASS 视频宽高比覆盖,ASS video aspect override,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,String,手写,SettingsPage.Options.Subtitles.cs,sub-ass-video-aspect-override,保留原键和值,SettingsSubAssVideoAspectOverride
+SubAssVsfilterColorCompat,ASS VSFilter 颜色兼容,ASS VSFilter color compatibility,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-ass-vsfilter-color-compat,保留原键和值,SettingsSubAssVsfilterColorCompat
+SubEmbeddedFonts,内嵌字体,Embedded fonts,字幕,subtitles-ass,SectionSubtitleAss,字幕,ASS字幕,Boolean,手写,SettingsPage.Options.Subtitles.cs,embeddedfonts,保留原键和值,SettingsSubEmbeddedFonts
+SecondarySubPos,第二字幕位置（%）,Second track position (%),字幕,subtitles-position,SectionSubtitleAss,字幕,位置与对齐,Double,手写,SettingsPage.Options.Subtitles.cs,secondary-sub-pos,保留原键和值,SettingsSecondarySubPos
+SecondarySubScale,第二字幕大小,Second track size,字幕,subtitles-position,SectionSubtitleAss,字幕,位置与对齐,Double,手写,SettingsPage.Options.Subtitles.cs,secondary-sub-scale,保留原键和值,SettingsSecondarySubScale
+SubAlignX,字幕水平对齐,Subtitle horizontal alignment,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-align-x,保留原键和值,SettingsSubAlignX
+SubAlignY,字幕垂直对齐,Subtitle vertical alignment,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-align-y,保留原键和值,SettingsSubAlignY
+SubJustify,字幕对齐方式,Subtitle justification,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-justify,保留原键和值,SettingsSubJustify
+SubMarginX,字幕水平边距,Subtitle horizontal margin,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-margin-x,保留原键和值,SettingsSubMarginX
+SubMarginY,字幕垂直边距,Subtitle vertical margin,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-margin-y,保留原键和值,SettingsSubMarginY
+SubMarginYOffset,字幕垂直偏移,Vertical offset,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-margin-y-offset,保留原键和值,SettingsSubMarginYOffset
+SubPos,字幕位置（%）,Subtitle position (%),字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-pos,保留原键和值,SettingsSubPos
+SubUseMargins,字幕显示在黑边区域,Subtitles in margins,字幕,subtitles-position,SectionSubtitlePosition,字幕,位置与对齐,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-use-margins,保留原键和值,SettingsSubUseMargins
+Mpv_secondary_sid,第二字幕轨,SchemaLabel_Mpv_secondary_sid,字幕,subtitles-behavior,SectionGenSubtitles,字幕,加载行为,StringList,生成,SettingsPage.Options.Gen.cs,secondary-sid,保留原键和值,SchemaLabel_Mpv_secondary_sid
+Mpv_sub_auto_exts,自动匹配的扩展名,SchemaLabel_Mpv_sub_auto_exts,字幕,subtitles-behavior,SectionGenSubtitlesSource,字幕,加载行为,String,生成,SettingsPage.Options.Gen.cs,sub-auto-exts,保留原键和值,SchemaLabel_Mpv_sub_auto_exts
+Mpv_sub_create_cc_track,预建隐藏字幕轨,SchemaLabel_Mpv_sub_create_cc_track,字幕,subtitles-behavior,SectionGenSubtitlesSource,字幕,加载行为,Boolean,生成,SettingsPage.Options.Gen.cs,sub-create-cc-track,保留原键和值,SchemaLabel_Mpv_sub_create_cc_track
+Mpv_sub_demuxer,字幕解复用器,SchemaLabel_Mpv_sub_demuxer,字幕,subtitles-behavior,SectionGenSubtitlesSource,字幕,加载行为,String,生成,SettingsPage.Options.Gen.cs,sub-demuxer,保留原键和值,SchemaLabel_Mpv_sub_demuxer
+Mpv_sub_files,外挂字幕文件,SchemaLabel_Mpv_sub_files,字幕,subtitles-behavior,SectionGenSubtitlesSource,字幕,加载行为,String,生成,SettingsPage.Options.Gen.cs,sub-files,保留原键和值,SchemaLabel_Mpv_sub_files
+Mpv_teletext_page,图文电视页码,SchemaLabel_Mpv_teletext_page,字幕,subtitles-behavior,SectionGenSubtitles,字幕,加载行为,Integer,生成,SettingsPage.Options.Gen.cs,teletext-page,保留原键和值,SchemaLabel_Mpv_teletext_page
+SecondarySubVisibility,显示第二字幕轨,Show the second track,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,secondary-sub-visibility,保留原键和值,SettingsSecondarySubVisibility
+SubAuto,自动加载外挂字幕,Auto-load subtitles,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-auto,保留原键和值,SettingsSubAuto
+SubClearOnSeek,跳转时清除字幕,Clear subtitles on seek,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-clear-on-seek,保留原键和值,SettingsSubClearOnSeek
+SubCodePage,字幕编码,Subtitle codepage,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-codepage,保留原键和值,SettingsSubCodePage
+SubFallback,字幕回退,Subtitle fallback,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,StringList,手写,SettingsPage.Options.Subtitles.cs,subs-fallback,保留原键和值,SettingsSubFallback
+SubFilePaths,外挂字幕搜索目录,External subtitle folders,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,MultiList,手写,SettingsPage.Options.Subtitles.cs,sub-file-paths,保留原键和值,SettingsSubFilePaths
+SubFilterSdh,过滤 SDH 音效描述,Filter SDH descriptions,字幕,subtitles-behavior,SectionSubtitleFilter,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-filter-sdh,保留原键和值,SettingsSubFilterSdh
+SubFilterSdhEnclosures,识别括号类型,Bracket characters,字幕,subtitles-behavior,SectionSubtitleFilter,字幕,加载行为,String,手写,SettingsPage.Options.Subtitles.cs,sub-filter-sdh-enclosures,保留原键和值,SettingsSubFilterSdhEnclosures
+SubFilterSdhHarder,更激进的过滤,Filter more aggressively,字幕,subtitles-behavior,SectionSubtitleFilter,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-filter-sdh-harder,保留原键和值,SettingsSubFilterSdhHarder
+SubForcedEventsOnly,只显示强制字幕,Forced events only,字幕,subtitles-behavior,SectionSubtitleFilter,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-forced-events-only,保留原键和值,SettingsSubForcedEventsOnly
+SubVisibility,显示字幕,Show subtitles,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-visibility,保留原键和值,SettingsSubVisibility
+SubsFallbackForced,没有合适字幕时的回退,Fall back to forced,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,StringList,手写,SettingsPage.Options.Subtitles.cs,subs-fallback-forced,保留原键和值,SettingsSubsFallbackForced
+SubsMatchOsLanguage,优先界面语言字幕,Prefer the interface language,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,Boolean,手写,SettingsPage.Options.Subtitles.cs,subs-match-os-language,保留原键和值,SettingsSubsMatchOsLanguage
+SubsWithMatchingAudio,字幕与音轨语言匹配,Match the audio language,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,StringList,手写,SettingsPage.Options.Subtitles.cs,subs-with-matching-audio,保留原键和值,SettingsSubsWithMatchingAudio
+SubtitleLanguage,首选字幕语言,Preferred subtitle language,字幕,subtitles-behavior,SectionSubtitleBehavior,字幕,加载行为,StringList,手写,SettingsPage.Options.Subtitles.cs,slang,保留原键和值,SettingsSubtitleLanguage
+ImageSubsHdrPeak,图形字幕 HDR 峰值亮度（尼特）,Image subtitle HDR peak (nits),字幕,subtitles-image,SectionSubtitleAss,字幕,图片字幕,Integer,手写,SettingsPage.Options.Subtitles.cs,image-subs-hdr-peak,保留原键和值,SettingsImageSubsHdrPeak
+ImageSubsVideoResolution,图形字幕使用视频分辨率,Image subtitles at video resolution,字幕,subtitles-image,SectionSubtitleAss,字幕,图片字幕,Boolean,手写,SettingsPage.Options.Subtitles.cs,image-subs-video-resolution,保留原键和值,SettingsImageSubsVideoResolution
+Mpv_stretch_dvd_subs,拉伸 DVD 字幕,SchemaLabel_Mpv_stretch_dvd_subs,字幕,subtitles-image,SectionGenSubtitles,字幕,图片字幕,Boolean,生成,SettingsPage.Options.Gen.cs,stretch-dvd-subs,保留原键和值,SchemaLabel_Mpv_stretch_dvd_subs
+StretchImageSubsToScreen,拉伸图形字幕到屏幕,Stretch image subtitles to screen,字幕,subtitles-image,SectionSubtitleAss,字幕,图片字幕,Boolean,手写,SettingsPage.Options.Subtitles.cs,stretch-image-subs-to-screen,保留原键和值,SettingsStretchImageSubsToScreen
+SubBitmapMaxSize,位图字幕体积上限,Bitmap subtitle size limit,字幕,subtitles-image,SectionSubtitleFilter,字幕,图片字幕,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-bitmap-max-size,保留原键和值,SettingsSubBitmapMaxSize
+SubHdrPeak,文本字幕 HDR 峰值亮度（尼特）,Text subtitle HDR peak (nits),字幕,subtitles-image,SectionSubtitleStyle,字幕,图片字幕,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-hdr-peak,保留原键和值,SettingsSubHdrPeak
+Mpv_sub_filter_jsre,JS 字幕过滤脚本,SchemaLabel_Mpv_sub_filter_jsre,字幕,subtitles-filter,SectionGenSubtitlesFilter,字幕,时间同步与过滤,String,生成,SettingsPage.Options.Gen.cs,sub-filter-jsre,保留原键和值,SchemaLabel_Mpv_sub_filter_jsre
+Mpv_sub_filter_regex,正则字幕过滤规则,SchemaLabel_Mpv_sub_filter_regex,字幕,subtitles-filter,SectionGenSubtitlesFilter,字幕,时间同步与过滤,String,生成,SettingsPage.Options.Gen.cs,sub-filter-regex,保留原键和值,SchemaLabel_Mpv_sub_filter_regex
+Mpv_sub_filter_regex_enable,启用正则过滤,SchemaLabel_Mpv_sub_filter_regex_enable,字幕,subtitles-filter,SectionGenSubtitlesFilter,字幕,时间同步与过滤,Boolean,生成,SettingsPage.Options.Gen.cs,sub-filter-regex-enable,保留原键和值,SchemaLabel_Mpv_sub_filter_regex_enable
+Mpv_sub_filter_regex_plain,先转纯文本再匹配,SchemaLabel_Mpv_sub_filter_regex_plain,字幕,subtitles-filter,SectionGenSubtitlesFilter,字幕,时间同步与过滤,Boolean,生成,SettingsPage.Options.Gen.cs,sub-filter-regex-plain,保留原键和值,SchemaLabel_Mpv_sub_filter_regex_plain
+Mpv_sub_filter_regex_warn,丢弃行记入警告,SchemaLabel_Mpv_sub_filter_regex_warn,字幕,subtitles-filter,SectionGenSubtitlesFilter,字幕,时间同步与过滤,Boolean,生成,SettingsPage.Options.Gen.cs,sub-filter-regex-warn,保留原键和值,SchemaLabel_Mpv_sub_filter_regex_warn
+Mpv_sub_fix_timing_keep,时间轴修正下限,SchemaLabel_Mpv_sub_fix_timing_keep,字幕,subtitles-filter,SectionGenSubtitlesSource,字幕,时间同步与过滤,Integer,生成,SettingsPage.Options.Gen.cs,sub-fix-timing-keep,保留原键和值,SchemaLabel_Mpv_sub_fix_timing_keep
+Mpv_sub_fps,字幕帧率,SchemaLabel_Mpv_sub_fps,字幕,subtitles-filter,SectionGenSubtitlesSource,字幕,时间同步与过滤,Double,生成,SettingsPage.Options.Gen.cs,sub-fps,保留原键和值,SchemaLabel_Mpv_sub_fps
+Mpv_sub_past_video_end,视频结束后继续显示,SchemaLabel_Mpv_sub_past_video_end,字幕,subtitles-filter,SectionGenSubtitlesSource,字幕,时间同步与过滤,Boolean,生成,SettingsPage.Options.Gen.cs,sub-past-video-end,保留原键和值,SchemaLabel_Mpv_sub_past_video_end
+Mpv_sub_speed,字幕时间轴倍率,SchemaLabel_Mpv_sub_speed,字幕,subtitles-filter,SectionGenSubtitlesSource,字幕,时间同步与过滤,Double,生成,SettingsPage.Options.Gen.cs,sub-speed,保留原键和值,SchemaLabel_Mpv_sub_speed
+Mpv_sub_stretch_durations,拉长字幕时长,SchemaLabel_Mpv_sub_stretch_durations,字幕,subtitles-filter,SectionGenSubtitlesSource,字幕,时间同步与过滤,Boolean,生成,SettingsPage.Options.Gen.cs,sub-stretch-durations,保留原键和值,SchemaLabel_Mpv_sub_stretch_durations
+Mpv_sub_vsfilter_bidi_compat,VSFilter 双向文本兼容,SchemaLabel_Mpv_sub_vsfilter_bidi_compat,字幕,subtitles-filter,SectionGenSubtitlesSource,字幕,时间同步与过滤,Boolean,生成,SettingsPage.Options.Gen.cs,sub-vsfilter-bidi-compat,保留原键和值,SchemaLabel_Mpv_sub_vsfilter_bidi_compat
+SecondarySubDelay,第二字幕延迟（秒）,Second track delay (s),字幕,subtitles-position,SectionSubtitleAss,字幕,时间同步与过滤,Double,手写,SettingsPage.Options.Subtitles.cs,secondary-sub-delay,保留原键和值,SettingsSecondarySubDelay
+SubDelay,字幕延迟（秒）,Subtitle delay (s),字幕,subtitles-position,SectionSubtitleBehavior,字幕,时间同步与过滤,Double,手写,SettingsPage.Options.Subtitles.cs,sub-delay,保留原键和值,SettingsSubDelay
+SubFixTiming,修正字幕时间轴,Fix subtitle timing,字幕,subtitles-position,SectionSubtitleFilter,字幕,时间同步与过滤,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-fix-timing,保留原键和值,SettingsSubFixTiming
+SubFixTimingThreshold,字幕合并阈值（毫秒）,Merge threshold (ms),字幕,subtitles-position,SectionSubtitleFilter,字幕,时间同步与过滤,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-fix-timing-threshold,保留原键和值,SettingsSubFixTimingThreshold
+Mpv_sub_border_style,边框样式,SchemaLabel_Mpv_sub_border_style,字幕,subtitles-style,SectionGenSubtitles,字幕,样式,StringList,生成,SettingsPage.Options.Gen.cs,sub-border-style,保留原键和值,SchemaLabel_Mpv_sub_border_style
+Mpv_sub_glyph_limit,字形缓存上限,SchemaLabel_Mpv_sub_glyph_limit,字幕,subtitles-style,SectionGenSubtitles,字幕,样式,Integer,生成,SettingsPage.Options.Gen.cs,sub-glyph-limit,保留原键和值,SchemaLabel_Mpv_sub_glyph_limit
+Mpv_sub_gray,图形字幕转灰度,SchemaLabel_Mpv_sub_gray,字幕,subtitles-style,SectionGenSubtitles,字幕,样式,Boolean,生成,SettingsPage.Options.Gen.cs,sub-gray,保留原键和值,SchemaLabel_Mpv_sub_gray
+Mpv_sub_scale_with_window,字幕随窗口缩放,SchemaLabel_Mpv_sub_scale_with_window,字幕,subtitles-style,SectionGenSubtitles,字幕,样式,Boolean,生成,SettingsPage.Options.Gen.cs,sub-scale-with-window,保留原键和值,SchemaLabel_Mpv_sub_scale_with_window
+SubBackColor,字幕背景色,Subtitle background color,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Color,手写,SettingsPage.Options.Subtitles.cs,sub-back-color,保留原键和值,SettingsSubBackColor
+SubBlur,字幕模糊,Subtitle blur,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-blur,保留原键和值,SettingsSubBlur
+SubBold,字幕加粗,Bold subtitles,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-bold,保留原键和值,SettingsSubBold
+SubBorderColor,字幕边框色,Subtitle border color,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Color,手写,SettingsPage.Options.Subtitles.cs,sub-border-color,保留原键和值,SettingsSubBorderColor
+SubColor,文本字幕颜色,Text subtitle color,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Color,手写,SettingsPage.Options.Subtitles.cs,sub-color,保留原键和值,SettingsSubColor
+SubFont,字幕字体,Subtitle font,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-font,保留原键和值,SettingsSubFont
+SubFontFile,字幕字体目录,Subtitle fonts folder,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,String,手写,SettingsPage.Options.Subtitles.cs,sub-fonts-dir,保留原键和值,SettingsSubFontFile
+SubFontProvider,字幕字体提供程序,Subtitle font provider,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-font-provider,保留原键和值,SettingsSubFontProvider
+SubFontSize,字幕字号,Subtitle font size,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Integer,手写,SettingsPage.Options.Subtitles.cs,sub-font-size,保留原键和值,SettingsSubFontSize
+SubGauss,字幕边缘模糊,Subtitle edge blur,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-gauss,保留原键和值,SettingsSubGauss
+SubHinting,字幕字体微调,Subtitle font hinting,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-hinting,保留原键和值,SettingsSubHinting
+SubItalic,字幕斜体,Italic subtitles,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-italic,保留原键和值,SettingsSubItalic
+SubLineSpacing,字幕行距,Subtitle line spacing,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-line-spacing,保留原键和值,SettingsSubLineSpacing
+SubOutlineColor,字幕描边颜色,Subtitle outline colour,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Color,手写,SettingsPage.Options.Subtitles.cs,sub-outline-color,保留原键和值,SettingsSubOutlineColor
+SubOutlineSize,字幕描边,Subtitle outline,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-outline-size,保留原键和值,SettingsSubOutlineSize
+SubScale,字幕缩放倍数,Subtitle scale,字幕,subtitles-style,SectionSubtitlePosition,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-scale,保留原键和值,SettingsSubScale
+SubScaleByWindow,字幕随窗口缩放,Scale subtitles with window,字幕,subtitles-style,SectionSubtitlePosition,字幕,样式,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-scale-by-window,保留原键和值,SettingsSubScaleByWindow
+SubScaleSigns,缩放字幕符号,Scale subtitle symbols,字幕,subtitles-style,SectionSubtitlePosition,字幕,样式,Boolean,手写,SettingsPage.Options.Subtitles.cs,sub-scale-signs,保留原键和值,SettingsSubScaleSigns
+SubShadowOffset,字幕阴影,Subtitle shadow,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-shadow-offset,保留原键和值,SettingsSubShadowOffset
+SubShaper,字形整形,Glyph shaping,字幕,subtitles-style,SectionSubtitleFilter,字幕,样式,StringList,手写,SettingsPage.Options.Subtitles.cs,sub-shaper,保留原键和值,SettingsSubShaper
+SubSpacing,字幕字距,Subtitle letter spacing,字幕,subtitles-style,SectionSubtitleStyle,字幕,样式,Double,手写,SettingsPage.Options.Subtitles.cs,sub-spacing,保留原键和值,SettingsSubSpacing
+CoverArtAlwaysScan,任意文件扫描封面,Scan cover art for any file,音频,audio-cover,SectionAudioCoverArt,音乐,封面,Boolean,手写,SettingsPage.Options.Audio.cs,,保留原键和值,SettingsCoverArtAlwaysScan
+CoverArtImageExts,封面图片扩展名,Cover art image extensions,音频,audio-cover,SectionAudioCoverArt,音乐,封面,CheckList,手写,SettingsPage.Options.Audio.cs,,保留原键和值,SettingsCoverArtImageExts
+CoverArtLoadFromFilesystem,在磁盘上搜索封面,Search cover art on disk,音频,audio-cover,SectionAudioCoverArt,音乐,封面,Boolean,手写,SettingsPage.Options.Audio.cs,,保留原键和值,SettingsCoverArtLoadFromFilesystem
+CoverArtNames,封面文件名,Cover art filenames,音频,audio-cover,SectionAudioCoverArt,音乐,封面,CheckList,手写,SettingsPage.Options.Audio.cs,,保留原键和值,SettingsCoverArtNames
+CoverArtPreferEmbedded,优先使用内嵌封面,Prefer embedded cover art,音频,audio-cover,SectionAudioCoverArt,音乐,封面,Boolean,手写,SettingsPage.Options.Audio.cs,,保留原键和值,SettingsCoverArtPreferEmbedded
+CoverArtPreload,预加载封面,Preload cover art,音频,audio-cover,SectionAudioCoverArt,音乐,封面,Boolean,手写,SettingsPage.Options.Audio.cs,,保留原键和值,SettingsCoverArtPreload
+Mpv_cover_art_auto,自动加载封面图,SchemaLabel_Mpv_cover_art_auto,播放,desktop-media,SectionGenCoverArt,音乐,封面,StringList,生成,SettingsPage.Options.Gen.cs,cover-art-auto,保留原键和值,SchemaLabel_Mpv_cover_art_auto
+Mpv_cover_art_files,封面图文件,SchemaLabel_Mpv_cover_art_files,播放,desktop-media,SectionGenCoverArt,音乐,封面,String,生成,SettingsPage.Options.Gen.cs,cover-art-files,保留原键和值,SchemaLabel_Mpv_cover_art_files
+Mpv_cover_art_whitelist,封面图文件名,SchemaLabel_Mpv_cover_art_whitelist,播放,desktop-media,SectionGenCoverArt,音乐,封面,String,生成,SettingsPage.Options.Gen.cs,cover-art-whitelist,保留原键和值,SchemaLabel_Mpv_cover_art_whitelist
+ActionMusicOnlineCache,音乐查询缓存,ActionMusicOnlineCache,音乐,audio-online,,音乐,歌曲信息,Action,补列动作,SettingsPage.Options.MusicOnline.cs,,独立动作，核对可达性,MusicOnlineCache
+ActionMusicOnlineLastFmKey,Last.fm API 密钥,ActionMusicOnlineLastFmKey,音乐,audio-online,,音乐,歌曲信息,Action,补列动作,SettingsPage.Options.MusicOnline.cs,,独立动作，核对可达性,MusicOnlineLastFmKey
+MusicAutoLookup,自动在线搜索,Search online automatically,音乐,audio-online,SectionMusicOnline,音乐,歌曲信息,Boolean,手写,SettingsPage.Options.MusicOnline.cs,,保留旧开关偏好，新开关初值继承旧意图,MusicOnlineAuto
+MusicMetadataSources,歌曲信息来源,Song information sources,音乐,audio-online,SectionMusicOnline,音乐,歌曲信息,StringList,手写,SettingsPage.Options.MusicOnline.cs,,保留原键和值,MusicOnlineSourceOrder
+ActionMusicRecognitionAppKey,AcoustID 应用密钥,ActionMusicRecognitionAppKey,音乐,audio-online,,音乐,识别,Action,补列动作,SettingsPage.Options.MusicRecognition.cs,,独立动作，核对可达性,MusicRecognitionSetupAppKey
+ActionMusicRecognitionUserKey,AcoustID 用户密钥,ActionMusicRecognitionUserKey,音乐,audio-online,,音乐,识别,Action,补列动作,SettingsPage.Options.MusicRecognition.cs,,独立动作，核对可达性,MusicRecognitionSetupUserKey
+MusicFingerprintTool,指纹工具,Fingerprint tool,音乐,audio-online,SectionMusicOnline,音乐,识别,Action,手写,SettingsPage.Options.MusicRecognition.cs,,保留原键和值,MusicRecognitionSetupTool
+CookiesFile,Cookie 文件,Cookies file,网络,http,SectionNetworkHttp,网络,HTTP,String,手写,SettingsPage.Options.Playback.cs,cookies-file,保留原键和值,SettingsCookiesFile
+HttpHeaderFields,自定义 HTTP 头,Custom HTTP headers,网络,http,SectionNetworkHttp,网络,HTTP,String,手写,SettingsPage.Options.Playback.cs,http-header-fields,保留原键和值,SettingsHttpHeaderFields
+Mpv_cookies,发送 Cookie,SchemaLabel_Mpv_cookies,网络,http,SectionGenStreamNetwork,网络,HTTP,Boolean,生成,SettingsPage.Options.Gen.cs,cookies,保留原键和值,SchemaLabel_Mpv_cookies
+Mpv_tls_ca_file,TLS 证书机构文件,SchemaLabel_Mpv_tls_ca_file,网络,http,SectionGenStreamNetwork,网络,HTTP,String,生成,SettingsPage.Options.Gen.cs,tls-ca-file,保留原键和值,SchemaLabel_Mpv_tls_ca_file
+Mpv_tls_cert_file,TLS 客户端证书,SchemaLabel_Mpv_tls_cert_file,网络,http,SectionGenStreamNetwork,网络,HTTP,String,生成,SettingsPage.Options.Gen.cs,tls-cert-file,保留原键和值,SchemaLabel_Mpv_tls_cert_file
+Mpv_tls_key_file,TLS 私钥,SchemaLabel_Mpv_tls_key_file,网络,http,SectionGenStreamNetwork,网络,HTTP,String,生成,SettingsPage.Options.Gen.cs,tls-key-file,保留原键和值,SchemaLabel_Mpv_tls_key_file
+Referrer,来源引用,Referrer,网络,http,SectionNetworkHttp,网络,HTTP,String,手写,SettingsPage.Options.Playback.cs,referrer,保留原键和值,SettingsReferrer
+TlsVerify,TLS 证书校验,Verify TLS certificates,网络,http,SectionNetworkHttp,网络,HTTP,Boolean,手写,SettingsPage.Options.Playback.cs,tls-verify,保留原键和值,SettingsTlsVerify
+UserAgent,用户代理,User-Agent,网络,http,SectionNetworkHttp,网络,HTTP,String,手写,SettingsPage.Options.Playback.cs,user-agent,保留原键和值,SettingsUserAgent
+Mpv_demuxer,强制分离器,SchemaLabel_Mpv_demuxer,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer,保留原键和值,SchemaLabel_Mpv_demuxer
+Mpv_demuxer_lavf_allow_mimetype,按 MIME 类型判断格式,SchemaLabel_Mpv_demuxer_lavf_allow_mimetype,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-allow-mimetype,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_allow_mimetype
+Mpv_demuxer_lavf_analyzeduration,格式分析时长,SchemaLabel_Mpv_demuxer_lavf_analyzeduration,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Double,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-analyzeduration,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_analyzeduration
+Mpv_demuxer_lavf_buffersize,读取缓冲大小,SchemaLabel_Mpv_demuxer_lavf_buffersize,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-buffersize,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_buffersize
+Mpv_demuxer_lavf_format,强制 libavformat 分离器,SchemaLabel_Mpv_demuxer_lavf_format,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-format,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_format
+Mpv_demuxer_lavf_hacks,格式兼容修正,SchemaLabel_Mpv_demuxer_lavf_hacks,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-hacks,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_hacks
+Mpv_demuxer_lavf_linearize_timestamps,时间戳重排,SchemaLabel_Mpv_demuxer_lavf_linearize_timestamps,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-linearize-timestamps,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_linearize_timestamps
+Mpv_demuxer_lavf_probe_info,探测流信息,SchemaLabel_Mpv_demuxer_lavf_probe_info,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-probe-info,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_probe_info
+Mpv_demuxer_lavf_probescore,格式识别阈值,SchemaLabel_Mpv_demuxer_lavf_probescore,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Integer,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-probescore,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_probescore
+Mpv_demuxer_lavf_probesize,探测数据上限,SchemaLabel_Mpv_demuxer_lavf_probesize,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-probesize,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_probesize
+Mpv_demuxer_lavf_propagate_opts,下传网络参数,SchemaLabel_Mpv_demuxer_lavf_propagate_opts,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-lavf-propagate-opts,保留原键和值,SchemaLabel_Mpv_demuxer_lavf_propagate_opts
+Mpv_demuxer_mkv_crop_compat,Matroska 裁剪兼容,SchemaLabel_Mpv_demuxer_mkv_crop_compat,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-mkv-crop-compat,保留原键和值,SchemaLabel_Mpv_demuxer_mkv_crop_compat
+Mpv_demuxer_mkv_probe_start_time,读取起始时间,SchemaLabel_Mpv_demuxer_mkv_probe_start_time,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-mkv-probe-start-time,保留原键和值,SchemaLabel_Mpv_demuxer_mkv_probe_start_time
+Mpv_demuxer_mkv_probe_video_duration,从末尾探测时长,SchemaLabel_Mpv_demuxer_mkv_probe_video_duration,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-mkv-probe-video-duration,保留原键和值,SchemaLabel_Mpv_demuxer_mkv_probe_video_duration
+Mpv_demuxer_mkv_subtitle_preroll,跳转后补读字幕,SchemaLabel_Mpv_demuxer_mkv_subtitle_preroll,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-mkv-subtitle-preroll,保留原键和值,SchemaLabel_Mpv_demuxer_mkv_subtitle_preroll
+Mpv_demuxer_mkv_subtitle_preroll_secs,补读窗口,SchemaLabel_Mpv_demuxer_mkv_subtitle_preroll_secs,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Double,生成,SettingsPage.Options.Gen.cs,demuxer-mkv-subtitle-preroll-secs,保留原键和值,SchemaLabel_Mpv_demuxer_mkv_subtitle_preroll_secs
+Mpv_demuxer_mkv_subtitle_preroll_secs_index,带索引时的补读窗口,SchemaLabel_Mpv_demuxer_mkv_subtitle_preroll_secs_index,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Double,生成,SettingsPage.Options.Gen.cs,demuxer-mkv-subtitle-preroll-secs-index,保留原键和值,SchemaLabel_Mpv_demuxer_mkv_subtitle_preroll_secs_index
+Mpv_demuxer_rawaudio_channels,裸音频声道数,SchemaLabel_Mpv_demuxer_rawaudio_channels,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-rawaudio-channels,保留原键和值,SchemaLabel_Mpv_demuxer_rawaudio_channels
+Mpv_demuxer_rawaudio_format,裸音频采样格式,SchemaLabel_Mpv_demuxer_rawaudio_format,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-rawaudio-format,保留原键和值,SchemaLabel_Mpv_demuxer_rawaudio_format
+Mpv_demuxer_rawaudio_rate,裸音频采样率,SchemaLabel_Mpv_demuxer_rawaudio_rate,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Integer,生成,SettingsPage.Options.Gen.cs,demuxer-rawaudio-rate,保留原键和值,SchemaLabel_Mpv_demuxer_rawaudio_rate
+Mpv_demuxer_rawvideo_codec,裸视频编码格式,SchemaLabel_Mpv_demuxer_rawvideo_codec,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-codec,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_codec
+Mpv_demuxer_rawvideo_format,裸视频像素格式,SchemaLabel_Mpv_demuxer_rawvideo_format,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-format,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_format
+Mpv_demuxer_rawvideo_fps,裸视频帧率,SchemaLabel_Mpv_demuxer_rawvideo_fps,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Double,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-fps,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_fps
+Mpv_demuxer_rawvideo_h,裸视频高度,SchemaLabel_Mpv_demuxer_rawvideo_h,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Integer,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-h,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_h
+Mpv_demuxer_rawvideo_mp_format,裸视频内部格式,SchemaLabel_Mpv_demuxer_rawvideo_mp_format,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,String,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-mp-format,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_mp_format
+Mpv_demuxer_rawvideo_size,裸视频单帧字节数,SchemaLabel_Mpv_demuxer_rawvideo_size,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Integer,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-size,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_size
+Mpv_demuxer_rawvideo_w,裸视频宽度,SchemaLabel_Mpv_demuxer_rawvideo_w,网络,demuxer,SectionGenStreamDemuxer,网络,协议与解复用,Integer,生成,SettingsPage.Options.Gen.cs,demuxer-rawvideo-w,保留原键和值,SchemaLabel_Mpv_demuxer_rawvideo_w
+Mpv_hls_bitrate,HLS 码率选择,SchemaLabel_Mpv_hls_bitrate,网络,stream,SectionGenStreamNetwork,网络,流媒体,StringList,生成,SettingsPage.Options.Gen.cs,hls-bitrate,保留原键和值,SchemaLabel_Mpv_hls_bitrate
+Mpv_rtsp_transport,RTSP 传输方式,SchemaLabel_Mpv_rtsp_transport,网络,stream,SectionGenStreamNetwork,网络,流媒体,StringList,生成,SettingsPage.Options.Gen.cs,rtsp-transport,保留原键和值,SchemaLabel_Mpv_rtsp_transport
+Mpv_stream_dump,导出原始流,SchemaLabel_Mpv_stream_dump,网络,stream,SectionGenStreamNetwork,网络,流媒体,String,生成,SettingsPage.Options.Gen.cs,stream-dump,保留原键和值,SchemaLabel_Mpv_stream_dump
+Mpv_stream_record,录制接收到的数据,SchemaLabel_Mpv_stream_record,网络,stream,SectionGenStreamNetwork,网络,流媒体,String,生成,SettingsPage.Options.Gen.cs,stream-record,保留原键和值,SchemaLabel_Mpv_stream_record
+Mpv_ytdl,启用 youtube-dl,SchemaLabel_Mpv_ytdl,网络,stream,SectionGenStreamNetwork,网络,流媒体,Boolean,生成,SettingsPage.Options.Gen.cs,ytdl,保留原键和值,SchemaLabel_Mpv_ytdl
+Mpv_ytdl_format,youtube-dl 格式串,SchemaLabel_Mpv_ytdl_format,网络,stream,SectionGenStreamNetwork,网络,流媒体,String,生成,SettingsPage.Options.Gen.cs,ytdl-format,保留原键和值,SchemaLabel_Mpv_ytdl_format
+Mpv_ytdl_raw_options,youtube-dl 附加参数,SchemaLabel_Mpv_ytdl_raw_options,网络,stream,SectionGenStreamNetwork,网络,流媒体,String,生成,SettingsPage.Options.Gen.cs,ytdl-raw-options,保留原键和值,SchemaLabel_Mpv_ytdl_raw_options
+CacheEnabled,网络缓存,Network cache,网络,cache,SectionCache,网络,缓存与预读,StringList,手写,SettingsPage.Options.Playback.cs,cache,保留原键和值,SettingsCacheEnabled
+CacheOnDisk,流媒体缓存到磁盘,Cache stream to disk,网络,cache,SectionCache,网络,缓存与预读,Boolean,手写,SettingsPage.Options.Advanced.cs,cache-on-disk,保留原键和值,SettingsCacheOnDisk
+CachePause,缓冲时暂停,Pause while caching,网络,cache,SectionCache,网络,缓存与预读,Boolean,手写,SettingsPage.Options.Playback.cs,cache-pause,保留原键和值,SettingsCachePause
+CachePauseInitial,播放前预缓冲,Buffer before playback,网络,cache,SectionCache,网络,缓存与预读,Boolean,手写,SettingsPage.Options.Advanced.cs,cache-pause-initial,保留原键和值,SettingsCachePauseInitial
+CachePauseWait,缓冲等待（秒）,Buffering wait (seconds),网络,cache,SectionCache,网络,缓存与预读,Double,手写,SettingsPage.Options.Advanced.cs,cache-pause-wait,保留原键和值,SettingsCachePauseWait
+CacheSecs,网络缓存（秒）,Network cache (s),网络,cache,SectionCache,网络,缓存与预读,Integer,手写,SettingsPage.Options.Playback.cs,cache-secs,保留原键和值,SettingsCacheSecs
+DemuxerCacheDir,解复用器缓存目录,Demuxer cache directory,网络,cache,SectionDemuxerBuffering,网络,缓存与预读,String,手写,SettingsPage.Options.Advanced.cs,demuxer-cache-dir,保留原键和值,SettingsDemuxerCacheDir
+DemuxerHysteresisSecs,解复用器滞后（秒）,Demuxer hysteresis (seconds),网络,cache,SectionDemuxerBuffering,网络,缓存与预读,Double,手写,SettingsPage.Options.Advanced.cs,demuxer-hysteresis-secs,保留原键和值,SettingsDemuxerHysteresisSecs
+DemuxerMaxBackBytes,向后解复用缓存（MiB）,Backward demuxer cache (MiB),网络,cache,SectionDemuxerBuffering,网络,缓存与预读,Integer,手写,SettingsPage.Options.Advanced.cs,demuxer-max-back-bytes,保留原键和值,SettingsDemuxerMaxBackBytes
+DemuxerMaxBytes,解复用器缓存 (MiB),Demuxer cache (MiB),网络,cache,SectionDemuxerBuffering,网络,缓存与预读,Integer,手写,SettingsPage.Options.Advanced.cs,demuxer-max-bytes,保留原键和值,SettingsDemuxerMaxBytes
+DemuxerReadahead,解复用器预读（秒）,Demuxer read-ahead (s),网络,cache,SectionDemuxerBuffering,网络,缓存与预读,Double,手写,SettingsPage.Options.Playback.cs,demuxer-readahead-secs,保留原键和值,SettingsDemuxerReadahead
+Mpv_demuxer_backward_playback_step,倒放回退步长,SchemaLabel_Mpv_demuxer_backward_playback_step,网络,cache,SectionGenStreamCache,网络,缓存与预读,Double,生成,SettingsPage.Options.Gen.cs,demuxer-backward-playback-step,保留原键和值,SchemaLabel_Mpv_demuxer_backward_playback_step
+Mpv_demuxer_cache_unlink_files,删除缓存文件,SchemaLabel_Mpv_demuxer_cache_unlink_files,网络,cache,SectionGenStreamCache,网络,缓存与预读,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-cache-unlink-files,保留原键和值,SchemaLabel_Mpv_demuxer_cache_unlink_files
+Mpv_demuxer_cache_wait,起播前先缓冲,SchemaLabel_Mpv_demuxer_cache_wait,网络,cache,SectionGenStreamCache,网络,缓存与预读,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-cache-wait,保留原键和值,SchemaLabel_Mpv_demuxer_cache_wait
+Mpv_demuxer_donate_buffer,前后缓冲共用,SchemaLabel_Mpv_demuxer_donate_buffer,网络,cache,SectionGenStreamCache,网络,缓存与预读,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-donate-buffer,保留原键和值,SchemaLabel_Mpv_demuxer_donate_buffer
+Mpv_demuxer_hysteresis_bytes,缓冲恢复阈值,SchemaLabel_Mpv_demuxer_hysteresis_bytes,网络,cache,SectionGenStreamCache,网络,缓存与预读,String,生成,SettingsPage.Options.Gen.cs,demuxer-hysteresis-bytes,保留原键和值,SchemaLabel_Mpv_demuxer_hysteresis_bytes
+Mpv_demuxer_seekable_cache,允许基于缓存跳转,SchemaLabel_Mpv_demuxer_seekable_cache,网络,cache,SectionGenStreamCache,网络,缓存与预读,StringList,生成,SettingsPage.Options.Gen.cs,demuxer-seekable-cache,保留原键和值,SchemaLabel_Mpv_demuxer_seekable_cache
+Mpv_demuxer_termination_timeout,关闭等待时长,SchemaLabel_Mpv_demuxer_termination_timeout,网络,cache,SectionGenStreamCache,网络,缓存与预读,Double,生成,SettingsPage.Options.Gen.cs,demuxer-termination-timeout,保留原键和值,SchemaLabel_Mpv_demuxer_termination_timeout
+Mpv_demuxer_thread,分离线程预读,SchemaLabel_Mpv_demuxer_thread,网络,cache,SectionGenStreamCache,网络,缓存与预读,Boolean,生成,SettingsPage.Options.Gen.cs,demuxer-thread,保留原键和值,SchemaLabel_Mpv_demuxer_thread
+Mpv_stream_buffer_size,流字节缓冲大小,SchemaLabel_Mpv_stream_buffer_size,网络,cache,SectionGenStreamNetwork,网络,缓存与预读,String,生成,SettingsPage.Options.Gen.cs,stream-buffer-size,保留原键和值,SchemaLabel_Mpv_stream_buffer_size
+PrefetchPlaylist,预取下一个播放列表项,Prefetch next playlist entries,网络,cache,SectionNetworkHttp,网络,缓存与预读,Boolean,手写,SettingsPage.Options.Playback.cs,prefetch-playlist,保留原键和值,SettingsPrefetchPlaylist
+CurlBufferSize,网络缓冲（字节）,Network buffer (bytes),网络,connection,SectionNetworkCurl,网络,连接,Integer,手写,SettingsPage.Options.Playback.cs,curl-buffer-size,保留原键和值,SettingsCurlBufferSize
+CurlConnectTimeout,连接超时（秒）,Connect timeout (seconds),网络,connection,SectionNetworkCurl,网络,连接,Integer,手写,SettingsPage.Options.Playback.cs,curl-connect-timeout,保留原键和值,SettingsCurlConnectTimeout
+CurlMaxRedirects,最大重定向次数,Max redirects,网络,connection,SectionNetworkCurl,网络,连接,Integer,手写,SettingsPage.Options.Playback.cs,curl-max-redirects,保留原键和值,SettingsCurlMaxRedirects
+CurlMaxRequestSize,单次 Range 请求上限（字节）,Max range request size (bytes),网络,connection,SectionNetworkCurl,网络,连接,Integer,手写,SettingsPage.Options.Playback.cs,curl-max-request-size,保留原键和值,SettingsCurlMaxRequestSize
+CurlMaxRetries,最大重试次数,Max retries,网络,connection,SectionNetworkCurl,网络,连接,Integer,手写,SettingsPage.Options.Playback.cs,curl-max-retries,保留原键和值,SettingsCurlMaxRetries
+HttpProxy,HTTP 代理,HTTP proxy,网络,connection,SectionNetworkHttp,网络,连接,String,手写,SettingsPage.Options.Playback.cs,http-proxy,保留原键和值,SettingsHttpProxy
+Mpv_curl_enabled,libcurl 网络后端,SchemaLabel_Mpv_curl_enabled,网络,connection,SectionGenStreamNetwork,网络,连接,Boolean,生成,SettingsPage.Options.Gen.cs,curl-enabled,保留原键和值,SchemaLabel_Mpv_curl_enabled
+Mpv_curl_http_version,HTTP 协议版本,SchemaLabel_Mpv_curl_http_version,网络,connection,SectionGenStreamNetwork,网络,连接,StringList,生成,SettingsPage.Options.Gen.cs,curl-http-version,保留原键和值,SchemaLabel_Mpv_curl_http_version
+NetworkTimeout,网络超时（秒）,Network timeout (seconds),网络,connection,SectionNetworkHttp,网络,连接,Integer,手写,SettingsPage.Options.Playback.cs,network-timeout,保留原键和值,SettingsNetworkTimeout
+Mpv_input_builtin_bindings,内置键位,SchemaLabel_Mpv_input_builtin_bindings,快捷键与操作,shortcuts-input,SectionGenWindowInput,快捷键与操作,快捷键管理,Boolean,生成,SettingsPage.Options.Gen.cs,input-builtin-bindings,保留原键和值,SchemaLabel_Mpv_input_builtin_bindings
+Mpv_input_commands,启动命令,SchemaLabel_Mpv_input_commands,快捷键与操作,shortcuts-input,SectionGenWindowInput,快捷键与操作,快捷键管理,String,生成,SettingsPage.Options.Gen.cs,input-commands,保留原键和值,SchemaLabel_Mpv_input_commands
+Mpv_input_conf,键位配置文件,SchemaLabel_Mpv_input_conf,快捷键与操作,shortcuts-input,SectionGenWindowInput,快捷键与操作,快捷键管理,String,生成,SettingsPage.Options.Gen.cs,input-conf,保留原键和值,SchemaLabel_Mpv_input_conf
+Mpv_input_default_bindings,可覆盖的默认键位,SchemaLabel_Mpv_input_default_bindings,快捷键与操作,shortcuts-input,SectionGenWindowInput,快捷键与操作,快捷键管理,Boolean,生成,SettingsPage.Options.Gen.cs,input-default-bindings,保留原键和值,SchemaLabel_Mpv_input_default_bindings
+Mpv_input_tablet_emulate_mouse,手写板模拟鼠标,SchemaLabel_Mpv_input_tablet_emulate_mouse,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,触摸,Boolean,生成,SettingsPage.Options.Gen.cs,input-tablet-emulate-mouse,保留原键和值,SchemaLabel_Mpv_input_tablet_emulate_mouse
+Mpv_input_touch_emulate_mouse,触摸模拟鼠标,SchemaLabel_Mpv_input_touch_emulate_mouse,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,触摸,Boolean,生成,SettingsPage.Options.Gen.cs,input-touch-emulate-mouse,保留原键和值,SchemaLabel_Mpv_input_touch_emulate_mouse
+Mpv_native_touch,原生触摸事件,SchemaLabel_Mpv_native_touch,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,触摸,Boolean,生成,SettingsPage.Options.Gen.cs,native-touch,保留原键和值,SchemaLabel_Mpv_native_touch
+InputIme,输入法支持,Input method support,快捷键与操作,desktop-input,SectionProgramConfig,快捷键与操作,键盘,Boolean,手写,SettingsPage.Options.Program.cs,input-ime,保留原键和值,SettingsInputIme
+Mpv_input_ar_delay,按键重复延迟,SchemaLabel_Mpv_input_ar_delay,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,键盘,Integer,生成,SettingsPage.Options.Gen.cs,input-ar-delay,保留原键和值,SchemaLabel_Mpv_input_ar_delay
+Mpv_input_ar_rate,按键重复频率,SchemaLabel_Mpv_input_ar_rate,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,键盘,Integer,生成,SettingsPage.Options.Gen.cs,input-ar-rate,保留原键和值,SchemaLabel_Mpv_input_ar_rate
+Mpv_input_key_fifo_size,按键事件缓冲深度,SchemaLabel_Mpv_input_key_fifo_size,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,键盘,Integer,生成,SettingsPage.Options.Gen.cs,input-key-fifo-size,保留原键和值,SchemaLabel_Mpv_input_key_fifo_size
+Mpv_input_media_keys,接管多媒体按键,SchemaLabel_Mpv_input_media_keys,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,键盘,Boolean,生成,SettingsPage.Options.Gen.cs,input-media-keys,保留原键和值,SchemaLabel_Mpv_input_media_keys
+Mpv_input_right_alt_gr,右 Alt 作为 Alt Gr,SchemaLabel_Mpv_input_right_alt_gr,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,键盘,Boolean,生成,SettingsPage.Options.Gen.cs,input-right-alt-gr,保留原键和值,SchemaLabel_Mpv_input_right_alt_gr
+Mpv_input_vo_keyboard,接收键盘输入,SchemaLabel_Mpv_input_vo_keyboard,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,键盘,Boolean,生成,SettingsPage.Options.Gen.cs,input-vo-keyboard,保留原键和值,SchemaLabel_Mpv_input_vo_keyboard
+Mpv_native_keyrepeat,沿用系统按键重复,SchemaLabel_Mpv_native_keyrepeat,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,键盘,Boolean,生成,SettingsPage.Options.Gen.cs,native-keyrepeat,保留原键和值,SchemaLabel_Mpv_native_keyrepeat
+Mpv_input_builtin_drag_and_drop,拖放文件,SchemaLabel_Mpv_input_builtin_drag_and_drop,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,鼠标,Boolean,生成,SettingsPage.Options.Gen.cs,input-builtin-drag-and-drop,保留原键和值,SchemaLabel_Mpv_input_builtin_drag_and_drop
+Mpv_input_builtin_dragging,拖动窗口,SchemaLabel_Mpv_input_builtin_dragging,快捷键与操作,desktop-input,SectionGenWindowInput,快捷键与操作,鼠标,Boolean,生成,SettingsPage.Options.Gen.cs,input-builtin-dragging,保留原键和值,SchemaLabel_Mpv_input_builtin_dragging
+Mpv_input_cursor,接收鼠标事件,SchemaLabel_Mpv_input_cursor,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,鼠标,Boolean,生成,SettingsPage.Options.Gen.cs,input-cursor,保留原键和值,SchemaLabel_Mpv_input_cursor
+Mpv_input_cursor_passthrough,鼠标事件穿透,SchemaLabel_Mpv_input_cursor_passthrough,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,鼠标,Boolean,生成,SettingsPage.Options.Gen.cs,input-cursor-passthrough,保留原键和值,SchemaLabel_Mpv_input_cursor_passthrough
+Mpv_input_doubleclick_time,双击判定间隔,SchemaLabel_Mpv_input_doubleclick_time,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,鼠标,Integer,生成,SettingsPage.Options.Gen.cs,input-doubleclick-time,保留原键和值,SchemaLabel_Mpv_input_doubleclick_time
+Mpv_input_dragging_deadzone,拖动触发阈值,SchemaLabel_Mpv_input_dragging_deadzone,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,鼠标,Integer,生成,SettingsPage.Options.Gen.cs,input-dragging-deadzone,保留原键和值,SchemaLabel_Mpv_input_dragging_deadzone
+Mpv_input_preprocess_wheel,过滤滚轮事件,SchemaLabel_Mpv_input_preprocess_wheel,快捷键与操作,desktop-input,SectionGenInputBehavior,快捷键与操作,鼠标,Boolean,生成,SettingsPage.Options.Gen.cs,input-preprocess-wheel,保留原键和值,SchemaLabel_Mpv_input_preprocess_wheel
+ActionDlss5PickRuntime,选择运行时文件夹…,ActionDlss5PickRuntime,视频,dlss5,SectionVideoFilters,组件,组件中心,Action,手写,SettingsPage.Nvidia.Dlss5.cs,,视频详情提供定位链接，返回到原组件,SettingsDlss5ChooseRuntime
+ActionDlss5Reprobe,重新检测,ActionDlss5Reprobe,视频,dlss5,SectionVideoFilters,组件,组件中心,Action,手写,SettingsPage.Nvidia.Dlss5.cs,,视频详情提供定位链接，返回到原组件,SettingsDlss5Reprobe
+ComponentCenter,组件,Components,组件,SectionComponents,SectionComponents,组件,组件中心,Components,手写,SettingsPage.Options.Program.cs,,直接展示，兼容两个旧地址,SectionComponents
+CheckForUpdates,检查更新,Check for updates,关于,about-update,SectionProgramConfig,关于,版本与更新,Boolean,手写,SettingsPage.Options.Program.cs,,保留原键和值,SettingsCheckForUpdates

@@ -1,0 +1,80 @@
+﻿清单次序,按键,原页ID,目标一级,目标页,处理,随附命令,菜单注释
+1,SPACE,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle pause,播放
+2,SPACE,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle pause,暂停
+3,F8,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,playlist-next,导航 > 下个文件
+4,F9,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,playlist-prev,导航 > 上个文件
+5,PGUP,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add chapter 1,导航 > 下一章节
+6,PGDWN,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add chapter -1,导航 > 上一章节
+7,Alt+.,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,frame-step,导航 > 下一帧
+8,"Alt+,",shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,frame-back-step,导航 > 上一帧
+9,RIGHT,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,seek 5 exact,导航 > 前进 5 秒
+10,LEFT,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,seek -5 exact,导航 > 后退 5 秒
+11,Alt+RIGHT,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,seek 300,导航 > 前进 5 分钟
+12,Alt+LEFT,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,seek -300,导航 > 后退 5 分钟
+13,UP,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add volume 2,音量 > 增加
+14,DOWN,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add volume -2,音量 > 降低
+15,m,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle mute,音量 > 静音
+16,[,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,multiply speed 1/1.1,速度 > -10%
+17,],shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,multiply speed 1.1,速度 > +10%
+18,{,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,multiply speed 0.5,速度 > 减半
+19,},shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,multiply speed 2.0,速度 > 翻倍
+20,BS,shortcuts-playback,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,set speed 1,速度 > 重置
+21,KP8,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle video,视频 > 切换轨道
+22,Ctrl+1,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add contrast -1,视频 > 调色 > 对比度 -1
+23,Ctrl+2,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add contrast 1,视频 > 调色 > 对比度 +1
+24,Ctrl+3,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add brightness -1,视频 > 调色 > 亮度 -1
+25,Ctrl+4,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add brightness 1,视频 > 调色 > 亮度 +1
+26,Ctrl+5,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add gamma -1,视频 > 调色 > 伽马 -1
+27,Ctrl+6,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add gamma 1,视频 > 调色 > 伽马 +1
+28,Ctrl+7,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add saturation -1,视频 > 调色 > 饱和度 -1
+29,Ctrl+8,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add saturation 1,视频 > 调色 > 饱和度 +1
+30,Ctrl+9,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add hue -1,视频 > 调色 > 色调 -1
+31,Ctrl+0,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add hue 1,视频 > 调色 > 色调 +1
+32,Ctrl+I,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle icc-profile-auto,视频 > 自动 ICC 配置
+33,Ctrl+-,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add video-zoom -0.1,视频 > 缩放 > 缩小 -1%
+34,Ctrl++,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add video-zoom 0.1,视频 > 缩放 > 放大 +1%
+35,Ctrl+KP4,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add video-pan-x -0.01,视频 > 帧位 > 左移
+36,Ctrl+KP6,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add video-pan-x 0.01,视频 > 帧位 > 右移
+37,Ctrl+KP8,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add video-pan-y -0.01,视频 > 帧位 > 上移
+38,Ctrl+KP2,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add video-pan-y 0.01,视频 > 帧位 > 下移
+39,Ctrl+BS,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,set video-zoom 0; set video-pan-x 0; set video-pan-y 0,视频 > 帧位 > 重置
+40,w,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add panscan -0.1,视频 > 去黑边 -
+41,W,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add panscan 0.1,视频 > 去黑边 +
+42,KP7,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle audio,音频 > 切换轨道
+43,Ctrl+d,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add audio-delay 0.1,音频 > 延迟 +0.1
+44,Ctrl+D,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add audio-delay -0.1,音频 > 延迟 -0.1
+45,j,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle sub,字幕 > 主字幕
+46,v,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle sub-visibility,字幕 > 主字幕选项 > 可见性
+47,z,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add sub-delay -0.1,字幕 > 主字幕选项 > 延迟 -0.1
+48,Z,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add sub-delay 0.1,字幕 > 主字幕选项 > 延迟 +0.1
+49,r,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add sub-pos -1,字幕 > 主字幕选项 > 上移
+50,R,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add sub-pos +1,字幕 > 主字幕选项 > 下移
+51,Alt+j,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle secondary-sid,字幕 > 次字幕
+52,Alt+v,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle secondary-sub-visibility,字幕 > 次字幕选项 > 可见性
+53,Alt+z,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add secondary-sub-delay -0.1,字幕 > 次字幕选项 > 延迟 -0.1
+54,Alt+Z,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add secondary-sub-delay 0.1,字幕 > 次字幕选项 > 延迟 +0.1
+55,Alt+r,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add secondary-sub-pos -1,字幕 > 次字幕选项 > 上移
+56,Alt+R,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add secondary-sub-pos +1,字幕 > 次字幕选项 > 下移
+57,F,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add sub-scale -0.1,字幕 > 减少字体大小
+58,G,shortcuts-media,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add sub-scale 0.1,字幕 > 增加字体大小
+59,MBTN_LEFT,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle pause,鼠标左键 暂停/播放
+60,MBTN_LEFT_DBL,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle fullscreen,左键双击 切换全屏
+61,MBTN_BACK,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,playlist-prev,侧键向前 播放列表上一个
+62,MBTN_FORWARD,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,playlist-next,侧键向后 播放列表下一个
+63,WHEEL_UP,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add volume 5,滚轮向上 音量+5
+64,WHEEL_DOWN,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,add volume -5,滚轮向下 音量-5
+65,WHEEL_LEFT,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,seek 2,滚轮向左 向前2秒
+66,WHEEL_RIGHT,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,seek -2,滚轮向右 向后2秒
+67,ESC,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,set fullscreen no,退出全屏
+68,`,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,script-binding console/enable,打开控制台
+69,F6,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,show-text ${playlist},显示播放列表
+70,F7,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,show-text ${track-list},显示轨道信息
+71,O,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,no-osd cycle-values osd-level 3 1,查看 > 显示 OSD 时间轴
+72,p,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,show-progress,查看 > 显示进度
+73,TAB,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,script-binding stats/display-stats-toggle,查看 > 显示统计信息
+74,·,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,script-binding console/enable,查看 > 显示控制台
+75,Alt+i,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,script-binding stats_mediainfo/display_toggle,工具 > 显示 MediaInfo 信息
+76,Ctrl+Alt+i,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,script-binding stats_mediainfo/copy2clipboard,工具 > 复制 MediaInfo 信息
+77,l,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,ab-loop,工具 > 设置/清除 A-B 循环点
+78,L,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle-values loop-file inf no,工具 > 切换循环播放
+79,Ctrl+h,shortcuts-tools,快捷键与操作,快捷键管理,按键＋命令＋出现次序，禁止按键去重,cycle-values hwdec auto no,工具 > 切换硬件解码
