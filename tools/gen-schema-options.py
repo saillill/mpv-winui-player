@@ -974,6 +974,14 @@ def _strip_csharp_comments(text: str) -> str:
     return re.sub(r"//[^\n]*", "", text)
 
 
+# mpv aliases that resolve to an option already owned by a hand-written row.
+# The scan below matches the curated row's literal option name only, so without
+# this map the schema's second spelling would produce a duplicate settings row.
+OPTION_ALIASES = {
+    "screenshot-dir": "screenshot-directory",
+}
+
+
 def load_generated() -> list[dict]:
     """Every schema entry this generator is responsible for."""
     schema = json.loads(SCHEMA.read_text(encoding="utf-8-sig"))
@@ -997,7 +1005,7 @@ def load_generated() -> list[dict]:
         if is_denied(name):
             skipped["not-applicable"] += 1
             continue
-        if name in wired:
+        if name in wired or OPTION_ALIASES.get(name) in wired:
             skipped["hand-written"] += 1
             continue
         cs, meta = classify(entry)

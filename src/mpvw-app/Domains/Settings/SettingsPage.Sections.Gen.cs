@@ -541,13 +541,12 @@ namespace mpv_winui.Domains.Settings
             sectionMap[nameof(AppContext.AppSetting.Mpv_video_osd)] = lang.SectionGenGeometry;
             sectionMap[nameof(AppContext.AppSetting.Mpv_video_recenter)] = lang.SectionGenGeometry;
 
-            // 截图输出 -- 19 row(s), from mpv's "Video & rendering"
+            // 截图输出 -- 18 row(s), from mpv's "Video & rendering"
             sectionOrder[lang.SectionGenScreenshot] = 1037;
             advancedSections.Add(lang.SectionGenScreenshot);
 
             sectionMap[nameof(AppContext.AppSetting.Mpv_screenshot_avif_opts)] = lang.SectionGenScreenshot;
             sectionMap[nameof(AppContext.AppSetting.Mpv_screenshot_avif_pixfmt)] = lang.SectionGenScreenshot;
-            sectionMap[nameof(AppContext.AppSetting.Mpv_screenshot_dir)] = lang.SectionGenScreenshot;
             sectionMap[nameof(AppContext.AppSetting.Mpv_vo_image_avif_encoder)] = lang.SectionGenScreenshot;
             sectionMap[nameof(AppContext.AppSetting.Mpv_vo_image_avif_opts)] = lang.SectionGenScreenshot;
             sectionMap[nameof(AppContext.AppSetting.Mpv_vo_image_avif_pixfmt)] = lang.SectionGenScreenshot;

@@ -69,6 +69,7 @@ public sealed partial class QuickControlPanel
         AutomationProperties.SetAutomationId(defaultsLink, "PlaybackEffectsDefaults");
         defaultsLink.Click += (_, _) => PlaybackDefaultsRequested?.Invoke();
         root.Children.Add(PanelButtonRow(reset, defaultsLink));
+        root.Children.Add(PanelCompareButton());
         StartEffects();
     }
 

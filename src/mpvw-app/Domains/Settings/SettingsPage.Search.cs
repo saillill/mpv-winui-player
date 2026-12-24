@@ -250,7 +250,9 @@ public sealed partial class SettingsPage
         // Same UI28 page order as BrowsePages: search paths must describe the
         // real card order even though they are built for unselected classes.
         rows = rows.OrderBy(row => SettingsTopNavigation.PageOrder(categoryKey, row.GroupId));
-        return SettingsBrowsePages.Build(rows);
+        var pages = SettingsBrowsePages.Build(rows);
+        IncludeHomeNavigationPage(categoryKey, pages);
+        return pages;
     }
 
     /// <summary>Classic-list content grouping for an arbitrary category.</summary>

@@ -194,6 +194,12 @@ namespace mpv_winui.Domains.Playlist
                 return false;
             }
 
+            if (name.EndsWith('.'))
+            {
+                reason = "the name cannot end with a period";
+                return false;
+            }
+
             var bad = name.IndexOfAny(InvalidFileNameCharacters);
             if (bad >= 0)
             {
@@ -201,8 +207,32 @@ namespace mpv_winui.Domains.Playlist
                 return false;
             }
 
+            if (IsReservedDeviceName(name))
+            {
+                reason = "the name is reserved by Windows";
+                return false;
+            }
+
             reason = null;
             return true;
+        }
+
+        private static bool IsReservedDeviceName(string name)
+        {
+            var dot = name.IndexOf('.');
+            var stem = dot >= 0 ? name[..dot] : name;
+            if (stem.Equals("CON", StringComparison.OrdinalIgnoreCase)
+                || stem.Equals("PRN", StringComparison.OrdinalIgnoreCase)
+                || stem.Equals("AUX", StringComparison.OrdinalIgnoreCase)
+                || stem.Equals("NUL", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return stem.Length == 4
+                && (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase)
+                    || stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+                && stem[3] >= '1' && stem[3] <= '9';
         }
 
         /// <summary>

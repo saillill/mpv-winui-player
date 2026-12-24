@@ -317,6 +317,59 @@ namespace mpv_winui.Domains.Playlist
         }
 
         /// <summary>
+        /// Removes entries by their positions in the current file.
+        ///
+        /// Indexes rather than path strings because an imported list can carry the
+        /// same path twice: selecting one of those rows must leave the other one.
+        /// Out-of-range and duplicate indexes are ignored; an unreadable file is
+        /// never rewritten.
+        /// </summary>
+        public void RemoveAt(string name, IReadOnlyCollection<int> indices)
+        {
+            if (indices is null || indices.Count == 0)
+            {
+                return;
+            }
+
+            var file = PathOf(name, out var reason);
+            if (file is null)
+            {
+                _logger.Warn("playlists: cannot remove entries from {}, {}", Describe(name), reason);
+                return;
+            }
+
+            if (!TryReadEntries(file, out var existing) || existing.Count == 0)
+            {
+                return;
+            }
+
+            var removed = new HashSet<int>();
+            foreach (var index in indices)
+            {
+                if (index >= 0 && index < existing.Count)
+                {
+                    removed.Add(index);
+                }
+            }
+
+            if (removed.Count == 0)
+            {
+                return;
+            }
+
+            var kept = new List<string>(existing.Count - removed.Count);
+            for (var index = 0; index < existing.Count; index++)
+            {
+                if (!removed.Contains(index))
+                {
+                    kept.Add(existing[index]);
+                }
+            }
+
+            Write(file, name, kept, "removed entries from");
+        }
+
+        /// <summary>
         /// The entries one list holds; empty when it has none or cannot be read.
         ///
         /// <para>Internal for the tests and for a caller that wants one list's

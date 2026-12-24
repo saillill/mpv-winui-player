@@ -277,7 +277,7 @@ namespace mpv_winui.Lexicon.Language
         public string ListNewName { get; set; } = "New playlist";
         public string ListCreateAction { get; set; } = "Create";
         public string ListNameMissing { get; set; } = "Enter a playlist name.";
-        public string ListNameIllegal { get; set; } = "Avoid invalid filename characters and leading or trailing spaces.";
+        public string ListNameIllegal { get; set; } = "Avoid invalid filename characters, leading or trailing spaces, a trailing period, or Windows reserved names.";
         public string ListWriteFailed { get; set; } = "Could not save the playlist. Check its name and folder permissions.";
         public string LibraryFolderAddFailed { get; set; } = "Could not add the folder. Check access permissions.";
         public string ComponentSourceInvalid { get; set; } = "Use an HTTPS URL without credentials or a fragment, or leave it blank to use the official source.";
@@ -347,6 +347,10 @@ namespace mpv_winui.Lexicon.Language
 
         /// <summary>"{0}" is the number of entries.</summary>
         public string PlaylistItemCount { get; set; } = "{0} items";
+
+        public string LibraryHomeRecentWatched { get; set; } = "Recently watched";
+
+        public string LibraryHomeRecentListened { get; set; } = "Recently listened";
 
         public string LibraryEmptyHomeTitle { get; set; } = "No recent media";
 
@@ -581,5 +585,28 @@ namespace mpv_winui.Lexicon.Language
         public string ShellDesktopConfigCaption { get; set; } = "Configuration & scripts";
 
         public string ShellDesktopConfigDescription { get; set; } = "Profiles, include files, startup scripts, and script modules";
+        // B01 home and navigation preferences. Authored in zh-CN/en-US with
+        // English sample defaults for the other seven language files.
+        public string BrowseHomeNavigation { get; set; } = "Home and navigation";
+        public string BrowseHomeNavigationHint { get; set; } = "Home sections, shortcuts and sidebar destinations";
+        public string PageHelpHomeNavigation { get; set; } = "Changes apply immediately. Home and Settings always remain available.";
+        public string HomeSettingsSectionsTitle { get; set; } = "Home sections";
+        public string HomeSettingsVisible { get; set; } = "Show";
+        public string HomeSettingsRows { get; set; } = "Rows";
+        public string HomeSettingsRowsAll { get; set; } = "All";
+        public string HomeSettingsRowFormat { get; set; } = "{0} row";
+        public string HomeSettingsRowsFormat { get; set; } = "{0} rows";
+        public string HomeSettingsSource { get; set; } = "Source";
+        public string HomeSettingsSourceLocal { get; set; } = "Local media";
+        public string HomeSettingsSourceAll { get; set; } = "All sources";
+        public string HomeSettingsSourceMissing { get; set; } = "Removed source";
+        public string HomeSettingsMoveUp { get; set; } = "Move up";
+        public string HomeSettingsMoveDown { get; set; } = "Move down";
+        public string HomeSettingsQuickActionsTitle { get; set; } = "Home shortcuts";
+        public string HomeSettingsQuickActionsNote { get; set; } = "Buttons appear in this order. On narrow windows, extra actions move into More.";
+        public string HomeSettingsNavigationTitle { get; set; } = "Navigation";
+        public string HomeSettingsNavigationNote { get; set; } = "Home and Settings always stay available; Settings remains at the bottom of the sidebar.";
+        public string HomeSettingsHomeRequired { get; set; } = "Home always stays visible";
+        public string HomeSettingsRestoreDefaults { get; set; } = "Restore defaults";
     }
 }

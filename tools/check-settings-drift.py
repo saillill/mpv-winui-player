@@ -82,6 +82,10 @@ def parse_option_keys(src_dir: Path) -> set[str]:
 # Every app-owned setting belongs in this list, with its reason. An unclassified
 # one makes the check fail, and a check that is failing anyway cannot separate a
 # real omission from the noise.
+# B01 custom pages host app-owned preferences in a custom WinUI body rather
+# than a generated option row, so they are intentionally absent from option_keys.
+CUSTOM_UI_KEYS = {"HomeNavigationPreferences"}
+
 UNMAPPED_OK = {
     # UI-only
     #
@@ -101,6 +105,7 @@ UNMAPPED_OK = {
     "ControlBarCustomOrderClassic", "ControlBarCustomOrderModernX",
     "ControlBarZonesClassic", "ControlBarZonesModernX",
     "ControlBarProfiles",  # Display-only preferences edited inside ControlBarLayout.
+    "HomeNavigationPreferences",  # B01 page in Appearance; custom UI reads the versioned JSON directly.
     "WindowPiPShowTopButtons", "WindowPiPShowControls",
     "WindowPiPOpacity", "WindowPiPAspectRatioLock", "WindowPiPAnchor",
     "WindowAspectRatioLock",
@@ -188,7 +193,7 @@ def main() -> int:
 
     # Properties not surfaced in the settings tree. Many are intentional
     # (computed, per-style, config-only) so this is a warning, not an error.
-    not_shown = appsettings - option_keys
+    not_shown = appsettings - option_keys - CUSTOM_UI_KEYS
     for key in sorted(not_shown):
         warnings.append(f"AppSettings.{key} not shown in the settings window")
 

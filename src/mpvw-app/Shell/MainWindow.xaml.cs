@@ -18,10 +18,12 @@ using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Domains.MpvConf;
 using mpv_winui.Domains.Playback;
 using mpv_winui.Domains.Settings;
+using mpv_winui.Domains.SettingsModel;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Linq;
 
 namespace mpv_winui
 {
@@ -243,12 +245,72 @@ namespace mpv_winui
         {
             var lang = AppContext.AppLang;
             var previousKey = (ShellNav.SelectedItem as NavigationViewItem)?.Tag as string;
+            previousKey ??= _lastNavKey;
+
+            var preferences = HomeNavigationPreferences
+                .Read(AppContext.AppSetting.HomeNavigationPreferences)
+                .Normalize();
+            var byKey = new Dictionary<string, ShellSection>(StringComparer.Ordinal);
+            foreach (var section in ShellSections)
+            {
+                byKey[section.Key] = section;
+            }
+
+            var visible = new List<ShellSection>();
+            foreach (var preference in preferences.NavigationItems)
+            {
+                if (!preference.Visible
+                    || !byKey.TryGetValue(preference.Id, out var section)
+                    || visible.Contains(section))
+                {
+                    continue;
+                }
+
+                visible.Add(section);
+            }
+
+            // Home is already forced visible by the normalized model. This is the
+            // last defence against a hand-edited file emptying the sidebar.
+            if (!visible.Any(section => string.Equals(section.Key, "home", StringComparison.Ordinal)))
+            {
+                visible.Insert(0, byKey["home"]);
+            }
+
+            if (string.IsNullOrEmpty(previousKey)
+                || !visible.Any(section => string.Equals(section.Key, previousKey, StringComparison.Ordinal)))
+            {
+                previousKey = "home";
+            }
+            _lastNavKey = previousKey;
+
+            var browseKeys = new HashSet<string>(new[] { "home", "music", "videos" }, StringComparer.Ordinal);
+            var playKeys = new HashSet<string>(new[] { "queue", "playlists" }, StringComparer.Ordinal);
+            var lastBrowse = -1;
+            var firstPlay = -1;
+            for (var index = 0; index < visible.Count; index++)
+            {
+                if (browseKeys.Contains(visible[index].Key))
+                {
+                    lastBrowse = index;
+                }
+                if (firstPlay < 0 && playKeys.Contains(visible[index].Key))
+                {
+                    firstPlay = index;
+                }
+            }
+            var separatorIndex = lastBrowse >= 0 && firstPlay > lastBrowse ? firstPlay : -1;
 
             ShellNav.MenuItems.Clear();
             NavigationViewItem? restore = null;
 
-            foreach (var section in ShellSections)
+            for (var index = 0; index < visible.Count; index++)
             {
+                if (index == separatorIndex)
+                {
+                    ShellNav.MenuItems.Add(new NavigationViewItemSeparator());
+                }
+
+                var section = visible[index];
                 var item = new NavigationViewItem
                 {
                     Content = section.Title(lang),
@@ -272,18 +334,7 @@ namespace mpv_winui
                 }
 
                 ShellNav.MenuItems.Add(item);
-
-                // The official player splits the pane's list into two groups:
-                // the places you browse (Home and the two libraries) and the two
-                // things you play from (the queue and the playlists), with a
-                // hairline between them. It goes after the video library, which
-                // is the last browsing entry.
-                if (string.Equals(section.Key, "videos", StringComparison.Ordinal))
-                {
-                    ShellNav.MenuItems.Add(new NavigationViewItemSeparator());
-                }
             }
-
             ShellSettingsText.Text = lang.SettingsTitle;
             // The button draws an icon + this label, so XAML has no text to
             // derive an accessible name from; set it from the same string.
@@ -319,7 +370,7 @@ namespace mpv_winui
             ShellOpenFileIcon.Data = FluentIcons.Geometry(FluentIcons.Folder);
 
             ShellNav.SelectedItem = restore
-                ?? (ShellNav.MenuItems.Count > 0 ? ShellNav.MenuItems[0] : null);
+                ?? (ShellNav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault());
 
             // The pane's chrome follows its state, and this is the one place
             // that runs both at startup and on every language change.
@@ -1728,6 +1779,11 @@ namespace mpv_winui
                 FluentIcons.Globe,
                 lang.ShellOpenUrlTitle,
                 lang.ShellOpenUrlDescription);
+            // Kept explicit after the shared builder: the UI tooltip audit reads
+            // the shell's code-behind rather than another file's helper body.
+            AutomationProperties.SetName(OpenFileMenuItem, lang.ShellOpenFileTitle);
+            AutomationProperties.SetName(OpenFolderMenuItem, lang.ShellOpenFolderTitle);
+            AutomationProperties.SetName(OpenUrlMenuItem, lang.ShellOpenUrlTitle);
         }
 
         private void ShellNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -2605,7 +2661,7 @@ namespace mpv_winui
         }
 
         private SettingsWindow? _settingsWindow;
-        public void OpenSettingWindow(bool showPlaybackDefaults = false, bool showDlss5Detail = false)
+        public void OpenSettingWindow(bool showPlaybackDefaults = false, bool showDlss5Detail = false, bool showFilterShaders = false, bool showMusicSettings = false)
         {
             if (null == _settingsWindow)
             {
@@ -2628,6 +2684,14 @@ namespace mpv_winui
             else if (showDlss5Detail)
             {
                 _settingsWindow?.ShowDlss5Detail();
+            }
+            else if (showFilterShaders)
+            {
+                _settingsWindow?.ShowFilterShaders();
+            }
+            else if (showMusicSettings)
+            {
+                _settingsWindow?.ShowMusicSettings();
             }
             _settingsWindow?.ShowWindow();
         }

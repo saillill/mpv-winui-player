@@ -158,6 +158,7 @@ public sealed partial class QuickControlPanel : UserControl
         ToolTipService.SetToolTip(PanelPinButton, name);
     }
     internal event Action? Dlss5SettingsRequested;
+    internal event Action? FilterShadersSettingsRequested;
     internal event Action<double, double>? DragMoved;
 
     private static bool OverHeaderButton(object source)
@@ -223,6 +224,8 @@ public sealed partial class QuickControlPanel : UserControl
 
     private void OnPanelUnloaded(object sender, RoutedEventArgs e)
     {
+        EndCompare();
+        ResetPresetPageState();
         StopEffects();
         Dlss5PreviewHub.Changed -= OnPanelDlss5Changed;
         Dlss5RenoDxConfig.Changed -= OnPanelRenoDxChanged;
@@ -294,6 +297,32 @@ public sealed partial class QuickControlPanel : UserControl
         RefreshDlss5Card();
     }
 
+    /// <summary>Selects an existing page by its localized caption. Used by the
+    /// right-click menu's Filters and Enhancements entries; returns false for a
+    /// caption this mode does not currently own (for example video pages in the
+    /// audio-only mode).</summary>
+    internal bool SelectPage(string caption)
+    {
+        var index = _pages.FindIndex(page => string.Equals(page.Text, caption, StringComparison.Ordinal));
+        if (index < 0 || index >= _sectionItems.Count)
+        {
+            return false;
+        }
+
+        _settingSection = true;
+        try
+        {
+            SectionBar.SelectedItem = _sectionItems[index];
+        }
+        finally
+        {
+            _settingSection = false;
+        }
+
+        ShowPage(index);
+        return true;
+    }
+
     private void FitTabs()
     {
         var compact = SectionScroll.ActualWidth < 320;
@@ -337,10 +366,14 @@ public sealed partial class QuickControlPanel : UserControl
     private void ClearPage()
     {
         StopEffects();
+        EndCompare();
+        ResetPresetPageState();
         _detail = null;
         HeaderTitle.Text = AppContext.AppLang.ControlBarIconPanel;
         BackButton.Visibility = Visibility.Collapsed;
         DragHint.Visibility = Visibility.Visible;
+        _shaderRows.Clear();
+        _filterUpdating = false;
         _dlss5Refreshers.Clear();
         _panelDlss5Compare = null;
         _panelDlss5Toggle = null;

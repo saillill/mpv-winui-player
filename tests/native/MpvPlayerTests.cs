@@ -136,6 +136,88 @@ namespace mpv_winrt_test
             }
         }
 
+        [Test]
+        public async Task TakeScreenshotReturnsDecodableNewFileAndProtectsExistingImage()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "mpvw-native-screenshot-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            MpvPlayer? player = null;
+            try
+            {
+                File.WriteAllText(Path.Combine(dir, "mpv.conf"),
+                    "vo=null\nao=null\nload-scripts=no\ninput-default-bindings=no\nosc=no\n");
+                var header = System.Text.Encoding.ASCII.GetBytes("P6\n4 4\n255\n");
+                var ppm = new byte[header.Length + 4 * 4 * 3];
+                Buffer.BlockCopy(header, 0, ppm, 0, header.Length);
+                for (var i = header.Length; i < ppm.Length; i++)
+                {
+                    ppm[i] = (byte)(i % 251);
+                }
+                var image = Path.Combine(dir, "pixel.ppm");
+                File.WriteAllBytes(image, ppm);
+
+                player = new MpvPlayer();
+                player.Initialize(dir, 4, 4, 30, DisplayColorKind.SDR, 60);
+                player.SetLogLevel("no");
+                player.Command(new List<string> { "set", "screenshot-directory", dir });
+                player.Command(new List<string> { "set", "screenshot-format", "png" });
+                player.Command(new List<string> { "set", "screenshot-template", "NATIVE-SHOT-%n" });
+                player.LoadFile(image, 0);
+
+                var returnCode = -1;
+                var fileName = string.Empty;
+                var error = string.Empty;
+                var deadline = DateTime.UtcNow.AddSeconds(8);
+                while (DateTime.UtcNow < deadline)
+                {
+                    returnCode = player.TakeScreenshot("video", out fileName, out error);
+                    if (returnCode >= 0)
+                    {
+                        break;
+                    }
+                    await Task.Delay(50);
+                }
+
+                Assert.That(returnCode, Is.GreaterThanOrEqualTo(0), error);
+                Assert.That(fileName, Is.Not.Empty);
+                Assert.That(File.Exists(fileName), Is.True, fileName);
+                var png = File.ReadAllBytes(fileName);
+                Assert.That(png.Take(8), Is.EqualTo(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));
+
+                player.Command(new List<string> { "set", "screenshot-template", "NATIVE-SAME" });
+                var first = player.TakeScreenshot("video", out var fixedName, out var fixedError);
+                Assert.That(first, Is.GreaterThanOrEqualTo(0), fixedError);
+                var before = File.ReadAllBytes(fixedName);
+                var second = player.TakeScreenshot("video", out var duplicateName, out var duplicateError);
+                Assert.That(second, Is.LessThan(0));
+                Assert.That(duplicateName, Is.Empty);
+                Assert.That(duplicateError, Is.Not.Empty);
+                Assert.That(File.ReadAllBytes(fixedName), Is.EqualTo(before));
+
+                var window = player.TakeScreenshot("window", out var windowName, out var windowError);
+                Assert.That(window, Is.LessThan(0));
+                Assert.That(windowName, Is.Empty);
+                Assert.That(windowError, Is.Not.Empty);
+
+                Assert.That(player.TakeScreenshot("video-window", out _, out _), Is.LessThan(0));
+            }
+            finally
+            {
+                player?.Destroy();
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        }
+
+        [Test]
+        public void TakeScreenshotOnDestroyedPlayerFailsWithoutThrowing()
+        {
+            var player = new MpvPlayer();
+            var rc = player.TakeScreenshot("video", out var fileName, out var error);
+            Assert.That(rc, Is.LessThan(0));
+            Assert.That(fileName, Is.Empty);
+            Assert.That(error, Is.Not.Empty);
+        }
+
         private static string CreateToneWav(string path)
         {
             const int sampleRate = 8000;

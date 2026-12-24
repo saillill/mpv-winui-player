@@ -225,7 +225,6 @@ public sealed partial class SettingsPage
             nameof(AppSettings.Mpv_keepaspect_window),  // keep the window's aspect with the video
             nameof(AppSettings.Mpv_osc),                // the on-screen controller
             nameof(AppSettings.Mpv_osd_bar),            // the seek bar
-            nameof(AppSettings.Mpv_screenshot_dir),     // where screenshots go
             nameof(AppSettings.Mpv_volume),             // volume
         };
 

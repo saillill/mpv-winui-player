@@ -4366,7 +4366,7 @@ public sealed partial class SettingsPage
                 Setter = v => ApplyMpv(nameof(AppContext.AppSetting.Mpv_video_recenter), AppContext.AppSetting.Mpv_video_recenter = (bool)v!),
             });
 
-        // ---- 截图输出 (19 rows) ----
+        // ---- 截图输出 (18 rows) ----
         var secScreenshot = AppContext.AppLang.SectionGenScreenshot;
         var catScreenshot = AppContext.AppLang.SettingsCategoryVideo;
             list.Add(new Option
@@ -4393,19 +4393,6 @@ public sealed partial class SettingsPage
                 AllowEmpty = true,
                 Getter = () => AppContext.AppSetting.Mpv_screenshot_avif_pixfmt,
                 Setter = v => ApplyMpv(nameof(AppContext.AppSetting.Mpv_screenshot_avif_pixfmt), AppContext.AppSetting.Mpv_screenshot_avif_pixfmt = (string)v!),
-            });
-            list.Add(new Option
-            {
-                Key = nameof(AppContext.AppSetting.Mpv_screenshot_dir),
-                Label = lang.SchemaLabel_Mpv_screenshot_dir,
-                Category = catScreenshot,
-                Section = secScreenshot,
-                Description = lang.SchemaDesc_Mpv_screenshot_dir,
-                Type = OptionType.String,
-                AllowEmpty = true,
-                Placeholder = "String; Expects a file path",
-                Getter = () => AppContext.AppSetting.Mpv_screenshot_dir,
-                Setter = v => ApplyMpv(nameof(AppContext.AppSetting.Mpv_screenshot_dir), AppContext.AppSetting.Mpv_screenshot_dir = (string)v!),
             });
             list.Add(new Option
             {
@@ -5270,8 +5257,6 @@ public sealed partial class SettingsPage
                 return new OptionText(lang.SchemaLabel_Mpv_screenshot_avif_opts, lang.SchemaDesc_Mpv_screenshot_avif_opts);
             case nameof(AppContext.AppSetting.Mpv_screenshot_avif_pixfmt):
                 return new OptionText(lang.SchemaLabel_Mpv_screenshot_avif_pixfmt, lang.SchemaDesc_Mpv_screenshot_avif_pixfmt);
-            case nameof(AppContext.AppSetting.Mpv_screenshot_dir):
-                return new OptionText(lang.SchemaLabel_Mpv_screenshot_dir, lang.SchemaDesc_Mpv_screenshot_dir);
             case nameof(AppContext.AppSetting.Mpv_script_opts):
                 return new OptionText(lang.SchemaLabel_Mpv_script_opts, lang.SchemaDesc_Mpv_script_opts);
             case nameof(AppContext.AppSetting.Mpv_scripts):
@@ -5817,8 +5802,14 @@ public sealed partial class SettingsPage
                 return new OptionText(lang.SettingsMetadataOsdShowAlbumTrack, lang.SettingsHelpMetadataOsdShowAlbumTrack);
             case nameof(AppContext.AppSetting.MetadataOsdShowChapter):
                 return new OptionText(lang.SettingsMetadataOsdShowChapter, lang.SettingsHelpMetadataOsdShowChapter);
+            case nameof(AppContext.AppSetting.MusicAutoLookup):
+                return new OptionText(lang.MusicOnlineAuto, lang.MusicOnlineAutoDescription);
+            case nameof(AppContext.AppSetting.MusicFingerprintTool):
+                return new OptionText(lang.MusicRecognitionSetupTool, lang.MusicRecognitionSetupToolDescription);
             case nameof(AppContext.AppSetting.MusicLibraryFolders):
                 return new OptionText(lang.SettingsMusicLibraryFolders, lang.SettingsHelpMusicLibraryFolders);
+            case nameof(AppContext.AppSetting.MusicMetadataSources):
+                return new OptionText(lang.MusicOnlineSourceOrder, lang.MusicOnlineSourceDescription);
             case nameof(AppContext.AppSetting.NetworkTimeout):
                 return new OptionText(lang.SettingsNetworkTimeout, lang.SettingsHelpNetworkTimeout);
             case nameof(AppContext.AppSetting.OsdAlignX):

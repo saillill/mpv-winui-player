@@ -1,4 +1,4 @@
-﻿using mpv_winui.Infrastructure.Common;
+using mpv_winui.Infrastructure.Common;
 using mpv_winui.Platform.AppModel;
 using System;
 using System.Collections.Generic;
@@ -70,6 +70,7 @@ namespace mpv_winui.Domains.SettingsModel
                 // by its own flag, so already-migrated installs still receive
                 // the per-style split.
                 MigrateBarOrderPerStyle();
+                MigrateLegacyScreenshotDirectory();
 
                 if (fromVersion >= CurrentSettingsSchemaVersion)
                 {
@@ -152,6 +153,33 @@ namespace mpv_winui.Domains.SettingsModel
             }
 
             _dataSetting.SetValue(osdOwnershipMigratedKey, true);
+        }
+
+        /// <summary>
+        /// Moves a value saved through the old generated screenshot-dir row to
+        /// the curated ScreenshotDirectory setting. The old row was the same
+        /// mpv option under its second spelling; keeping both fields let them
+        /// disagree. An already set ScreenshotDirectory wins.
+        /// </summary>
+        private void MigrateLegacyScreenshotDirectory()
+        {
+            const string migratedKey = "ScreenshotDirectoryLegacyMpvDirMigrated";
+            if (_dataSetting.GetValue(migratedKey, false))
+            {
+                return;
+            }
+
+            var legacy = _dataSetting.GetValue("Mpv_screenshot_dir", string.Empty);
+            var current = _dataSetting.GetValue(nameof(ScreenshotDirectory), string.Empty);
+            if (string.IsNullOrWhiteSpace(current) && !string.IsNullOrWhiteSpace(legacy))
+            {
+                _dataSetting.SetValue(nameof(ScreenshotDirectory), legacy);
+            }
+            if (!string.IsNullOrEmpty(legacy))
+            {
+                _dataSetting.ResetKeys(["Mpv_screenshot_dir"]);
+            }
+            _dataSetting.SetValue(migratedKey, true);
         }
 
         /// <summary>
@@ -441,8 +469,7 @@ namespace mpv_winui.Domains.SettingsModel
         }
 
         /// <summary>截图目录：默认 Windows 官方推荐位置 图片\Screenshots（C:\Users\&lt;用户&gt;\Pictures\Screenshots）。</summary>
-        private static readonly string DefaultScreenshotDirectory =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
+        internal static readonly string DefaultScreenshotDirectory = ScreenshotDefaults.Directory;
 
         public string DScale
         {

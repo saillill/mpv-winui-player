@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using mpv_winui.Infrastructure.Common.Utils;
 using mpv_winui.Infrastructure.Common.View;
 using mpv_winui.Lexicon.Language;
+using mpv_winui.Domains.SettingsModel;
 using mpv_winui.Platform.FileSystem;
 using mpv_winui.Infrastructure.Motion;
 using mpv_winui.Domains.Playlist;
@@ -3094,27 +3095,55 @@ namespace mpv_winui.Domains.Playback
         /// why the home section reuses the group container: that container already
         /// holds a stack of header + repeater pairs, which is exactly two bands.
         /// </summary>
-        private void BuildHomeSections(List<LibraryEntry> entries)
+        private int BuildHomeSections(List<LibraryEntry> entries)
         {
             VideoFolderGroups.Children.Clear();
 
             _groupHeaders.Clear();
 
             var cardTemplate = (DataTemplate)Resources["LibraryCardControlTemplate"];
+            var lang = AppContext.AppLang;
+            var preferences = HomeNavigationPreferences
+                .Read(AppContext.AppSetting.HomeNavigationPreferences)
+                .Normalize();
+            var visibleSections = preferences.HomeSections
+                .Where(item => item.Visible
+                    && HomeNavigationIds.HomeSections.Contains(item.Id, StringComparer.Ordinal))
+                .ToList();
+            var shown = 0;
 
-            var listened = entries.Where(e => MediaKinds.IsAudio(e.Path)).ToList();
-            var watched = entries.Where(e => !MediaKinds.IsAudio(e.Path)).ToList();
-
-            AddHomeBand("最近观看", watched, isAlbum: false);
-            AddHomeBand("最近收听", listened, isAlbum: true);
-
-            void AddHomeBand(string caption, List<LibraryEntry> band, bool isAlbum)
+            foreach (var section in visibleSections)
             {
+                var wantListened = string.Equals(
+                    section.Id, HomeNavigationIds.Listened, StringComparison.Ordinal);
+                var band = entries
+                    .Where(entry => !entry.IsFolderEntry && !entry.RemoteUp)
+                    .Where(entry => HomeNavigationPolicy.MatchesSource(
+                        entry.RemoteSourceId, entry.IsRemoteSource, section.Source))
+                    .Where(entry =>
+                    {
+                        var remote = entry.RemoteSourceId != Guid.Empty || entry.IsRemoteSource;
+                        var listened = HomeNavigationPolicy.IsListened(
+                            remote, entry.IsVideo, MediaKinds.IsAudio(entry.Path));
+                        return listened == wantListened;
+                    })
+                    .ToList();
                 if (band.Count == 0)
                 {
-                    return;
+                    continue;
                 }
 
+                shown += band.Count;
+                var caption = wantListened
+                    ? lang.LibraryHomeRecentListened
+                    : lang.LibraryHomeRecentWatched;
+                AddHomeBand(section.Id, caption, band, isAlbum: wantListened, section.Rows);
+            }
+
+            return shown;
+
+            void AddHomeBand(string id, string caption, List<LibraryEntry> band, bool isAlbum, int rows)
+            {
                 // A plain heading rather than the group header: these two bands are
                 // not groups of a tag, they are the two halves of the home page, and
                 // the count belongs nowhere in particular.
@@ -3132,6 +3161,7 @@ namespace mpv_winui.Domains.Playback
                     Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
                     Margin = new Thickness(CardMetrics.HoverFrameInset, 12, 0, 8),
                 };
+                AutomationProperties.SetAutomationId(heading, "HomeSectionHeading_" + id);
 
                 VideoFolderGroups.Children.Add(heading);
 
@@ -3139,18 +3169,44 @@ namespace mpv_winui.Domains.Playback
                 {
                     ItemTemplate = cardTemplate,
                     Layout = isAlbum ? AlbumCardLayout() : CardLayout(),
+                    ItemsSource = band,
                 };
-
+                AutomationProperties.SetAutomationId(repeater, "HomeSectionCards_" + id);
                 repeater.ElementPrepared += LibraryGrid_ElementPrepared;
 
-                // ItemsSource is what ElementPrepared reads the entry back out of, so
-                // it has to be set before the repeater is measured.
-                repeater.ItemsSource = band;
+                if (rows > 0)
+                {
+                    var full = band;
+                    var lastCount = -1;
+                    var contentWidth = isAlbum ? 150d : 222d;
+                    var cellWidth = CardMetrics.CellWidthFor(contentWidth);
+                    var spacing = CardMetrics.GridColumnSpacing;
+
+                    void ApplyRowLimit()
+                    {
+                        var width = repeater.ActualWidth;
+                        var columns = width > 0
+                            ? Math.Max(1, (int)Math.Floor((width + spacing) / (cellWidth + spacing)))
+                            : 0;
+                        var count = HomeNavigationPolicy.TakeCount(rows, columns, full.Count);
+                        if (count == lastCount)
+                        {
+                            return;
+                        }
+
+                        lastCount = count;
+                        repeater.ItemsSource = count >= full.Count
+                            ? full
+                            : full.Take(count).ToList();
+                    }
+
+                    repeater.SizeChanged += (_, _) => ApplyRowLimit();
+                    repeater.Loaded += (_, _) => ApplyRowLimit();
+                }
 
                 VideoFolderGroups.Children.Add(repeater);
             }
         }
-
         /// <summary>
         /// Points the flat grid's single ItemsRepeater at the cell shape its
         /// section needs.

@@ -5,9 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using mpv_winui.Infrastructure.Motion;
 using System;
-using System.IO;
 using System.Threading.Tasks;
-using Windows.Graphics.Imaging;
 
 namespace mpv_winui.Domains.Playback
 {
@@ -210,105 +208,6 @@ namespace mpv_winui.Domains.Playback
                 }
             };
             timer.Start();
-        }
-
-        private MenuFlyoutSubItem CreateScreenshotMenu()
-        {
-            var lang = AppContext.AppLang;
-            var menu = new MenuFlyoutSubItem { Text = lang.FileScreenshot };
-
-            void Add(string text, string mode)
-            {
-                var item = new MenuFlyoutItem { Text = text };
-                item.Click += (_, _) => TakeScreenshot(mode);
-                menu.Items.Add(item);
-            }
-
-            Add(lang.ScreenshotWithSubtitles, "subtitles");
-            Add(lang.ScreenshotWithoutSubtitles, "video");
-            menu.Items.Add(new MenuFlyoutSeparator());
-            Add(lang.ScreenshotWindow, "window");
-            Add(lang.ScreenshotVideoFrame, "video");
-            return menu;
-        }
-
-        // These four entries use the configured directory (or Pictures/Screenshots)
-        // and an app-generated PNG name. No mpv template or recent list is involved.
-        private async void TakeScreenshot(string mode)
-        {
-            var lang = AppContext.AppLang;
-            string path;
-            try
-            {
-                var player = _mediaPlayer ?? throw new InvalidOperationException("Player unavailable.");
-                var directory = AppContext.AppSetting.ScreenshotDirectory;
-                if (string.IsNullOrWhiteSpace(directory))
-                {
-                    directory = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
-                        "Screenshots");
-                }
-
-                var fileName = $"MPV-{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.TickCount64 % 100000}.png";
-                path = Path.GetFullPath(Path.Combine(directory, fileName));
-                await Task.Run(() => SaveScreenshotAsync(path,
-                    temp => player.CommandArgsAsync(["sync", "screenshot-to-file", temp, mode])));
-            }
-            catch (Exception ex)
-            {
-                _logger.Error(ex, "screenshot failed, mode={}", mode);
-                ShowPlaybackInfoBar(
-                    InfoBarSeverity.Error,
-                    lang.ScreenshotFailedTitle,
-                    lang.ScreenshotFailedDetail);
-                return;
-            }
-
-            ShowPlaybackInfoBar(
-                InfoBarSeverity.Success,
-                lang.ScreenshotSucceededTitle,
-                string.Format(lang.ScreenshotSucceededDetail, path));
-        }
-
-        private async Task SaveScreenshotAsync(string path, Func<string, ValueTask> capture)
-        {
-            var directory = Path.GetDirectoryName(path)!;
-            Directory.CreateDirectory(directory);
-            var temp = Path.Combine(directory, $"{Guid.NewGuid():N}.png");
-            using (File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
-
-            try
-            {
-                // Command is void. Force synchronous mpv execution and require a
-                // complete, decodable image before publishing without overwrite.
-                await capture(temp);
-                using (var file = File.Open(temp, FileMode.Open, FileAccess.Read, FileShare.None))
-                {
-                    if (file.Length < 12)
-                        throw new InvalidDataException($"No complete screenshot ({file.Length} bytes).");
-
-                    file.Seek(-12, SeekOrigin.End);
-                    var end = new byte[12];
-                    file.ReadExactly(end);
-                    if (!end.AsSpan().SequenceEqual(new byte[] { 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130 }))
-                        throw new InvalidDataException("Missing PNG IEND chunk.");
-
-                    file.Position = 0;
-                    using var stream = file.AsRandomAccessStream();
-                    var decoder = await BitmapDecoder.CreateAsync(BitmapDecoder.PngDecoderId, stream);
-                    using var bitmap = await decoder.GetSoftwareBitmapAsync();
-                    if (bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0)
-                        throw new InvalidDataException("Empty screenshot.");
-                }
-
-                File.Move(temp, path);
-            }
-            catch
-            {
-                try { File.Delete(temp); }
-                catch (Exception ex) { _logger.Error(ex, "Cannot remove temporary screenshot {}", temp); }
-                throw;
-            }
         }
 
         private void ToggleMediaStatistics() =>

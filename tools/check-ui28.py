@@ -28,7 +28,7 @@ EXPECTED_ORDER = [
 EXPECTED_ZH = ["常规", "外观", "播放", "视频", "音频", "字幕", "音乐", "网络", "快捷键与操作", "组件", "关于"]
 EXPECTED_EN = ["General", "Appearance", "Playback", "Video", "Audio", "Subtitles", "Music", "Network", "Shortcuts & actions", "Components", "About"]
 EXPECTED_COUNTS = {
-    "general": 6, "appearance": 5, "playback": 7, "video": 11, "audio": 6,
+    "general": 6, "appearance": 6, "playback": 7, "video": 11, "audio": 6,
     "subtitles": 6, "music": 3, "network": 5, "shortcuts-actions": 4,
     "components": 1, "about": 1,
 }
@@ -110,11 +110,11 @@ for part in re.split(r"\bnew\(", block_match.group(1))[1:]:
     category = consts.get(cat_symbol, cat_symbol)
     require(pid not in pages, "duplicate UI28 page id: " + pid)
     pages[pid] = {"category": category, "detail": "DetailOnly: true" in match.group(0)}
-require(len(pages) == 57, f"expected 57 projected pages, parsed {len(pages)}")
+require(len(pages) == 58, f"expected 58 projected pages, parsed {len(pages)}")
 counts = {key: sum(1 for value in pages.values() if value["category"] == key and not value["detail"])
           for key in EXPECTED_ORDER}
 require(counts == EXPECTED_COUNTS, "UI28 root-card counts drifted: " + repr(counts))
-require(sum(counts.values()) == 55, "UI28 root cards must total 55")
+require(sum(counts.values()) == 56, "UI28 root cards must total 56")
 require({pid for pid, value in pages.items() if value["detail"]} == {"shader-settings", "dlss5"},
         "UI28 detail-only pages drifted")
 for required in ("general-application", "about-update", "music-library", "SectionComponents"):
@@ -265,7 +265,7 @@ for other in sorted(LANG.glob("*.json")):
     data = json.loads(read(other))
     require(not any(key.startswith("ShellUi28") for key in data),
             f"{other.name}: UI28-only keys must stay absent for restricted fallback")
-print("OK: UI28 eleven semantic roots / 55 non-detail page addresses; 57 projected pages; "
+print("OK: UI28 eleven semantic roots / 56 non-detail page addresses; 58 projected pages; "
       "split app/update/music pages share real rows; default General + remembered valid category; "
       "legacy routes and old layout keys project without storage rewrite; "
       "single component page opens directly; UI28 copy is zh-CN/en-US only with English fallback")

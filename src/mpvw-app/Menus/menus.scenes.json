@@ -4,116 +4,855 @@
     {
       "id": "libraryCard",
       "items": [
-        { "id": "play", "labelKey": "LibraryCardPlay", "action": "library-play", "icon": "\uE768" },
-        { "id": "add-queue", "labelKey": "LibraryCardAddToQueue", "action": "library-add-to-queue", "icon": "\uE710" },
-        { "separator": true },
-        { "id": "open-location", "labelKey": "LibraryCardOpenLocation", "action": "library-open-location", "icon": "\uE838" },
-        { "id": "copy-path", "labelKey": "LibraryCardCopyPath", "action": "library-copy-path", "icon": "\uE8C8" },
-        { "id": "copy-title", "labelKey": "LibraryCardCopyTitle", "action": "library-copy-title", "icon": "\uE8C8" },
-        { "separator": true },
-        { "id": "select", "labelKey": "LibraryCardSelect", "action": "library-select", "icon": "\uE73A" },
+        {
+          "id": "play",
+          "labelKey": "LibraryCardPlay",
+          "action": "library-play",
+          "icon": ""
+        },
+        {
+          "id": "add-to",
+          "labelKey": "LibraryAlbumAddTo",
+          "children": [
+            {
+              "id": "add-queue",
+              "labelKey": "LibraryCardAddToQueue",
+              "action": "library-add-to-queue"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "add-list",
+              "labelKey": "SceneMenuAddToPlaylist",
+              "children": [
+                {
+                  "id": "playlist-destinations",
+                  "dynamic": "playlist-destinations"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "select",
+          "labelKey": "LibraryCardSelect",
+          "action": "library-select",
+          "icon": ""
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "media-info",
+          "labelKey": "MediaInfoTitle",
+          "action": "library-media-info"
+        },
+        {
+          "id": "open-location",
+          "labelKey": "LibraryCardOpenLocation",
+          "action": "library-open-location"
+        },
+        {
+          "id": "copy-title",
+          "labelKey": "LibraryCardCopyTitle",
+          "action": "library-copy-title"
+        },
+        {
+          "id": "copy-path",
+          "labelKey": "LibraryCardCopyPath",
+          "action": "library-copy-path"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "open-album",
+          "labelKey": "SceneMenuOpenAlbum",
+          "action": "library-open-album"
+        },
+        {
+          "id": "open-artist",
+          "labelKey": "SceneMenuOpenArtist",
+          "action": "library-open-artist"
+        },
         {
           "id": "song-actions",
           "labelKey": "MusicSongActions",
           "children": [
-            { "id": "song-search-lyrics", "labelKey": "MusicLyricSearch", "action": "song-search-lyrics" },
-            { "id": "song-search-info", "labelKey": "MusicLookupMetadata", "action": "song-search-info" },
-            { "id": "song-recognize", "labelKey": "MusicRecognitionTitle", "action": "song-recognize" },
-            { "id": "song-transcribe-lyrics", "labelKey": "LyricTranscriptionTitle", "action": "song-transcribe-lyrics" },
-            { "id": "song-download-lyrics", "labelKey": "MusicLyricDownload", "action": "song-download-lyrics" },
-            { "id": "song-restore-local", "labelKey": "MusicLookupRestoreLocal", "action": "song-restore-local" },
-            { "id": "song-import-lyrics", "labelKey": "MusicLyricImport", "action": "song-import-lyrics" },
-            { "id": "song-edit-lyrics", "labelKey": "MusicLyricEdit", "action": "song-edit-lyrics" },
-            { "id": "song-edit-info", "labelKey": "TagEditDialogTitle", "action": "song-edit-info" },
-            { "id": "song-sync-lyrics", "labelKey": "MusicLyricSync", "action": "song-sync-lyrics" }
+            {
+              "id": "song-search-lyrics",
+              "labelKey": "MusicLyricSearch",
+              "action": "song-search-lyrics"
+            },
+            {
+              "id": "song-search-info",
+              "labelKey": "MusicLookupMetadata",
+              "action": "song-search-info"
+            },
+            {
+              "id": "song-recognize",
+              "labelKey": "MusicRecognitionTitle",
+              "action": "song-recognize"
+            },
+            {
+              "id": "song-transcribe-lyrics",
+              "labelKey": "LyricTranscriptionTitle",
+              "action": "song-transcribe-lyrics"
+            },
+            {
+              "id": "song-download-lyrics",
+              "labelKey": "MusicLyricDownload",
+              "action": "song-download-lyrics"
+            },
+            {
+              "id": "song-restore-local",
+              "labelKey": "MusicLookupRestoreLocal",
+              "action": "song-restore-local"
+            },
+            {
+              "id": "song-import-lyrics",
+              "labelKey": "MusicLyricImport",
+              "action": "song-import-lyrics"
+            },
+            {
+              "id": "song-edit-lyrics",
+              "labelKey": "MusicLyricEdit",
+              "action": "song-edit-lyrics"
+            },
+            {
+              "id": "song-edit-info",
+              "labelKey": "TagEditDialogTitle",
+              "action": "song-edit-info"
+            },
+            {
+              "id": "song-sync-lyrics",
+              "labelKey": "MusicLyricSync",
+              "action": "song-sync-lyrics"
+            }
           ]
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "open-folder",
+          "labelKey": "MenuOpenFolder",
+          "action": "library-open-folder"
+        },
+        {
+          "id": "refresh-folder",
+          "labelKey": "SceneMenuRefreshFolder",
+          "action": "library-refresh-folder"
+        },
+        {
+          "id": "refresh-remote",
+          "labelKey": "SceneMenuRefreshSource",
+          "action": "library-refresh-remote"
         }
       ]
     },
     {
       "id": "musicPage",
       "items": [
-        { "id": "song-search-lyrics", "labelKey": "MusicLyricSearch", "action": "song-search-lyrics" },
-        { "id": "song-search-info", "labelKey": "MusicLookupMetadata", "action": "song-search-info" },
-        { "id": "song-recognize", "labelKey": "MusicRecognitionTitle", "action": "song-recognize" },
-        { "id": "song-transcribe-lyrics", "labelKey": "LyricTranscriptionTitle", "action": "song-transcribe-lyrics" },
-        { "id": "song-download-lyrics", "labelKey": "MusicLyricDownload", "action": "song-download-lyrics" },
-        { "id": "song-restore-local", "labelKey": "MusicLookupRestoreLocal", "action": "song-restore-local" },
-        { "id": "song-import-lyrics", "labelKey": "MusicLyricImport", "action": "song-import-lyrics" },
-        { "id": "song-edit-lyrics", "labelKey": "MusicLyricEdit", "action": "song-edit-lyrics" },
-        { "id": "song-edit-info", "labelKey": "TagEditDialogTitle", "action": "song-edit-info" },
-        { "id": "song-sync-lyrics", "labelKey": "MusicLyricSync", "action": "song-sync-lyrics" },
-        { "id": "song-open-folder", "labelKey": "TagEditOpenLocation", "action": "song-open-folder" }
+        {
+          "id": "play-pause",
+          "labelKey": "PlaybackPlayPause",
+          "icon": "",
+          "action": "song-play-pause"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "list",
+          "labelKey": "Playlist",
+          "children": [
+            {
+              "id": "show-queue",
+              "labelKey": "ShellNavQueue",
+              "action": "song-show-queue"
+            },
+            {
+              "id": "add-list",
+              "labelKey": "SceneMenuAddToPlaylist",
+              "children": [
+                {
+                  "id": "playlist-destinations",
+                  "dynamic": "playlist-destinations"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "song-info",
+          "labelKey": "BrowseInfo",
+          "children": [
+            {
+              "id": "song-edit-info",
+              "labelKey": "TagEditDialogTitle",
+              "action": "song-edit-info"
+            },
+            {
+              "id": "song-recognize",
+              "labelKey": "MusicRecognitionTitle",
+              "action": "song-recognize"
+            }
+          ]
+        },
+        {
+          "id": "lyrics",
+          "labelKey": "PanelLyrics",
+          "children": [
+            {
+              "id": "song-search-lyrics",
+              "labelKey": "MusicLyricSearch",
+              "action": "song-search-lyrics"
+            },
+            {
+              "id": "song-import-lyrics",
+              "labelKey": "MusicLyricImport",
+              "action": "song-import-lyrics"
+            },
+            {
+              "id": "song-edit-lyrics",
+              "labelKey": "MusicLyricEdit",
+              "action": "song-edit-lyrics"
+            },
+            {
+              "id": "song-download-lyrics",
+              "labelKey": "MusicLyricDownload",
+              "action": "song-download-lyrics"
+            },
+            {
+              "id": "song-transcribe-lyrics",
+              "labelKey": "LyricTranscriptionTitle",
+              "action": "song-transcribe-lyrics"
+            },
+            {
+              "id": "song-sync-lyrics",
+              "labelKey": "MusicLyricSync",
+              "action": "song-sync-lyrics"
+            },
+            {
+              "id": "song-restore-local",
+              "labelKey": "MusicLookupRestoreLocal",
+              "action": "song-restore-local"
+            }
+          ]
+        },
+        {
+          "id": "album-cover",
+          "labelKey": "SceneMenuAlbumCover",
+          "children": [
+            {
+              "id": "song-search-info",
+              "labelKey": "MusicLookupMetadata",
+              "action": "song-search-info"
+            }
+          ]
+        },
+        {
+          "id": "audio-mini",
+          "labelKey": "AudioMiniMeter",
+          "action": "song-audio-mini"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "open-folder",
+          "labelKey": "TagEditOpenLocation",
+          "action": "song-open-folder"
+        },
+        {
+          "id": "copy-title",
+          "labelKey": "LibraryCardCopyTitle",
+          "action": "song-copy-title"
+        },
+        {
+          "id": "copy-path",
+          "labelKey": "LibraryCardCopyPath",
+          "action": "song-copy-path"
+        },
+        {
+          "id": "music-settings",
+          "labelKey": "SceneMenuMusicSettings",
+          "action": "song-music-settings"
+        }
       ]
     },
     {
       "id": "queue",
       "items": [
-        { "id": "play", "labelKey": "PlaylistPlay", "action": "queue-play", "icon": "\uE768" },
-        { "separator": true },
-        { "id": "move-top", "labelKey": "PlaylistMoveTop", "action": "queue-move-top", "icon": "\uF090" },
-        { "id": "move-up", "labelKey": "PlaylistMoveUp", "action": "queue-move-up", "icon": "\uE70E" },
-        { "id": "move-down", "labelKey": "PlaylistMoveDown", "action": "queue-move-down", "icon": "\uE70D" },
-        { "id": "move-bottom", "labelKey": "PlaylistMoveBottom", "action": "queue-move-bottom", "icon": "\uF08E" },
-        { "separator": true },
-        { "id": "remove", "labelKey": "PlaylistRemove", "action": "queue-remove", "icon": "\uE74D" },
-        { "separator": true },
-        { "id": "copy-title", "labelKey": "PlaylistCopyTitle", "action": "queue-copy-title", "icon": "\uE8C8" },
-        { "id": "copy-path", "labelKey": "PlaylistCopyPath", "action": "queue-copy-path", "icon": "\uE62F" },
-        { "id": "open-location", "labelKey": "PlaylistOpenLocation", "action": "queue-open-location", "icon": "\uE838" }
+        {
+          "id": "play",
+          "labelKey": "PlaylistPlay",
+          "action": "queue-play",
+          "icon": ""
+        },
+        {
+          "id": "play-next",
+          "labelKey": "SceneMenuPlayNext",
+          "action": "queue-play-next"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "add-list",
+          "labelKey": "SceneMenuAddToPlaylist",
+          "children": [
+            {
+              "id": "playlist-destinations",
+              "dynamic": "playlist-destinations"
+            }
+          ]
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "move",
+          "labelKey": "SceneMenuMove",
+          "children": [
+            {
+              "id": "move-top",
+              "labelKey": "PlaylistMoveTop",
+              "action": "queue-move-top",
+              "icon": ""
+            },
+            {
+              "id": "move-up",
+              "labelKey": "PlaylistMoveUp",
+              "action": "queue-move-up",
+              "icon": ""
+            },
+            {
+              "id": "move-down",
+              "labelKey": "PlaylistMoveDown",
+              "action": "queue-move-down",
+              "icon": ""
+            },
+            {
+              "id": "move-bottom",
+              "labelKey": "PlaylistMoveBottom",
+              "action": "queue-move-bottom",
+              "icon": ""
+            }
+          ]
+        },
+        {
+          "id": "remove",
+          "labelKey": "PlaylistRemove",
+          "action": "queue-remove",
+          "icon": ""
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "open-location",
+          "labelKey": "PlaylistOpenLocation",
+          "action": "queue-open-location"
+        },
+        {
+          "id": "media-info",
+          "labelKey": "MediaInfoTitle",
+          "action": "queue-media-info"
+        },
+        {
+          "id": "copy-title",
+          "labelKey": "PlaylistCopyTitle",
+          "action": "queue-copy-title"
+        },
+        {
+          "id": "copy-path",
+          "labelKey": "PlaylistCopyPath",
+          "action": "queue-copy-path"
+        }
       ]
     },
     {
       "id": "playerView",
       "items": [
         {
+          "id": "play-pause",
+          "labelKey": "PlaybackPlayPause",
+          "mpvCommand": "cycle pause",
+          "icon": ""
+        },
+        {
+          "separator": true
+        },
+        {
           "id": "open",
           "labelKey": "MenuSectionOpen",
           "children": [
-            { "id": "open-file", "labelKey": "MenuOpenFile", "action": "open" },
-            { "id": "open-folder", "labelKey": "MenuOpenFolder", "action": "open-folder" },
-            { "id": "open-url", "labelKey": "MenuOpenUrl", "action": "open-url" },
-            { "id": "open-clipboard", "labelKey": "MenuOpenClipboard", "action": "open-clipboard" },
-            { "separator": true },
+            {
+              "id": "open-file",
+              "labelKey": "MenuOpenFile",
+              "action": "open"
+            },
+            {
+              "id": "open-folder",
+              "labelKey": "MenuOpenFolder",
+              "action": "open-folder"
+            },
+            {
+              "id": "open-url",
+              "labelKey": "MenuOpenUrl",
+              "action": "open-url"
+            },
+            {
+              "id": "open-clipboard",
+              "labelKey": "MenuOpenClipboard",
+              "action": "open-clipboard"
+            },
+            {
+              "separator": true
+            },
             {
               "id": "open-disc",
               "labelKey": "MenuOpenDisc",
               "children": [
-                { "id": "open-dvd", "labelKey": "MenuOpenDvd", "action": "open-dvd" },
-                { "id": "open-bd", "labelKey": "MenuOpenBluRay", "action": "open-bd" }
+                {
+                  "id": "open-dvd",
+                  "labelKey": "FileOpenDvd",
+                  "action": "open-dvd"
+                },
+                {
+                  "id": "open-bd",
+                  "labelKey": "FileOpenBd",
+                  "action": "open-bd"
+                },
+                {
+                  "id": "open-cdda",
+                  "labelKey": "FileOpenCdda",
+                  "action": "open-cdda"
+                },
+                {
+                  "id": "open-dvda",
+                  "labelKey": "FileOpenDvda",
+                  "action": "open-dvda"
+                },
+                {
+                  "separator": true
+                },
+                {
+                  "id": "open-cd-img",
+                  "labelKey": "FileOpenCdImage",
+                  "action": "open-cd-img"
+                },
+                {
+                  "id": "open-dvd-img",
+                  "labelKey": "FileOpenDvdImage",
+                  "action": "open-dvd-img"
+                },
+                {
+                  "id": "open-dvda-img",
+                  "labelKey": "FileOpenDvdaImage",
+                  "action": "open-dvda-img"
+                },
+                {
+                  "id": "open-bd-img",
+                  "labelKey": "FileOpenBdImage",
+                  "action": "open-bd-img"
+                }
+              ]
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "recent",
+              "labelKey": "MenuRecent",
+              "children": [
+                {
+                  "id": "open-watch-history",
+                  "labelKey": "MenuOpenWatchHistory",
+                  "action": "open-watch-history"
+                },
+                {
+                  "id": "open-watch-later",
+                  "labelKey": "MenuOpenWatchLater",
+                  "action": "open-watch-later"
+                }
+              ]
+            },
+            {
+              "id": "disc",
+              "dynamic": "disc-menu"
+            }
+          ]
+        },
+        {
+          "id": "playback",
+          "labelKey": "MenuPlayback",
+          "children": [
+            {
+              "id": "previous",
+              "labelKey": "PlaybackPrevious",
+              "mpvCommand": "playlist-prev"
+            },
+            {
+              "id": "next",
+              "labelKey": "PlaybackNext",
+              "mpvCommand": "playlist-next"
+            },
+            {
+              "id": "stop",
+              "labelKey": "PlaybackStop",
+              "mpvCommand": "stop"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "speed",
+              "labelKey": "MorePlaybackRate",
+              "children": [
+                {
+                  "id": "speed-values",
+                  "dynamic": "player-speed"
+                }
+              ]
+            },
+            {
+              "id": "chapters",
+              "labelKey": "SceneMenuChapters",
+              "children": [
+                {
+                  "id": "chapter-values",
+                  "dynamic": "player-chapters"
+                }
+              ]
+            },
+            {
+              "id": "seek",
+              "labelKey": "SceneMenuSeek",
+              "children": [
+                {
+                  "id": "back-30",
+                  "labelKey": "SceneMenuBack30",
+                  "mpvCommand": "seek -30"
+                },
+                {
+                  "id": "back-5",
+                  "labelKey": "SceneMenuBack5",
+                  "mpvCommand": "seek -5"
+                },
+                {
+                  "id": "forward-5",
+                  "labelKey": "SceneMenuForward5",
+                  "mpvCommand": "seek 5"
+                },
+                {
+                  "id": "forward-30",
+                  "labelKey": "SceneMenuForward30",
+                  "mpvCommand": "seek 30"
+                }
+              ]
+            },
+            {
+              "id": "loop",
+              "labelKey": "MoreRepeat",
+              "children": [
+                {
+                  "id": "repeat-values",
+                  "dynamic": "player-repeat-mode"
+                }
+              ]
+            },
+            {
+              "id": "ab-loop",
+              "dynamic": "player-ab-loop"
+            }
+          ]
+        },
+        {
+          "id": "video",
+          "labelKey": "MenuVideo",
+          "children": [
+            {
+              "id": "video-track-values",
+              "dynamic": "player-video-tracks"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "aspect",
+              "labelKey": "MoreZoom",
+              "children": [
+                {
+                  "id": "aspect-values",
+                  "dynamic": "player-aspect"
+                }
+              ]
+            },
+            {
+              "id": "rotate",
+              "labelKey": "SceneMenuRotate",
+              "children": [
+                {
+                  "id": "rotate-values",
+                  "dynamic": "player-rotate"
+                }
+              ]
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "filters-panel",
+              "labelKey": "ShortcutSectionFilters",
+              "action": "filters-panel"
+            },
+            {
+              "id": "enhancements-panel",
+              "labelKey": "QuickEffects",
+              "action": "enhancements-panel"
+            }
+          ]
+        },
+        {
+          "id": "audio",
+          "labelKey": "MenuAudio",
+          "children": [
+            {
+              "id": "audio-track-values",
+              "dynamic": "player-audio-tracks"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "audio-delay",
+              "labelKey": "SettingsAudioDelay",
+              "children": [
+                {
+                  "id": "audio-delay-down",
+                  "labelKey": "SceneMenuDelayDown",
+                  "mpvCommand": "add audio-delay -0.1"
+                },
+                {
+                  "id": "audio-delay-up",
+                  "labelKey": "SceneMenuDelayUp",
+                  "mpvCommand": "add audio-delay 0.1"
+                },
+                {
+                  "id": "audio-delay-reset",
+                  "labelKey": "SceneMenuDelayReset",
+                  "mpvCommand": "set audio-delay 0"
+                }
+              ]
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "volume-down",
+              "labelKey": "AudioVolumeDown",
+              "mpvCommand": "add volume -5"
+            },
+            {
+              "id": "volume-up",
+              "labelKey": "AudioVolumeUp",
+              "mpvCommand": "add volume 5"
+            },
+            {
+              "id": "mute",
+              "labelKey": "AudioMute",
+              "mpvCommand": "cycle mute"
+            }
+          ]
+        },
+        {
+          "id": "subtitle",
+          "labelKey": "MenuSubtitles",
+          "children": [
+            {
+              "id": "subtitle-track-values",
+              "dynamic": "player-subtitle-tracks"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "load-subtitle",
+              "labelKey": "MenuLoadSubtitle",
+              "action": "load-subtitle"
+            },
+            {
+              "id": "subtitle-visibility",
+              "labelKey": "SubtitleVisibility",
+              "mpvCommand": "cycle sub-visibility"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "subtitle-delay",
+              "labelKey": "SettingsSubDelay",
+              "children": [
+                {
+                  "id": "subtitle-delay-down",
+                  "labelKey": "SceneMenuDelayDown",
+                  "mpvCommand": "add sub-delay -0.1"
+                },
+                {
+                  "id": "subtitle-delay-up",
+                  "labelKey": "SceneMenuDelayUp",
+                  "mpvCommand": "add sub-delay 0.1"
+                },
+                {
+                  "id": "subtitle-delay-reset",
+                  "labelKey": "SceneMenuDelayReset",
+                  "mpvCommand": "set sub-delay 0"
+                }
               ]
             }
           ]
         },
         {
-          "id": "recent",
-          "labelKey": "MenuRecent",
+          "separator": true
+        },
+        {
+          "id": "screenshot",
+          "labelKey": "FileScreenshot",
+          "action": "screenshot"
+        },
+        {
+          "id": "screenshot-no-sub",
+          "labelKey": "FileScreenshotNoSub",
+          "action": "screenshot-no-sub"
+        },
+        {
+          "id": "queue",
+          "labelKey": "ShellNavQueue",
+          "action": "playlist"
+        },
+        {
+          "id": "control-panel",
+          "labelKey": "ControlBarIconPanel",
+          "action": "control-panel"
+        },
+        {
+          "id": "mpv",
+          "dynamic": "mpv-menu"
+        },
+        {
+          "separator": true
+        },
+        {
+          "id": "window",
+          "labelKey": "Window",
           "children": [
-            { "id": "open-watch-history", "labelKey": "MenuOpenWatchHistory", "action": "open-watch-history" },
-            { "id": "open-watch-later", "labelKey": "MenuOpenWatchLater", "action": "open-watch-later" }
+            {
+              "id": "fullscreen",
+              "labelKey": "MenuToggleFullScreen",
+              "action": "fullscreen"
+            },
+            {
+              "id": "fullwindow",
+              "labelKey": "MenuToggleFullWindow",
+              "action": "fullwindow"
+            },
+            {
+              "id": "ontop",
+              "labelKey": "MenuAlwaysOnTop",
+              "action": "ontop"
+            },
+            {
+              "id": "picture-in-picture",
+              "labelKey": "SettingsPiP",
+              "action": "picture-in-picture"
+            }
           ]
         },
         {
-          "id": "track",
-          "labelKey": "MenuSectionTrack",
-          "children": [
-            { "id": "load-subtitle", "labelKey": "MenuLoadSubtitle", "action": "load-subtitle" }
-          ]
+          "id": "media-info",
+          "labelKey": "ViewMediaInfo",
+          "action": "player-media-info"
         },
-        { "id": "disc", "dynamic": "disc-menu" },
-        { "id": "mpv", "dynamic": "mpv-menu" },
         {
-          "id": "view",
-          "labelKey": "MenuSectionView",
+          "separator": true
+        },
+        {
+          "id": "more-tools",
+          "labelKey": "SceneMenuMoreTools",
           "children": [
-            { "id": "playlist", "labelKey": "MenuTogglePlaylist", "action": "playlist" },
-            { "id": "fullscreen", "labelKey": "MenuToggleFullScreen", "action": "fullscreen" },
-            { "id": "fullwindow", "labelKey": "MenuToggleFullWindow", "action": "fullwindow" },
-            { "id": "ontop", "labelKey": "MenuAlwaysOnTop", "action": "ontop" }
+            {
+              "id": "statistics",
+              "labelKey": "SceneMenuStatistics",
+              "action": "media-info"
+            },
+            {
+              "id": "console",
+              "labelKey": "SceneMenuConsole",
+              "mpvCommand": "script-binding console/enable"
+            },
+            {
+              "separator": true
+            },
+            {
+              "id": "mpv-command",
+              "labelKey": "SettingsCommandMenuItem",
+              "action": "mpv-command"
+            },
+            {
+              "id": "shortcut-search",
+              "labelKey": "ShortcutSearchTitle",
+              "action": "shortcut-search"
+            },
+            {
+              "id": "conf-edit",
+              "labelKey": "SettingsOpenMpvConf",
+              "action": "conf-edit"
+            },
+            {
+              "id": "diagnostics",
+              "labelKey": "ShellDiagnostics",
+              "children": [
+                {
+                  "id": "open-mpv-log",
+                  "labelKey": "ViewMpvLog",
+                  "action": "open-mpv-log"
+                },
+                {
+                  "id": "conf-folder",
+                  "labelKey": "ViewConfFolder",
+                  "action": "conf-folder"
+                },
+                {
+                  "id": "mpv-folder",
+                  "labelKey": "ViewMpvFolder",
+                  "action": "mpv-folder"
+                },
+                {
+                  "id": "display-info",
+                  "labelKey": "DisplayInfo",
+                  "action": "display-info"
+                }
+              ]
+            }
           ]
         },
-        { "separator": true },
-        { "id": "quit", "labelKey": "MenuQuit", "action": "quit" }
+        {
+          "id": "settings",
+          "labelKey": "AppSetting",
+          "action": "options"
+        },
+        {
+          "id": "quit",
+          "labelKey": "MenuQuit",
+          "action": "quit"
+        }
       ]
     }
   ]

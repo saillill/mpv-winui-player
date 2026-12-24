@@ -342,6 +342,7 @@
              linked here at all - the stub is why the compile succeeds anyway. -->
         <Compile Include="..\..\src\mpvw-app\Domains\Playlist\NamedPlaylist.cs" Link="Playlist\NamedPlaylist.cs" />
         <Compile Include="..\..\src\mpvw-app\Domains\Playlist\NamedPlaylistStore.cs" Link="Playlist\NamedPlaylistStore.cs" />
+        <Compile Include="..\..\src\mpvw-app\Domains\Playlist\PlaylistNamePolicy.cs" Link="Playlist\PlaylistNamePolicy.cs" />
     </ItemGroup>
 
     <!--
@@ -355,6 +356,13 @@
     -->
 
     <ItemGroup>
+      <!-- A06 screenshot contract: both helpers are pure BCL and are the only places the app and these tests share the mode/default/result rules. -->
+      <Compile Include="..\..\src\mpvw-app\Domains\Playback\ScreenshotCaptureContract.cs" Link="Playback\ScreenshotCaptureContract.cs" />
+      <Compile Include="..\..\src\mpvw-app\Domains\SettingsModel\ScreenshotDefaults.cs" Link="Settings\ScreenshotDefaults.cs" />
+      <Compile Include="..\..\src\mpvw-app\Domains\MpvConf\ManagedScreenshotPolicy.cs" Link="Settings\ManagedScreenshotPolicy.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
       <Compile Include="..\..\src\mpvw-app\Domains\Settings\Layout\SettingsPreviewPolicy.cs" Link="Settings\SettingsPreviewPolicy.cs" />
     </ItemGroup>
 
@@ -371,5 +379,9 @@
       <Compile Include="..\..\src\mpvw-app\Lexicon\Language\LanguageFile.cs" Link="Language\LanguageFile.cs" />
       <Compile Include="..\..\src\mpvw-app\Lexicon\Language\LanguageManager.cs" Link="Language\LanguageManager.cs" />
       <Content Include="..\..\src\mpvw-app\Languages\*.json" Link="Languages\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <!-- B01 home/navigation preferences: pure model and its unit tests. -->
+    <ItemGroup>
+      <Compile Include="..\..\src\mpvw-app\Domains\SettingsModel\HomeNavigationPreferences.cs" Link="Settings\HomeNavigationPreferences.cs" />
     </ItemGroup>
 </Project>

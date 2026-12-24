@@ -42,6 +42,7 @@ internal static class SettingsTopNavigation
 
     internal const string AssociationsPage = "file-associations";
     internal const string ControlBarPage = "control-bar";
+    internal const string HomeNavigationPage = "home-navigation";
     internal const string ChannelsPage = "audio-channels";
     internal const string AudioSyncPage = "audio-sync";
     internal const string RecognitionPage = "music-recognition";
@@ -59,6 +60,7 @@ internal static class SettingsTopNavigation
 
         new(SettingsBrowsePages.DesktopAppearancePage, AppearanceCategory),
         new(ControlBarPage, AppearanceCategory),
+        new(HomeNavigationPage, AppearanceCategory),
         new(SettingsBrowsePages.DesktopWindowPage, AppearanceCategory),
         new(SettingsBrowsePages.DesktopPipPage, AppearanceCategory),
         new(SettingsBrowsePages.OsdBehaviorPage, AppearanceCategory),
@@ -128,8 +130,9 @@ internal static class SettingsTopNavigation
         SettingsBrowsePages.DesktopSystemPage => [SettingsBrowsePages.DesktopWindowPage, SettingsBrowsePages.DesktopInputPage],
         SettingsBrowsePages.DesktopConfigPage => [SettingsBrowsePages.ToolsDiagnosticsPage, SettingsBrowsePages.ShortcutInputPage],
         SettingsBrowsePages.ToolsDiagnosticsPage => [SettingsBrowsePages.DesktopConfigPage, ComponentsPage],
-        SettingsBrowsePages.DesktopAppearancePage => [ControlBarPage, SettingsBrowsePages.DesktopWindowPage],
-        ControlBarPage => [SettingsBrowsePages.DesktopAppearancePage, SettingsBrowsePages.ShortcutInputPage],
+        SettingsBrowsePages.DesktopAppearancePage => [HomeNavigationPage, ControlBarPage, SettingsBrowsePages.DesktopWindowPage],
+        ControlBarPage => [SettingsBrowsePages.DesktopAppearancePage, HomeNavigationPage, SettingsBrowsePages.ShortcutInputPage],
+        HomeNavigationPage => [SettingsBrowsePages.DesktopAppearancePage, ControlBarPage],
         SettingsBrowsePages.DesktopWindowPage => [SettingsBrowsePages.DesktopPipPage, SettingsBrowsePages.DesktopSystemPage],
         SettingsBrowsePages.DesktopPipPage => [SettingsBrowsePages.DesktopWindowPage, ControlBarPage],
         SettingsBrowsePages.OsdBehaviorPage => [SettingsBrowsePages.SubtitlesStylePage, ControlBarPage],

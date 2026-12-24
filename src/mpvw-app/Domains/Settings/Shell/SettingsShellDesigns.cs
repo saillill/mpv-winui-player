@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using mpv_winui.Domains.Settings.Controls;
 using mpv_winui.Domains.Settings.Layout;
+using mpv_winui.Domains.SettingsModel;
 using mpv_winui.Lexicon.Language;
 using System;
 using System.Collections.Generic;
@@ -102,7 +103,7 @@ internal static class SettingsShellDesigns
         SettingsTopNavigation.AssociationsPage or SettingsTopNavigation.ControlBarPage
             or SettingsTopNavigation.ChannelsPage or SettingsTopNavigation.AudioSyncPage
             or SettingsTopNavigation.RecognitionPage or SettingsTopNavigation.MousePage
-            or SettingsTopNavigation.TouchPage => groupKey,
+            or SettingsTopNavigation.TouchPage or SettingsTopNavigation.HomeNavigationPage => groupKey,
         _ when SettingsBrowsePages.IsSemanticPage(groupKey) => groupKey,
         _ => null,
     };
@@ -115,7 +116,7 @@ internal static class SettingsShellDesigns
         IReadOnlyList<ShellNavTarget> navigation, Func<Option, bool>? canReset,
         FiltersShellListControl? shaderList, Func<Option, string?> sourcePage, string? title)
     {
-        if (design == NavigationHome)
+        if (design is NavigationHome or SettingsTopNavigation.HomeNavigationPage)
             return Build(design, tree, leafRows, navigation, canReset, shaderList, title);
 
         var groups = new List<SettingsShellGroup>();
@@ -183,6 +184,7 @@ internal static class SettingsShellDesigns
             FiltersPage => BuildFilters(lang, tree, leafRows, canReset, shaderList),
             ShaderSettingsPage => BuildShaderSettings(lang, tree, leafRows, canReset),
             SettingsBrowsePages.DesktopAppearancePage => BuildDesktopAppearance(lang, tree, leafRows, canReset),
+            SettingsTopNavigation.HomeNavigationPage => BuildHomeNavigation(lang, tree),
             SettingsBrowsePages.DesktopWindowPage => BuildDesktopWindow(lang, tree, leafRows, canReset),
             SettingsBrowsePages.DesktopPipPage => BuildDesktopPip(lang, tree, leafRows, canReset),
             SettingsBrowsePages.DesktopInputPage => BuildDesktopInput(lang, tree, leafRows, canReset),
@@ -385,6 +387,60 @@ internal static class SettingsShellDesigns
         return DesktopPage(lang.SettingsAppearanceGroup, groups, leafRows, canReset);
     }
 
+    private static SettingsShellPage BuildHomeNavigation(
+        AppLang lang,
+        IReadOnlyDictionary<string, Option> tree)
+    {
+        var editor = new HomeNavigationControl();
+        static SettingsShellItem Custom(string key, Func<UIElement> content) => new()
+        {
+            Key = key,
+            Caption = string.Empty,
+            Description = string.Empty,
+            CustomContent = content,
+            CanReset = false,
+        };
+
+        var groups = new List<SettingsShellGroup>
+        {
+            Group(lang.HomeSettingsSectionsTitle, new List<SettingsShellItem>
+            {
+                Custom(nameof(AppSettings.HomeNavigationPreferences), () => editor.SectionsView),
+            }),
+            new()
+            {
+                Caption = lang.HomeSettingsQuickActionsTitle,
+                Note = lang.HomeSettingsQuickActionsNote,
+                Items = new List<SettingsShellItem>
+                {
+                    Custom("HomeNavigationQuickActions", () => editor.QuickActionsView),
+                },
+            },
+            new()
+            {
+                Caption = lang.HomeSettingsNavigationTitle,
+                Note = lang.HomeSettingsNavigationNote,
+                Items = new List<SettingsShellItem>
+                {
+                    Custom("HomeNavigationDestinations", () => editor.NavigationView),
+                },
+            },
+            new()
+            {
+                Caption = string.Empty,
+                Items = new List<SettingsShellItem>
+                {
+                    Custom("HomeNavigationReset", () => editor.FooterView),
+                },
+            },
+        };
+
+        return new SettingsShellPage
+        {
+            Title = lang.BrowseHomeNavigation,
+            Groups = groups,
+        };
+    }
     private static SettingsShellPage BuildDesktopWindow(
         AppLang lang,
         IReadOnlyDictionary<string, Option> tree,
@@ -952,7 +1008,7 @@ internal static class SettingsShellDesigns
             Group(lang.ShellUi20GroupShotBehavior, Rows(tree, canReset,
                 "ScreenshotHighBitDepth", "ScreenshotTagColorspace", "ScreenshotSw")),
             Group(lang.ShellUi20GroupLegacyShotPaths, Rows(tree, canReset,
-                "Mpv_screenshot_dir", "Mpv_vo_image_outdir", "Mpv_vo_image_format",
+                "Mpv_vo_image_outdir", "Mpv_vo_image_format",
                 "Mpv_vo_image_high_bit_depth", "Mpv_vo_image_tag_colorspace"), expander: true),
             Group(lang.ShellUi20GroupLegacyJpegPng, Rows(tree, canReset,
                 "Mpv_vo_image_jpeg_quality", "Mpv_vo_image_jpeg_source_chroma",
@@ -1574,6 +1630,16 @@ internal static class SettingsShellDesigns
             Group(string.Empty, Rows(tree, canReset,
                 "Mpv_input_builtin_bindings", "Mpv_input_commands",
                 "Mpv_input_conf", "Mpv_input_default_bindings")),
+            // A11: the editors' advanced entry. The custom body owns the opt-in
+            // tail preference and the five independent editor launchers.
+            Group(lang.SceneMenuManagementGroup, new List<SettingsShellItem>
+            {
+                new()
+                {
+                    Key = "MenuManagement",
+                    CustomContent = () => MenuManagementControl.Build(),
+                },
+            }),
         };
         return new SettingsShellPage
         {

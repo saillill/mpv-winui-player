@@ -19,10 +19,10 @@ internal sealed class PlaybackEnhancements
     internal static bool? Vsr(MpvPlayer? player) => NvidiaUserData.Flag(Read(player, VsrKey));
     internal static NvidiaHdrRequest? Hdr(MpvPlayer? player) => NvidiaUserData.HdrMode(Read(player, HdrKey));
 
-    private static void SendVsr(MpvPlayer player, bool value) =>
+    internal static void SendVsr(MpvPlayer player, bool value) =>
         player.Command(["no-osd", "set", VsrKey, value ? "yes" : "no"]);
 
-    private static void SendHdr(MpvPlayer player, NvidiaHdrRequest value) =>
+    internal static void SendHdr(MpvPlayer player, NvidiaHdrRequest value) =>
         player.Command(["script-message-to", "hdr_auto", "mode", value.ToString().ToLowerInvariant()]);
 
     internal void SetVsr(MpvPlayer player, bool value)

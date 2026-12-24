@@ -238,7 +238,7 @@ public static class ManagedMpvConfig
             carried.Add(line);
             if (AssignmentName(line) is { } foreignName)
             {
-                userOwned.Add(foreignName);
+                userOwned.Add(MpvConfOverrides.CanonicalOptionName(foreignName));
             }
         }
 
@@ -247,14 +247,20 @@ public static class ManagedMpvConfig
         {
             var name = line[..line.IndexOf('=')];
 
-            // Two reasons to leave an option out of the block, and they are not
-            // the same reason. `userOwned` is a line someone else wrote, so the
-            // block must not out-vote it. `bodyOwned` is a line the app itself
-            // shipped, still sitting unmodified in the body - writing it here too
-            // would duplicate it, and since mpv resolves top-down the block copy
-            // is the one that takes effect, quietly shadowing the documented body
-            // line the user is likelier to edit.
-            if (userOwned.Contains(name) || bodyOwned.Contains(name))
+            // `userOwned` is a line someone else wrote, so the block must not
+            // out-vote it. A body-owned line is normally left in the body alone
+            // to avoid duplicating the documented default, but screenshot
+            // settings need a managed override when the window chose a
+            // non-default value; otherwise the body value wins on the next
+            // launch and the setting silently reverts.
+            if (userOwned.Contains(name))
+            {
+                continue;
+            }
+
+            if (bodyOwned.Contains(name)
+                && !ManagedScreenshotPolicy.RequiresManagedOverride(
+                    name, ConfigLineValue(line), MpvConfOverrides.BodyDefaultValue(name)))
             {
                 continue;
             }
@@ -401,6 +407,13 @@ public static class ManagedMpvConfig
                       || string.Equals(l, UserEndMarker, StringComparison.Ordinal));
 
         return (start, end, block, isUntouched);
+    }
+
+    /// <summary>The decoded value half of a managed config line.</summary>
+    private static string ConfigLineValue(string line)
+    {
+        var raw = line[(line.IndexOf('=') + 1)..].Trim();
+        return raw.StartsWith('"') ? MpvConfValueCodec.Unquote(raw) : raw;
     }
 
     /// <summary>The option name of a config line, or null when it is not one.</summary>

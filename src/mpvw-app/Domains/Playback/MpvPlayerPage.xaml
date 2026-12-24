@@ -1204,6 +1204,7 @@
                 x:Name="LibraryHost"
                 Canvas.ZIndex="1"
                 Background="Transparent"
+                SizeChanged="LibraryHeader_SizeChanged"
                 Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -1243,7 +1244,8 @@
                         Margin="0,0,0,4"
                         Visibility="Collapsed" />
 
-                    <Grid ColumnSpacing="{StaticResource MpvPageSectionSpacing}">
+                    <Grid x:Name="LibraryHeadingGrid"
+                          ColumnSpacing="{StaticResource MpvPageSectionSpacing}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -1315,36 +1317,16 @@
                               as hanging off the line. Center puts its middle on the
                               heading own middle. The tabs keep Bottom: they belong on
                               the baseline. -->
+                        <!-- B01: the actions are generated from the ordered preference
+                             list. Wide windows show every visible action; a narrow one
+                             keeps the first and moves the rest into the overflow menu. -->
                         <StackPanel
                             x:Name="HomeOpenControls"
                             Grid.Column="2"
                             VerticalAlignment="Center"
                             Orientation="Horizontal"
                             Spacing="{StaticResource MpvSpaceXs}"
-                            Visibility="Collapsed">
-                            <Button
-                                x:Name="HomeOpenFileButton"
-                                MinHeight="{StaticResource MpvActionMinHeight}"
-                                Click="HomeOpenFile_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource MpvSpaceS}">
-                                    <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE838;" />
-                                    <TextBlock x:Name="HomeOpenFileText" />
-                                </StackPanel>
-                            </Button>
-                            <DropDownButton
-                                x:Name="HomeOpenMenuButton"
-                                MinHeight="{StaticResource MpvActionMinHeight}"
-                                MinWidth="36"
-                                Padding="8,4">
-                                <DropDownButton.Flyout>
-                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                        <MenuFlyoutItem x:Name="HomeOpenFileItem" Click="HomeOpenFile_Click" />
-                                        <MenuFlyoutItem x:Name="HomeOpenFolderItem" Click="HomeOpenFolder_Click" />
-                                        <MenuFlyoutItem x:Name="HomeOpenUrlItem" Click="HomeOpenUrl_Click" />
-                                    </MenuFlyout>
-                                </DropDownButton.Flyout>
-                            </DropDownButton>
-                        </StackPanel>
+                            Visibility="Collapsed" />
                         <Button
                             x:Name="VideoAddFolderButton"
                             Grid.Column="2"
@@ -2315,9 +2297,14 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button
                             x:Name="SavedPlaylistBackButton"
+                            Grid.Column="0"
+                            AutomationProperties.AutomationId="PlaylistDetailBackButton"
                             Click="SavedPlaylistBack_Click"
                             Style="{StaticResource MpvPageActionButtonStyle}">
                             <FontIcon FontSize="{StaticResource MpvInlineIconSize}" Glyph="&#xE72B;" />
@@ -2325,25 +2312,53 @@
                         <TextBlock
                             x:Name="SavedPlaylistTitle"
                             Grid.Column="1"
+                            AutomationProperties.AutomationId="PlaylistDetailTitle"
                             VerticalAlignment="Center"
                             Style="{StaticResource SubtitleTextBlockStyle}"
                             TextTrimming="CharacterEllipsis" />
-                        <Button x:Name="SavedPlaylistClear" Grid.Column="2" Visibility="Collapsed"
-                                Click="SavedPlaylistClear_Click" Style="{StaticResource MpvPageActionButtonStyle}" />
                         <Button
-                            x:Name="SavedPlaylistQueueButton"
-                            Grid.Column="3"
-                            Click="SavedPlaylistQueue_Click"
+                            x:Name="SavedPlaylistClear"
+                            Grid.Column="2"
+                            AutomationProperties.AutomationId="PlaylistDetailClearButton"
+                            Visibility="Collapsed"
+                            Click="SavedPlaylistClear_Click"
                             Style="{StaticResource MpvPageActionButtonStyle}" />
                         <Button
                             x:Name="SavedPlaylistPlayButton"
-                            Grid.Column="4"
+                            Grid.Column="3"
+                            AutomationProperties.AutomationId="PlaylistDetailPlayButton"
                             Click="SavedPlaylistPlay_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}" />
+                        <Button
+                            x:Name="SavedPlaylistQueueButton"
+                            Grid.Column="4"
+                            AutomationProperties.AutomationId="PlaylistDetailQueueButton"
+                            Click="SavedPlaylistQueue_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}" />
+                        <Button
+                            x:Name="SavedPlaylistRemoveButton"
+                            Grid.Column="5"
+                            AutomationProperties.AutomationId="PlaylistDetailRemoveButton"
+                            Visibility="Collapsed"
+                            Click="SavedPlaylistRemove_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}" />
+                        <Button
+                            x:Name="SavedPlaylistRenameButton"
+                            Grid.Column="6"
+                            AutomationProperties.AutomationId="PlaylistDetailRenameButton"
+                            Click="SavedPlaylistRename_Click"
+                            Style="{StaticResource MpvPageActionButtonStyle}" />
+                        <Button
+                            x:Name="SavedPlaylistDeleteButton"
+                            Grid.Column="7"
+                            AutomationProperties.AutomationId="PlaylistDetailDeleteButton"
+                            Click="SavedPlaylistDelete_Click"
                             Style="{StaticResource MpvPageActionButtonStyle}" />
                     </Grid>
                     <ListView
                         x:Name="SavedPlaylistView"
                         Grid.Row="1"
+                        AutomationProperties.AutomationId="PlaylistDetailList"
                         ItemContainerStyle="{StaticResource MpvQueueItemStyle}"
                         ItemTemplate="{StaticResource QueueRowTemplate}"
                         SelectionMode="Multiple"

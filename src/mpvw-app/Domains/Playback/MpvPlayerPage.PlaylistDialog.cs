@@ -1,178 +1,164 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Automation;
-using System.Collections.Generic;
 using mpv_winui.Domains.Playlist;
 using System;
+using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace mpv_winui.Domains.Playback
 {
     public sealed partial class MpvPlayerPage
     {
-        private static string? PlaylistNameProblem(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return AppContext.AppLang.ListNameMissing;
-            return NamedPlaylistFile.IsValidName(text, out _) && !text.EndsWith('.')
-                ? null : AppContext.AppLang.ListNameIllegal;
-        }
-
-        // The bulk "add to" workflow has no persistent anchor once its menu closes.
-        private async Task<string?> PromptForPlaylistNameAsync(
-            string caption,
-            string initial,
-            Func<string, string?>? extraCheck = null)
-        {
-            var lang = AppContext.AppLang;
-
-            var input = new TextBox
-            {
-                Text = initial,
-                PlaceholderText = lang.PlaylistNamePlaceholder,
-            };
-
-            var problem = new TextBlock
-            {
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-                TextWrapping = TextWrapping.Wrap,
-                Visibility = Visibility.Collapsed,
-            };
-
-            var panel = new StackPanel { Spacing = 8 };
-            panel.Children.Add(input);
-            panel.Children.Add(problem);
-
-            var dialog = new ContentDialog
-            {
-                Title = caption,
-                Content = panel,
-                PrimaryButtonText = caption,
-                CloseButtonText = lang.Cancel,
-                DefaultButton = ContentDialogButton.Primary,
-                XamlRoot = XamlRoot,
-            };
-
-            // Judged on every keystroke so the primary button is never a trap: a
-            // dialog that accepts a bad name and then refuses it after closing is
-            // strictly worse than one that will not let you press the button.
-            void Evaluate()
-            {
-                var text = input.Text;
-
-                var reason = PlaylistNameProblem(text) ?? extraCheck?.Invoke(text);
-
-                dialog.IsPrimaryButtonEnabled = reason is null;
-
-                problem.Text = reason ?? string.Empty;
-                problem.Visibility = reason is null ? Visibility.Collapsed : Visibility.Visible;
-            }
-
-            input.TextChanged += (_, _) => Evaluate();
-
-            dialog.IsPrimaryButtonEnabled = false;
-            AutomationProperties.SetName(input, lang.PlaylistNamePlaceholder);
-
-            input.Loaded += (_, _) =>
-            {
-                input.Focus(FocusState.Programmatic);
-                input.SelectAll();
-            };
-
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            {
-                return null;
-            }
-
-            return input.Text;
-        }
-
         /// <summary>
-        /// The empty state's 「新建播放列表」: a name, then an empty list.
+        /// The one create/rename form. Q32 asks for an anchored light flyout with
+        /// keyboard entry, inline validation, duplicate feedback and focus return;
+        /// the bulk "add to a new list" entry points use this same form rather
+        /// than falling back to a modal dialog.
         ///
-        /// Separate from the selection bar's path, which also puts the ticked
-        /// files in: an empty list is what you make before you have anything to
-        /// put in it, and requiring a selection first would make the button
-        /// unreachable from the one screen that offers it.
+        /// <para>For a new list, <paramref name="initialPaths"/> becomes its first
+        /// entries. When <paramref name="original"/> is null a non-colliding default
+        /// name is prefilled and selected; when it is present the form renames that
+        /// existing list and leaves its entries in place.</para>
         /// </summary>
-
-        private void ShowPlaylistForm(FrameworkElement anchor, string? original = null)
+        private void ShowPlaylistForm(
+            FrameworkElement anchor,
+            string? original = null,
+            IReadOnlyList<string>? initialPaths = null,
+            Action<string>? onSaved = null)
         {
             var lang = AppContext.AppLang;
             var lists = _playlistStore.List();
-            var name = original ?? lang.ListNewName;
-            if (original is null)
-            {
-                for (var i = 2; lists.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)); i++)
-                    name = $"{lang.ListNewName} ({i})";
-            }
+            var existingNames = lists.Select(list => list.Name).ToArray();
+            var isCreate = original is null;
+            var prefilled = isCreate
+                ? PlaylistNamePolicy.NextAvailableName(lang.ListNewName, existingNames)
+                : original!;
 
-            var input = new TextBox { Text = name, PlaceholderText = lang.PlaylistNamePlaceholder, MaxLength = 240 };
+            var input = new TextBox
+            {
+                Text = prefilled,
+                PlaceholderText = lang.PlaylistNamePlaceholder,
+                MaxLength = 240,
+            };
+
             var error = new TextBlock
             {
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
                 Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
                 TextWrapping = TextWrapping.Wrap,
                 Visibility = Visibility.Collapsed,
             };
+
             var submit = new Button
             {
-                Content = original is null ? lang.ListCreateAction : lang.PlaylistRename,
+                Content = isCreate ? lang.ListCreateAction : lang.PlaylistRename,
                 Style = (Style)Application.Current.Resources["AccentButtonStyle"],
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
-            var cancel = new Button { Content = lang.Cancel, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var cancel = new Button
+            {
+                Content = lang.Cancel,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+
             AutomationProperties.SetName(input, lang.PlaylistNamePlaceholder);
             AutomationProperties.SetAutomationId(input, "PlaylistNameInput");
             AutomationProperties.SetAutomationId(submit, "PlaylistSubmit");
             AutomationProperties.SetAutomationId(cancel, "PlaylistCancel");
             AutomationProperties.SetAutomationId(error, "PlaylistNameProblem");
+
             var buttons = new Grid { ColumnSpacing = 8 };
             buttons.ColumnDefinitions.Add(new ColumnDefinition());
             buttons.ColumnDefinitions.Add(new ColumnDefinition());
             buttons.Children.Add(submit);
             Grid.SetColumn(cancel, 1);
             buttons.Children.Add(cancel);
+
             var body = new StackPanel { Width = 280, Spacing = 12 };
             body.Children.Add(input);
             body.Children.Add(error);
             body.Children.Add(buttons);
-            var flyout = new Flyout { Content = body, Placement = FlyoutPlacementMode.Bottom };
-            bool ValidateName(bool committing = false)
+
+            var flyout = new Flyout
             {
-                var reason = PlaylistNameProblem(input.Text);
-                // Avoid re-reading every playlist file on every keystroke. Recheck on submit.
-                var existing = committing ? _playlistStore.List() : lists;
-                if (reason is null && existing.Any(list =>
-                    !string.Equals(list.Name, original, StringComparison.Ordinal)
-                    && string.Equals(list.Name, input.Text, StringComparison.OrdinalIgnoreCase)))
-                    reason = lang.PlaylistNameTaken;
+                Content = body,
+                Placement = FlyoutPlacementMode.Bottom,
+                ShouldConstrainToRootBounds = true,
+            };
+
+            bool ValidateName(IReadOnlyList<string> names)
+            {
+                var issue = PlaylistNamePolicy.Classify(input.Text, original, names);
+                var reason = issue switch
+                {
+                    PlaylistNameIssue.Missing => lang.ListNameMissing,
+                    PlaylistNameIssue.Illegal => lang.ListNameIllegal,
+                    PlaylistNameIssue.Taken => lang.PlaylistNameTaken,
+                    _ => null,
+                };
+
                 error.Text = reason ?? string.Empty;
                 error.Visibility = reason is null ? Visibility.Collapsed : Visibility.Visible;
                 submit.IsEnabled = reason is null;
+                AutomationProperties.SetHelpText(input, reason ?? string.Empty);
                 return submit.IsEnabled;
             }
 
             string? saved = null;
+
+            void ShowWriteFailure()
+            {
+                error.Text = lang.ListWriteFailed;
+                error.Visibility = Visibility.Visible;
+                AutomationProperties.SetHelpText(input, error.Text);
+                input.Focus(FocusState.Programmatic);
+                input.SelectAll();
+            }
+
             void Commit()
             {
-                if (saved is not null || !ValidateName(committing: true)) return;
-                var typed = input.Text;
-                if (original is null) _playlistStore.Create(typed, []);
-                else if (typed != original) _playlistStore.Rename(original, typed);
-                if (!_playlistStore.List().Any(x => x.Name == typed))
+                if (saved is not null)
                 {
-                    error.Text = lang.ListWriteFailed;
-                    error.Visibility = Visibility.Visible;
                     return;
                 }
+
+                // Re-read on submit: another window can create a list while this
+                // flyout is open, and a duplicate must never silently merge.
+                var currentNames = _playlistStore.List().Select(list => list.Name).ToArray();
+                if (!ValidateName(currentNames))
+                {
+                    return;
+                }
+
+                var typed = input.Text;
+                if (isCreate)
+                {
+                    _playlistStore.Create(typed, initialPaths ?? Array.Empty<string>());
+                }
+                else
+                {
+                    if (!string.Equals(typed, original, StringComparison.Ordinal))
+                    {
+                        _playlistStore.Rename(original!, typed);
+                    }
+                }
+
+                // The store logs and returns instead of throwing on a failed write,
+                // so a successful round trip through the folder is the proof that
+                // the form may close and the caller may use the new name.
+                if (!_playlistStore.List().Any(list => string.Equals(list.Name, typed, StringComparison.Ordinal)))
+                {
+                    ShowWriteFailure();
+                    return;
+                }
+
                 saved = typed;
                 flyout.Hide();
             }
 
-            input.TextChanged += (_, _) => ValidateName();
+            input.TextChanged += (_, _) => ValidateName(existingNames);
             input.KeyDown += (_, e) =>
             {
                 if (e.Key == Windows.System.VirtualKey.Enter)
@@ -180,9 +166,15 @@ namespace mpv_winui.Domains.Playback
                     e.Handled = true;
                     Commit();
                 }
+                else if (e.Key == Windows.System.VirtualKey.Escape)
+                {
+                    e.Handled = true;
+                    flyout.Hide();
+                }
             };
             cancel.Click += (_, _) => flyout.Hide();
             submit.Click += (_, _) => Commit();
+
             flyout.Opened += (_, _) =>
             {
                 input.Focus(FocusState.Programmatic);
@@ -190,14 +182,36 @@ namespace mpv_winui.Domains.Playback
             };
             flyout.Closed += (_, _) =>
             {
-                if (_librarySection != LibrarySectionPlaylists) return;
                 if (saved is not null)
                 {
-                    BuildPlaylistRows();
-                    _playlistRowButtons.GetValueOrDefault(saved)?.Focus(FocusState.Programmatic);
+                    if (_librarySection == LibrarySectionPlaylists)
+                    {
+                        BuildPlaylistRows();
+                    }
+
+                    onSaved?.Invoke(saved);
+
+                    if (_librarySection == LibrarySectionPlaylists && _namedPlaylistDetail is null)
+                    {
+                        FocusPlaylistControl(_playlistRowButtons.GetValueOrDefault(saved));
+                    }
+                    else if (anchor is Control control && control.IsLoaded)
+                    {
+                        control.Focus(FocusState.Programmatic);
+                    }
                 }
-                else if (anchor is Control trigger && trigger.IsLoaded) trigger.Focus(FocusState.Programmatic);
+                else if (anchor is Control trigger && trigger.IsLoaded)
+                {
+                    trigger.Focus(FocusState.Programmatic);
+                }
             };
+
+            ValidateName(existingNames);
+            if (!anchor.IsLoaded || anchor.XamlRoot is null)
+            {
+                anchor = ContentHost;
+            }
+
             flyout.ShowAt(anchor);
         }
     }

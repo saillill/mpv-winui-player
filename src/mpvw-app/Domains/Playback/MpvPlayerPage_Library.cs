@@ -215,6 +215,7 @@ namespace mpv_winui.Domains.Playback
             ApplyVideoStrings();
             ApplyGenreStrings();
             ApplySelectionStrings();
+            ApplyNamedPlaylistStrings();
             ApplyPlaylistPanelStrings();
             ApplyRemoteSourceStrings();
         }
@@ -461,20 +462,7 @@ namespace mpv_winui.Domains.Playback
             // section is up.
             ApplyRemoteSourceChrome();
 
-            HomeOpenControls.Visibility = isHome && string.IsNullOrWhiteSpace(_libraryFilter)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-            HomeOpenFileText.Text = lang.LibraryOpenFile;
-            AutomationProperties.SetName(HomeOpenFileButton, lang.LibraryOpenFile);
-            ToolTipService.SetToolTip(HomeOpenFileButton, lang.LibraryOpenFile);
-            AutomationProperties.SetName(HomeOpenMenuButton, lang.HomeOpenMenuLabel);
-            ToolTipService.SetToolTip(HomeOpenMenuButton, lang.HomeOpenMenuLabel);
-            DescriptiveMenuItem.Configure(HomeOpenFileItem, FluentIcons.File,
-                lang.LibraryOpenFile, lang.HomeOpenFileDescription);
-            DescriptiveMenuItem.Configure(HomeOpenFolderItem, FluentIcons.Folder,
-                lang.FileOpenFolder, lang.HomeOpenFolderDescription);
-            DescriptiveMenuItem.Configure(HomeOpenUrlItem, FluentIcons.Globe,
-                lang.FileOpenUrl, lang.HomeOpenUrlDescription);
+            ApplyHomeQuickActions(isHome && string.IsNullOrWhiteSpace(_libraryFilter));
         }
 
         /// <summary>
@@ -1529,7 +1517,7 @@ namespace mpv_winui.Domains.Playback
             menu.Items.Add(new MenuFlyoutSeparator());
 
             AddPlaylistDestinations(menu, AddSelectionToPlaylist,
-                () => CreatePlaylistFromSelectionAsync().FireAndForget(OnException));
+                () => CreatePlaylistFromSelection(SelectionAddToButton));
         }
 
         /// <summary>
@@ -1575,21 +1563,24 @@ namespace mpv_winui.Domains.Playback
         /// <summary>
         /// Names a new list and fills it with the ticked files.
         ///
-        /// Refuses a name that is already taken, rather than merging: 「新建」 that
-        /// silently appends to an existing list is a surprise, while 「添加到 →
-        /// [that list]」 right above it is the way to append on purpose.
+        /// Uses the same anchored form as every other creation path; the menu
+        /// closes before it opens and the selection stays up until the list is
+        /// actually written. A taken name is refused rather than merged, while
+        /// 「添加到 → [that list]」 right above it is appending on purpose.
         /// </summary>
-        private async Task CreatePlaylistFromSelectionAsync()
+        private void CreatePlaylistFromSelection(FrameworkElement anchor)
         {
             var paths = _visibleEntries
                 .Where(entry => entry.IsSelected && !entry.IsMissing)
                 .Select(entry => entry.Path)
                 .ToList();
 
-            if (await CreatePlaylistFromPathsAsync(paths))
+            if (paths.Count == 0)
             {
-                ClearSelectionTicks();
+                return;
             }
+
+            ShowPlaylistForm(anchor, initialPaths: paths, onSaved: _ => ClearSelectionTicks());
         }
 
         /// <summary>
@@ -1911,7 +1902,7 @@ namespace mpv_winui.Domains.Playback
                     .Concat(RemoteEntriesFor(RemoteMediaKinds.Music)),
                 LibrarySectionVideos => LocalEntriesAfterSourceFilter(_libraryAll.Where(e => e.IsVideo))
                     .Concat(RemoteEntriesFor(RemoteMediaKinds.Video)),
-                LibrarySectionHome => _libraryAll,
+                LibrarySectionHome => HomeCandidateEntries(),
                 // There is no playlist source yet. Saying so is better than
                 // inventing cards, which is what this section used to do.
                 _ => [],
@@ -2098,6 +2089,8 @@ namespace mpv_winui.Domains.Playback
             // same place in the same pass.
             ApplyFolderTrail(cards.Select(entry => entry.Path).ToList());
 
+            var homeBandCount = 0;
+
             if (listView)
             {
                 BuildMusicListGroups(cards);
@@ -2121,7 +2114,7 @@ namespace mpv_winui.Domains.Playback
                 }
                 else if (homeBanded)
                 {
-                    BuildHomeSections(cards);
+                    homeBandCount = BuildHomeSections(cards);
                 }
                 else
                 {
@@ -2133,7 +2126,7 @@ namespace mpv_winui.Domains.Playback
                 VideoFolderGroups.Children.Clear();
             }
 
-            var hasCards = cards.Count > 0;
+            var hasCards = _librarySection == LibrarySectionHome ? homeBandCount > 0 : cards.Count > 0;
             var isQueue = _librarySection == LibrarySectionQueue;
 
             // The playlists section draws rows from the folder, not cards from

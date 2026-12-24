@@ -234,6 +234,37 @@ public class NamedPlaylistStoreTests
     }
 
     [Test]
+    public void RemoveAtKeepsDuplicateSiblingsAndRemainingOrder()
+    {
+        var store = new NamedPlaylistStore(_directory);
+        Directory.CreateDirectory(_directory);
+        var imported = new[] { @"C:\media\a.mp4", @"C:\media\b.mp4", @"C:\media\a.mp4", @"C:\media\c.mp4" };
+        File.WriteAllText(
+            Path.Combine(_directory, "Mine.m3u"),
+            NamedPlaylistFile.Format(imported.Select(path => (Path.GetFileName(path), path)).ToList()));
+
+        store.RemoveAt("Mine", [1, 99, -1]);
+
+        Assert.That(
+            store.Read("Mine"),
+            Is.EqualTo(new[] { @"C:\media\a.mp4", @"C:\media\a.mp4", @"C:\media\c.mp4" }));
+        Assert.That(store.List().Single().Name, Is.EqualTo("Mine"));
+    }
+
+    [Test]
+    public void RemoveAtLeavesAnEmptyPlaylistFile()
+    {
+        var store = new NamedPlaylistStore(_directory);
+        store.Create("Mine", [@"C:\media\a.mp4"]);
+
+        store.RemoveAt("Mine", [0]);
+
+        Assert.That(store.Read("Mine"), Is.Empty);
+        Assert.That(store.List().Select(list => list.Name), Is.EqualTo(new[] { "Mine" }));
+        Assert.That(FilesInDirectory(), Is.EqualTo(new[] { "Mine.m3u" }));
+    }
+
+    [Test]
     public void RenameMovesTheFileAndItsEntries()
     {
         var store = new NamedPlaylistStore(_directory);

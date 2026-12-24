@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using mpv_winrt;
+using MpvMenuLocalizer = mpv_winui.Domains.Menu.MpvMenu.MpvMenuLocalizer;
 using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Infrastructure.Common.Utils;
 using System;
@@ -44,16 +45,15 @@ namespace mpv_winui.Domains.Playback
         /// commands the script publishes that the app's own entries already
         /// cover.</para>
         /// </summary>
-        private void AddMenuDataItems(IList<MenuFlyoutItemBase> target, IReadOnlyList<MpvMenuItem> items)
+        private void AddMenuDataItems(
+            IList<MenuFlyoutItemBase> target,
+            IReadOnlyList<MpvMenuItem> items,
+            IReadOnlySet<string>? appOwned = null)
         {
+            var language = AppContext.AppSetting.CurrentLanguage;
             bool isSeparatorPre = false;
             foreach (var entry in items)
             {
-                if (!CheckMpvMenu(entry))
-                {
-                    continue;
-                }
-
                 if (entry.IsHidden)
                 {
                     continue;
@@ -61,7 +61,7 @@ namespace mpv_winui.Domains.Playback
 
                 if (entry.Type == "separator")
                 {
-                    if (!isSeparatorPre)
+                    if (!isSeparatorPre && target.Count > 0)
                     {
                         target.Add(new MenuFlyoutSeparator());
                     }
@@ -72,8 +72,13 @@ namespace mpv_winui.Domains.Playback
 
                 if (entry.Type == "submenu" && entry.Items.Count > 0)
                 {
-                    var subItem = new MenuFlyoutSubItem { Text = entry.Title?.Replace("&", "") ?? string.Empty, IsEnabled = !entry.IsDisabled };
-                    AddMenuDataItems(subItem.Items, entry.Items);
+                    var subItem = new MenuFlyoutSubItem
+                    {
+                        Text = MpvMenuLocalizer.LocalizeTitle(entry.Title, language),
+                        IsEnabled = !entry.IsDisabled,
+                    };
+                    AddMenuDataItems(subItem.Items, entry.Items, appOwned);
+                    TrimTrailingSeparators(subItem.Items);
                     if (subItem.Items.Count > 0)
                     {
                         target.Add(subItem);
@@ -81,32 +86,39 @@ namespace mpv_winui.Domains.Playback
                 }
                 else if (!string.IsNullOrEmpty(entry.Command))
                 {
+                    // A11: compare stable commands, never captions. The old
+                    // English-title checks missed localized captions and left
+                    // duplicates (or removed unrelated user scripts).
+                    if (MpvMenuLocalizer.IsOwnedDuplicate(entry.Command, appOwned))
+                    {
+                        continue;
+                    }
+
                     var cmd = entry.Command;
+                    var caption = MpvMenuLocalizer.LocalizeTitle(entry.Title, language);
                     MenuFlyoutItem item;
                     if (entry.IsChecked)
                     {
-                        item = new ToggleMenuFlyoutItem { Text = entry.Title?.Replace("&", "") ?? string.Empty, IsEnabled = !entry.IsDisabled, IsChecked = true, };
+                        item = new ToggleMenuFlyoutItem { Text = caption, IsEnabled = !entry.IsDisabled, IsChecked = true, };
                     }
                     else
                     {
-                        item = new MenuFlyoutItem { Text = entry.Title?.Replace("&", "") ?? string.Empty, IsEnabled = !entry.IsDisabled, };
+                        item = new MenuFlyoutItem { Text = caption, IsEnabled = !entry.IsDisabled, };
                     }
 
                     item.Click += (_, _) => MpvMenuItemClick(cmd);
                     target.Add(item);
                 }
             }
+            TrimTrailingSeparators(target);
         }
 
-        private bool CheckMpvMenu(MpvMenuItem mpvMenuItem)
+        private static void TrimTrailingSeparators(IList<MenuFlyoutItemBase> items)
         {
-            //TODO remove&  check cmd ??
-            if (mpvMenuItem.Title == "Ope&n" || mpvMenuItem.Title == "&Stop" || mpvMenuItem.Title == "&Quit" || mpvMenuItem.Title == "Quit an&d save position")
+            while (items.Count > 0 && items[items.Count - 1] is MenuFlyoutSeparator)
             {
-                return false;
+                items.RemoveAt(items.Count - 1);
             }
-
-            return true;
         }
 
         private void MpvMenuItemClick(string cmd)
@@ -134,7 +146,7 @@ namespace mpv_winui.Domains.Playback
                 PlayerView,
                 position,
                 RegisterPlayerViewSceneActions,
-                _ => SceneItemState.Shown);
+                PlayerViewSceneState);
 
             args.Handled = true;
         }

@@ -59,6 +59,15 @@ public static class MpvConfOverrides
     private static readonly Dictionary<string, string> ConfiguredValues =
         new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Decoded values from the shipped body lines that still match the baseline.
+    /// ManagedMpvConfig compares these with the desired settings values so a
+    /// non-default screenshot choice can be persisted without duplicating
+    /// every unchanged default.
+    /// </summary>
+    private static readonly Dictionary<string, string> BodyOwnedValues =
+        new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Option name -> line inside our block that is still the one we wrote.</summary>
     private static readonly Dictionary<string, string> OursBy =
         new(StringComparer.OrdinalIgnoreCase);
@@ -131,13 +140,38 @@ public static class MpvConfOverrides
                 {
                     if (Assignment.Match(line) is { Success: true } m)
                     {
-                        names.Add(m.Groups[1].Value);
+                        names.Add(CanonicalOptionName(m.Groups[1].Value));
                     }
                 }
                 return names.ToArray();
             }
         }
     }
+
+    /// <summary>The decoded value from the matching shipped-body line, if any.</summary>
+    public static string? BodyDefaultValue(string? mpvOptionName)
+    {
+        if (string.IsNullOrEmpty(mpvOptionName))
+        {
+            return null;
+        }
+
+        EnsureLoaded();
+        lock (Gate)
+        {
+            return BodyOwnedValues.GetValueOrDefault(CanonicalOptionName(mpvOptionName));
+        }
+    }
+
+    /// <summary>
+    /// mpv exposes screenshot-dir and screenshot-directory as two spellings of
+    /// one option. Ownership and configured-value lookups must agree on the
+    /// same key or a hand-written alias would not block the curated row.
+    /// </summary>
+    internal static string CanonicalOptionName(string name) =>
+        string.Equals(name, "screenshot-dir", StringComparison.OrdinalIgnoreCase)
+            ? "screenshot-directory"
+            : name;
 
     /// <summary>True when mpv.conf currently owns this mpv option.</summary>
     public static bool IsUserOwned(string? mpvOptionName)
@@ -150,7 +184,7 @@ public static class MpvConfOverrides
         EnsureLoaded();
         lock (Gate)
         {
-            return UserOwnedBy.ContainsKey(mpvOptionName);
+            return UserOwnedBy.ContainsKey(CanonicalOptionName(mpvOptionName));
         }
     }
 
@@ -160,7 +194,7 @@ public static class MpvConfOverrides
         EnsureLoaded();
         lock (Gate)
         {
-            return ConfiguredValues.GetValueOrDefault(mpvOptionName);
+            return ConfiguredValues.GetValueOrDefault(CanonicalOptionName(mpvOptionName));
         }
     }
 
@@ -253,6 +287,7 @@ public static class MpvConfOverrides
 
         var userOwned = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var configured = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var bodyValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var ourLines = new HashSet<string>(StringComparer.Ordinal);
         var blockLines = new List<string>();
 
@@ -293,7 +328,7 @@ public static class MpvConfOverrides
             else if (assignment.Success && !inConfiguredProfile)
             {
                 var value = assignment.Groups["value"].Value.Trim();
-                configured[assignment.Groups[1].Value] = value.StartsWith('"')
+                configured[CanonicalOptionName(assignment.Groups[1].Value)] = value.StartsWith('"')
                     ? MpvConfValueCodec.Unquote(value)
                     : value;
             }
@@ -336,7 +371,7 @@ public static class MpvConfOverrides
                 else
                 {
                     // Changed by hand inside our own block.
-                    userOwned[m.Groups[1].Value] = here;
+                    userOwned[CanonicalOptionName(m.Groups[1].Value)] = here;
                 }
                 continue;
             }
@@ -365,6 +400,12 @@ public static class MpvConfOverrides
             if (bodyBaseline is not null && bodyBaseline.Contains(Normalise(raw.TrimEnd())))
             {
                 BodyBaselineLines.Add(Normalise(raw.TrimEnd()));
+                if (Assignment.Match(line) is { Success: true } bodyMatch)
+                {
+                    var bodyValue = bodyMatch.Groups["value"].Value.Trim();
+                    bodyValues[CanonicalOptionName(bodyMatch.Groups[1].Value)] =
+                        bodyValue.StartsWith('"') ? MpvConfValueCodec.Unquote(bodyValue) : bodyValue;
+                }
                 continue;
             }
 
@@ -382,6 +423,12 @@ public static class MpvConfOverrides
             foreach (var kv in configured)
             {
                 ConfiguredValues[kv.Key] = kv.Value;
+            }
+
+            BodyOwnedValues.Clear();
+            foreach (var kv in bodyValues)
+            {
+                BodyOwnedValues[kv.Key] = kv.Value;
             }
 
             OurLineSet.Clear();
@@ -409,6 +456,7 @@ public static class MpvConfOverrides
         {
             UserOwnedBy.Clear();
             ConfiguredValues.Clear();
+            BodyOwnedValues.Clear();
             OurLineSet.Clear();
             BodyBaselineLines.Clear();
             BlockLinesInner.Clear();
@@ -427,7 +475,7 @@ public static class MpvConfOverrides
 
         // First occurrence wins: an earlier active line is one the app did not
         // write, which is the fact that matters.
-        sink.TryAdd(m.Groups[1].Value, raw.TrimEnd());
+        sink.TryAdd(CanonicalOptionName(m.Groups[1].Value), raw.TrimEnd());
     }
 
     private static void EnsureLoaded()

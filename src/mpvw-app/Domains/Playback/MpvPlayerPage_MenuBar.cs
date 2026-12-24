@@ -56,8 +56,8 @@ namespace mpv_winui.Domains.Playback
             RegisterMenuAction("open-dvda-img", p => p.OpenDvdaImgAsync());
             RegisterMenuAction("open-bd-img", p => p.OpenBdImgAsync());
             RegisterMenuAction("load-subtitle", p => p.LoadSubtitleAsync());
-            RegisterMenuAction("screenshot", p => p._mediaPlayer.CommandArgsAsync(["screenshot"]).AsTask());
-            RegisterMenuAction("screenshot-no-sub", p => p._mediaPlayer.CommandArgsAsync(["screenshot", "video"]).AsTask());
+            RegisterMenuAction("screenshot", p => p.TakeScreenshotAsync(ScreenshotModes.Subtitles));
+            RegisterMenuAction("screenshot-no-sub", p => p.TakeScreenshotAsync(ScreenshotModes.Video));
             RegisterMenuAction("conf-folder", async p =>
             {
                 var storageFolder = await AppData.Current.OpenLocalDataFolderAsync();

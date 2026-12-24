@@ -5,6 +5,7 @@ using mpv_winui.Infrastructure.Common.View;
 using mpv_winui.Domains.Settings.Controls;
 using mpv_winui.Domains.Settings.Layout;
 using mpv_winui.Domains.Settings.Shell;
+using mpv_winui.Domains.SettingsModel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -147,6 +148,33 @@ public sealed partial class SettingsPage
             ?? (advanced ? option.SectionId ?? option.Key : caption);
     }
 
+    /// <summary>
+    /// B01 adds one preference page whose body is custom content rather than a
+    /// row in the generated option tree. Keep it out of BrowsePages.Build so
+    /// all existing page tables and tests keep their exact shape.
+    /// </summary>
+    private static void IncludeHomeNavigationPage(
+        string? categoryKey,
+        List<SettingsBrowsePage> pages)
+    {
+        if (!string.Equals(categoryKey, SettingsTopNavigation.AppearanceCategory, StringComparison.Ordinal)
+            || pages.Any(page => string.Equals(
+                page.GroupId, SettingsTopNavigation.HomeNavigationPage, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        var meta = SettingsTopNavigationText.NewPageMeta(SettingsTopNavigation.HomeNavigationPage);
+        var page = new SettingsBrowsePage(
+            meta.Caption,
+            false,
+            new[] { nameof(AppSettings.HomeNavigationPreferences) },
+            false,
+            SettingsTopNavigation.HomeNavigationPage);
+        var controlIndex = pages.FindIndex(existing => string.Equals(
+            existing.GroupId, SettingsTopNavigation.ControlBarPage, StringComparison.Ordinal));
+        pages.Insert(controlIndex >= 0 ? controlIndex + 1 : pages.Count, page);
+    }
     private List<SettingsBrowsePage> BrowsePages()
     {
         var rows = CurrentCategoryRows()
@@ -173,7 +201,9 @@ public sealed partial class SettingsPage
         // places the legacy desktop pages at their new functional home.
         rows = rows.OrderBy(row => SettingsTopNavigation.PageOrder(CurrentCategoryKey, row.GroupId));
 
-        return SettingsBrowsePages.Build(rows);
+        var pages = SettingsBrowsePages.Build(rows);
+        IncludeHomeNavigationPage(CurrentCategoryKey, pages);
+        return pages;
     }
 
     private SectionCardItem BrowseCard(SettingsBrowsePage page)
@@ -470,6 +500,7 @@ public sealed partial class SettingsPage
             SettingsBrowsePages.ToolsDiagnosticsPage => lang.PageHelpTroubleshooting,
             SettingsBrowsePages.DesktopAppearancePage => lang.PageHelpPreview,
             SettingsTopNavigation.ControlBarPage => lang.PageHelpControls,
+            SettingsTopNavigation.HomeNavigationPage => lang.PageHelpHomeNavigation,
             SettingsBrowsePages.DesktopWindowPage => lang.PageHelpWindow,
             SettingsBrowsePages.DesktopPipPage => lang.PageHelpWindow,
             SettingsBrowsePages.OsdBehaviorPage => lang.PageHelpOsd,

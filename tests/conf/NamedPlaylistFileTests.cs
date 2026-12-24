@@ -73,6 +73,19 @@ public class NamedPlaylistFileTests
     }
 
     [Test]
+    public void TrailingPeriodAndReservedDeviceNamesAreRejected()
+    {
+        foreach (var bad in new[] { "ends.", "CON", "con.txt", "PRN", "AUX", "NUL", "COM1", "lpt9" })
+        {
+            Assert.That(NamedPlaylistFile.IsValidName(bad, out var reason), Is.False, bad);
+            Assert.That(reason, Is.Not.Null.And.Not.Empty);
+        }
+
+        Assert.That(NamedPlaylistFile.IsValidName("console", out _), Is.True);
+        Assert.That(NamedPlaylistFile.IsValidName("COM10", out _), Is.True);
+    }
+
+    [Test]
     public void AnOrdinaryNameIsAccepted()
     {
         Assert.That(NamedPlaylistFile.IsValidName("2026 秋", out var reason), Is.True);

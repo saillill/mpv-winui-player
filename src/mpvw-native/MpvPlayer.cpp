@@ -1561,6 +1561,72 @@ namespace winrt::mpv_winrt::implementation
         }
     }
 
+    int32_t MpvPlayer::TakeScreenshot(hstring const& mode, winrt::hstring& fileName, winrt::hstring& error)
+    {
+        fileName = {};
+        error = {};
+
+        if (!m_mpv || !m_initialized.load())
+        {
+            error = L"mpv is not running";
+            return MPV_ERROR_UNINITIALIZED;
+        }
+
+        const std::string modeUtf8 = winrt::to_string(mode);
+        if (modeUtf8 != "subtitles" && modeUtf8 != "video" && modeUtf8 != "window")
+        {
+            error = L"unsupported screenshot mode";
+            return MPV_ERROR_INVALID_PARAMETER;
+        }
+
+        // "sync" makes mpv complete the screenshot before returning, so the
+        // result node's filename names the file this call actually wrote.
+        const char* args[] = {"sync", "screenshot", modeUtf8.c_str(), nullptr};
+        mpv_node result{};
+        const int rc = mpv_command_ret(m_mpv, args, &result);
+        if (rc < 0)
+        {
+            const char* reason = mpv_error_string(rc);
+            error = reason ? winrt::to_hstring(reason) : L"mpv screenshot failed";
+            return rc;
+        }
+
+        std::string returned;
+        if (result.format == MPV_FORMAT_STRING && result.u.string)
+        {
+            returned = result.u.string;
+        }
+        else if (result.format == MPV_FORMAT_NODE_MAP && result.u.list)
+        {
+            for (int i = 0; i < result.u.list->num; ++i)
+            {
+                const char* key = result.u.list->keys ? result.u.list->keys[i] : nullptr;
+                if (!key || std::string_view(key) != "filename")
+                {
+                    continue;
+                }
+
+                const mpv_node& value = result.u.list->values[i];
+                if (value.format == MPV_FORMAT_STRING && value.u.string)
+                {
+                    returned = value.u.string;
+                }
+                break;
+            }
+        }
+
+        mpv_free_node_contents(&result);
+        if (!returned.empty())
+        {
+            fileName = winrt::to_hstring(returned);
+        }
+        else
+        {
+            error = L"mpv returned no screenshot filename";
+        }
+        return rc;
+    }
+
     void MpvPlayer::CommandString(hstring const& cmd)
     {
         const auto args = winrt::to_string(cmd);

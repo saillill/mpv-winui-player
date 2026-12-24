@@ -244,7 +244,6 @@ namespace mpv_winui.Domains.MpvConf
             [nameof(AppSettings.Mpv_scaler_resizes_only)] = "scaler-resizes-only",
             [nameof(AppSettings.Mpv_screenshot_avif_opts)] = "screenshot-avif-opts",
             [nameof(AppSettings.Mpv_screenshot_avif_pixfmt)] = "screenshot-avif-pixfmt",
-            [nameof(AppSettings.Mpv_screenshot_dir)] = "screenshot-dir",
             [nameof(AppSettings.Mpv_script_opts)] = "script-opts",
             [nameof(AppSettings.Mpv_scripts)] = "scripts",
             [nameof(AppSettings.Mpv_sdr_adjust_gamma)] = "sdr-adjust-gamma",

@@ -214,6 +214,16 @@ private void MainWindow_SettingChanged(string key, object? value)
                     this.SetWindowMinSize(GetMinLogicalWidth(), GetMinLogicalHeight());
                 });
             }
+            else if (key == nameof(AppContext.AppSetting.HomeNavigationPreferences))
+            {
+                // B01: rebuild the sidebar and the current home page without
+                // restarting playback or navigating the frame.
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    BuildShellNavigation();
+                    ActivePlayer?.RefreshHomeNavigationPreferences();
+                });
+            }
         }
     }
 }

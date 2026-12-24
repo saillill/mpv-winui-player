@@ -294,6 +294,10 @@ public sealed partial class SettingsWindow : BaseWindow
 
     internal void ShowDlss5Detail() => ShowPage(page => page.ShowDlss5Detail());
 
+    internal void ShowFilterShaders() => ShowPage(page => page.ShowFilterShaders());
+
+    internal void ShowMusicSettings() => ShowPage(page => page.ShowMusicSettings());
+
     internal void ShowComponentCenter(bool focusDlss5 = false) =>
         ShowPage(page => page.ShowComponentCenter(focusDlss5));
 

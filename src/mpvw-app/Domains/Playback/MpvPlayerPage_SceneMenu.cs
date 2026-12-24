@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using mpv_winui.Domains.Menu.MpvMenu;
 using mpv_winui.Domains.Menu.Scene;
 using mpv_winui.Infrastructure.Common.Utils;
 using System;
@@ -71,6 +72,9 @@ namespace mpv_winui.Domains.Playback
         /// is re-read whenever a switch is clicked, which is the only moment the
         /// chain can change from this menu.</para>
         /// </summary>
+        private FrameworkElement? _sceneMenuAnchor;
+        private MenuFlyout? _sceneMenuFlyout;
+
         private IReadOnlyDictionary<string, SceneComponentState> _sceneComponentStates =
             new Dictionary<string, SceneComponentState>(StringComparer.OrdinalIgnoreCase);
 
@@ -167,6 +171,8 @@ namespace mpv_winui.Domains.Playback
             _sceneActions.Clear();
             registerActions();
             _sceneComponentErrorShown = false;
+            _sceneMenuAnchor = anchor;
+            _sceneMenuFlyout = flyout;
 
             // Kick the component read before filling so the first open after
             // start-up has a chance of already knowing; the fills below use
@@ -193,7 +199,17 @@ namespace mpv_winui.Domains.Playback
             void fill()
             {
                 flyout.Items.Clear();
-                FillSceneItems(flyout, flyout.Items, PlanScene(scene), state);
+                var plan = PlanScene(scene);
+                var appOwned = MpvMenuLocalizer.CollectOwnedCommands(plan);
+                FillSceneItems(scene, flyout, flyout.Items, plan, state, appOwned);
+
+                // A11: the edit tail is opt-in. With the default off, no
+                // divider is left behind either; the advanced entry lives in
+                // Settings > Shortcuts & actions > Menu management.
+                if (!AppContext.AppSetting.ShowSceneMenuEditEntry)
+                {
+                    return;
+                }
 
                 if (flyout.Items.Count > 0)
                 {
@@ -257,10 +273,12 @@ namespace mpv_winui.Domains.Playback
         /// that exists in the file and did not render.</para>
         /// </summary>
         private void FillSceneItems(
+            SceneKind scene,
             MenuFlyout flyout,
             IList<MenuFlyoutItemBase> target,
             IReadOnlyList<SceneMenuNode> nodes,
-            Func<SceneMenuNode, SceneItemState> state)
+            Func<SceneMenuNode, SceneItemState> state,
+            IReadOnlySet<string>? appOwned = null)
         {
             var pendingSeparator = false;
 
@@ -277,7 +295,7 @@ namespace mpv_winui.Domains.Playback
 
                 if (node.Kind == SceneNodeKind.Dynamic)
                 {
-                    var added = FillDynamicBlock(target, node.Block);
+                    var added = FillDynamicBlock(scene, target, node.Block, appOwned);
                     if (added == 0)
                     {
                         // Nothing to place (no disc, no script menu): drop the
@@ -354,9 +372,15 @@ namespace mpv_winui.Domains.Playback
 
                 if (node.Kind == SceneNodeKind.Submenu)
                 {
-                    var sub = new MenuFlyoutSubItem { Text = node.Text };
+                    var sub = new MenuFlyoutSubItem { Text = node.Text, IsEnabled = nodeState.Enabled };
+                    AutomationProperties.SetName(sub, node.Text);
+                    if (!nodeState.Enabled && !string.IsNullOrEmpty(nodeState.Reason))
+                    {
+                        ToolTipService.SetToolTip(sub, nodeState.Reason);
+                        AutomationProperties.SetHelpText(sub, nodeState.Reason);
+                    }
                     ApplySceneIcon(sub, node);
-                    FillSceneItems(flyout, sub.Items, node.Children, state);
+                    FillSceneItems(scene, flyout, sub.Items, node.Children, state, appOwned);
                     if (sub.Items.Count == 0)
                     {
                         // Every child was suppressed: drop the submenu and any

@@ -70,8 +70,16 @@ public static class SceneFeatureCatalog
         new("open-folder", "MenuOpenFolder", "open-folder", null, PlayerOnly),
         new("open-url", "MenuOpenUrl", "open-url", null, PlayerOnly),
         new("open-clipboard", "MenuOpenClipboard", "open-clipboard", null, PlayerOnly),
+        new("open-watch-history", "MenuOpenWatchHistory", "open-watch-history", null, PlayerOnly),
+        new("open-watch-later", "MenuOpenWatchLater", "open-watch-later", null, PlayerOnly),
         new("open-dvd", "MenuOpenDvd", "open-dvd", null, PlayerOnly),
         new("open-bd", "MenuOpenBluRay", "open-bd", null, PlayerOnly),
+        new("open-cdda", "FileOpenCdda", "open-cdda", null, PlayerOnly),
+        new("open-dvda", "FileOpenDvda", "open-dvda", null, PlayerOnly),
+        new("open-cd-img", "FileOpenCdImage", "open-cd-img", null, PlayerOnly),
+        new("open-dvd-img", "FileOpenDvdImage", "open-dvd-img", null, PlayerOnly),
+        new("open-dvda-img", "FileOpenDvdaImage", "open-dvda-img", null, PlayerOnly),
+        new("open-bd-img", "FileOpenBdImage", "open-bd-img", null, PlayerOnly),
         new("load-subtitle", "MenuLoadSubtitle", "load-subtitle", null, PlayerOnly),
         new("screenshot", "FileScreenshot", "screenshot", null, PlayerOnly),
         new("screenshot-no-sub", "FileScreenshotNoSub", "screenshot-no-sub", null, PlayerOnly),
@@ -79,11 +87,20 @@ public static class SceneFeatureCatalog
         new("fullscreen", "MenuToggleFullScreen", "fullscreen", null, PlayerOnly),
         new("fullwindow", "MenuToggleFullWindow", "fullwindow", null, PlayerOnly),
         new("ontop", "MenuAlwaysOnTop", "ontop", null, PlayerOnly),
-        new("media-info", "ViewMediaInfo", "media-info", null, PlayerOnly),
+        new("media-info", "SceneMenuStatistics", "media-info", null, PlayerOnly),
         new("mpv-command", "SettingsCommandMenuItem", "mpv-command", null, PlayerOnly),
         new("shortcut-search", "ShortcutSearchTitle", "shortcut-search", null, PlayerOnly),
         new("options", "ViewOptions", "options", null, PlayerOnly),
-        new("conf-edit", "MpvConfEditorTitle", "conf-edit", null, PlayerOnly),
+        new("conf-edit", "SettingsOpenMpvConf", "conf-edit", null, PlayerOnly),
+        new("conf-folder", "ViewConfFolder", "conf-folder", null, PlayerOnly),
+        new("mpv-folder", "ViewMpvFolder", "mpv-folder", null, PlayerOnly),
+        new("open-mpv-log", "ViewMpvLog", "open-mpv-log", null, PlayerOnly),
+        new("display-info", "DisplayInfo", "display-info", null, PlayerOnly),
+        new("control-panel", "ControlBarIconPanel", "control-panel", null, PlayerOnly),
+        new("filters-panel", "ShortcutSectionFilters", "filters-panel", null, PlayerOnly),
+        new("enhancements-panel", "QuickEffects", "enhancements-panel", null, PlayerOnly),
+        new("picture-in-picture", "SettingsPiP", "picture-in-picture", null, PlayerOnly),
+        new("player-media-info", "MediaInfoTitle", "player-media-info", null, PlayerOnly),
         new("quit", "MenuQuit", "quit", null, PlayerOnly),
 
         // ---- library card
@@ -93,6 +110,12 @@ public static class SceneFeatureCatalog
         new("library-copy-path", "LibraryCardCopyPath", "library-copy-path", null, [SceneKind.LibraryCard]),
         new("library-copy-title", "LibraryCardCopyTitle", "library-copy-title", null, [SceneKind.LibraryCard]),
         new("library-select", "LibraryCardSelect", "library-select", null, [SceneKind.LibraryCard]),
+        new("library-media-info", "MediaInfoTitle", "library-media-info", null, [SceneKind.LibraryCard]),
+        new("library-open-folder", "MenuOpenFolder", "library-open-folder", null, [SceneKind.LibraryCard]),
+        new("library-refresh-folder", "SceneMenuRefreshFolder", "library-refresh-folder", null, [SceneKind.LibraryCard]),
+        new("library-refresh-remote", "SceneMenuRefreshSource", "library-refresh-remote", null, [SceneKind.LibraryCard]),
+        new("library-open-album", "SceneMenuOpenAlbum", "library-open-album", null, [SceneKind.LibraryCard]),
+        new("library-open-artist", "SceneMenuOpenArtist", "library-open-artist", null, [SceneKind.LibraryCard]),
 
         // ---- queue
         new("queue-play", "PlaylistPlay", "queue-play", null, QueueOnly),
@@ -104,6 +127,8 @@ public static class SceneFeatureCatalog
         new("queue-copy-title", "PlaylistCopyTitle", "queue-copy-title", null, QueueOnly),
         new("queue-copy-path", "PlaylistCopyPath", "queue-copy-path", null, QueueOnly),
         new("queue-open-location", "PlaylistOpenLocation", "queue-open-location", null, QueueOnly),
+        new("queue-play-next", "SceneMenuPlayNext", "queue-play-next", null, QueueOnly),
+        new("queue-media-info", "MediaInfoTitle", "queue-media-info", null, QueueOnly),
 
         // ---- song actions, offered on both surfaces that have a track
         new("song-search-lyrics", "MusicLyricSearch", "song-search-lyrics", null, CardAndMusic),
@@ -117,11 +142,28 @@ public static class SceneFeatureCatalog
         new("song-edit-info", "TagEditDialogTitle", "song-edit-info", null, CardAndMusic),
         new("song-sync-lyrics", "MusicLyricSync", "song-sync-lyrics", null, CardAndMusic),
         new("song-open-folder", "TagEditOpenLocation", "song-open-folder", null, [SceneKind.MusicPage]),
+        new("song-play-pause", "PlaybackPlayPause", "song-play-pause", null, [SceneKind.MusicPage]),
+        new("song-show-queue", "ShellNavQueue", "song-show-queue", null, [SceneKind.MusicPage]),
+        new("song-copy-title", "LibraryCardCopyTitle", "song-copy-title", null, [SceneKind.MusicPage]),
+        new("song-copy-path", "LibraryCardCopyPath", "song-copy-path", null, [SceneKind.MusicPage]),
+        new("song-audio-mini", "AudioMiniMeter", "song-audio-mini", null, [SceneKind.MusicPage]),
+        new("song-music-settings", "SceneMenuMusicSettings", "song-music-settings", null, [SceneKind.MusicPage]),
 
-        // ---- the two live blocks. Offered so a user who removed one can put it
-        // back without hand-editing JSON; there is nothing to run, so no action.
+        // ---- live blocks. Offered so a user who removed one can put it back
+        // without hand-editing JSON; the page fills them from live state.
         new("mpv-menu", "SceneBlockMpvMenu", null, null, PlayerOnly),
         new("disc-menu", "SceneBlockDiscMenu", null, null, PlayerOnly),
+        new("player-speed", "MorePlaybackRate", null, null, PlayerOnly),
+        new("player-chapters", "SceneMenuChapters", null, null, PlayerOnly),
+        new("player-repeat-mode", "MoreRepeat", null, null, PlayerOnly),
+        new("player-ab-loop", "ControlBarIconAbLoop", null, null, PlayerOnly),
+        new("player-video-tracks", "VideoTracks", null, null, PlayerOnly),
+        new("player-audio-tracks", "AudioTracks", null, null, PlayerOnly),
+        new("player-subtitle-tracks", "SceneMenuSubtitleTracks", null, null, PlayerOnly),
+        new("player-aspect", "MoreZoom", null, null, PlayerOnly),
+        new("player-rotate", "SceneMenuRotate", null, null, PlayerOnly),
+        new("playlist-destinations", "SceneMenuAddToPlaylist", null, null,
+            [SceneKind.LibraryCard, SceneKind.MusicPage, SceneKind.Queue]),
     ];
 
     /// <summary>The entries worth offering for one scene.</summary>
@@ -129,10 +171,16 @@ public static class SceneFeatureCatalog
         _all.Where(entry => entry.Scenes.Contains(scene)).ToList();
 
     private static readonly HashSet<string> _dynamicIds =
-        new(StringComparer.Ordinal) { "mpv-menu", "disc-menu" };
+        new(StringComparer.Ordinal)
+        {
+            "mpv-menu", "disc-menu",
+            "player-speed", "player-chapters", "player-repeat-mode", "player-ab-loop",
+            "player-video-tracks", "player-audio-tracks", "player-subtitle-tracks",
+            "player-aspect", "player-rotate", "playlist-destinations",
+        };
 
     /// <summary>
-    /// True for the two rows that place a live block rather than run something.
+    /// True for the rows that place a live block rather than run something.
     /// The editor needs the distinction: a block has no action and no command,
     /// so it would look like an entry that does nothing.
     /// </summary>

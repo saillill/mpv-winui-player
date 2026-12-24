@@ -31,6 +31,9 @@ internal static class InterpolationHub
     private static bool? _fileEnabled;
     internal static bool PlaybackEnabled => _fileEnabled ?? Enabled;
 
+    /// <summary>The explicit per-file override, if any, so a compare hold can restore it exactly.</summary>
+    internal static bool? FileEnabledOverride => _fileEnabled;
+
     internal static void SetFileEnabled(bool? enabled)
     {
         if (_fileEnabled == enabled) return;

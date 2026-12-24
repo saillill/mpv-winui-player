@@ -101,6 +101,10 @@ namespace mpv_winrt
 		Boolean IsPaused();
 
 		void Command(Windows.Foundation.Collections.IVector<String> args);
+		// Synchronous screenshot through mpv_command_ret. The return value is
+		// mpv's own result code. On success fileName is the exact file mpv
+		// wrote; on failure error carries mpv_error_string's explanation.
+		Int32 TakeScreenshot(String mode, out String fileName, out String error);
 		void CommandString(String cmd);
 		void ApplyCommandStrings(Windows.Foundation.Collections.IVector<String> commands);
 		UInt64 ObserveProperty(String name, MpvPropertyChangedEventHandler handler);

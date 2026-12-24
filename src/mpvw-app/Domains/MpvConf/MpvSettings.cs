@@ -147,8 +147,8 @@ public static partial class MpvSettings
             nameof(AppSettings.SubAssVideoAspectOverride) => string.IsNullOrWhiteSpace((string)value) ? null : $"set sub-ass-video-aspect-override {(string)value}",
             nameof(AppSettings.SubAssVsfilterColorCompat) => string.IsNullOrWhiteSpace((string)value) ? null : $"set sub-ass-vsfilter-color-compat {(string)value}",
             nameof(AppSettings.AudioDevice) => string.IsNullOrWhiteSpace((string)value) ? null : $"set audio-device {Q((string)value)}",
-            nameof(AppSettings.ScreenshotDirectory) => string.IsNullOrWhiteSpace((string)value) ? null : $"set screenshot-directory {Q((string)value)}",
-            nameof(AppSettings.ScreenshotTemplate) => string.IsNullOrWhiteSpace((string)value) ? null : $"set screenshot-template {(string)value}",
+            nameof(AppSettings.ScreenshotDirectory) => $"set screenshot-directory {Q(string.IsNullOrWhiteSpace((string)value) ? ScreenshotDefaults.Directory : (string)value)}",
+            nameof(AppSettings.ScreenshotTemplate) => $"set screenshot-template {Q(string.IsNullOrWhiteSpace((string)value) ? ScreenshotDefaults.Template : (string)value)}",
             nameof(AppSettings.SavePositionOnQuit) => $"set save-position-on-quit {(value is true ? "yes" : "no")}",
             nameof(AppSettings.ResumePlayback) => $"set resume-playback {(value is true ? "yes" : "no")}",
             nameof(AppSettings.ScreenshotFormat) => $"set screenshot-format {(string)value}",
@@ -1283,7 +1283,12 @@ public static partial class MpvSettings
             }
 
             var name = AssignmentOptionName(raw);
-            if (name is null || !KeysByOptionName.ContainsKey(name))
+            if (name is null)
+            {
+                continue;
+            }
+            name = MpvConfOverrides.CanonicalOptionName(name);
+            if (!KeysByOptionName.ContainsKey(name))
             {
                 continue;
             }

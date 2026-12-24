@@ -90,61 +90,6 @@ public sealed partial class QuickControlPanel
         BuildEnhancementOverview(root);
     }
 
-    internal void BuildFilters(StackPanel root)
-    {
-        var lang = AppContext.AppLang;
-        // The detailed effect toggles and geometry belong behind the same
-        // disclosure as the less-used colour controls; the common three stay
-        // on the first screen.
-        FieldReadResult<bool> ReadEffect(string property, VideoFilterMode effect) =>
-            ReadProperty(MediaPlayer, property, raw =>
-            {
-                var mode = VideoFilterSnapshot.Parse(raw).Mode;
-                return FieldReadResult<bool>.Known(mode == effect || mode == VideoFilterMode.SharpenAndBlur);
-            });
-
-        ControlDescriptor<bool> Effect(string key, VideoFilterMode effect) =>
-            new(key, ControlScope.CurrentFile, ControlSource.Composite,
-                () => ReadEffect("vf", effect),
-                FieldReadResult<bool>.Known(false),
-                () => ReadEffect("option-info/vf/default-value", effect),
-                on =>
-                {
-                    var live = ReadFilterChain("vf");
-                    if (live.IsKnown)
-                    {
-                        var snapshot = VideoFilterSnapshot.Parse(live.Value);
-                        MediaPlayer?.TrySetFileOption("vf", snapshot.Compose(snapshot.Toggle(effect, on)));
-                    }
-                },
-                IsAdvanced: true,
-                () => MpvConfOverrides.IsUserOwned("vf"));
-        var sharpen = Effect("sharpen", VideoFilterMode.Sharpen);
-        var blur = Effect("blur", VideoFilterMode.Blur);
-        ToggleButton? sharpenButton = null;
-        ToggleButton? blurButton = null;
-        void RefreshEffects()
-        {
-            RefreshToggle(sharpenButton!, sharpen.CurrentValue);
-            RefreshToggle(blurButton!, blur.CurrentValue);
-        }
-        sharpenButton = PanelToggleButton(lang.PanelSharpen, "\uF47D", sharpen, RefreshEffects);
-        blurButton = PanelToggleButton(lang.PanelBlur, "\uF8FB", blur, RefreshEffects);
-
-        var post = PanelToggleButton(
-            lang.PanelPost,
-            "\uF489",
-            BooleanOption("deband", isAdvanced: true));
-
-        var deinterlace = PanelToggleButton(
-            lang.SettingsDeinterlace,
-            "\uF2BE",
-            BooleanOption("deinterlace", isAdvanced: true));
-
-        root.Children.Add(PanelOptionCard(PanelButtonRow(sharpenButton, blurButton)));
-        root.Children.Add(PanelOptionCard(PanelButtonRow(post, deinterlace)));
-    }
-
     private ToggleSwitch CreateDlssSwitch(TextBlock status)
     {
         var lang = AppContext.AppLang;

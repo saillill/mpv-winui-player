@@ -39,12 +39,33 @@ namespace mpv_winui.Domains.Playback
             void Add(string id, Func<MpvPlayerPage, Task> handler) =>
                 _sceneActions[id] = node => handler(this);
 
-            // The menu bar's registry already carries these handlers and the
-            // whitelist that check-localization validates menus.json against;
-            // reusing it means a scene entry and a menu bar entry cannot drift.
+            // Most player-view ids are the menu bar's own handlers, so a scene
+            // entry and a menu bar entry cannot drift. The four below are
+            // player-only surfaces (the control panel and the PiP toggle) and
+            // therefore register explicitly here.
             foreach (var id in PlayerViewSceneActionIds)
             {
-                Add(id, page => page.ExecuteMenuActionForScene(id));
+                switch (id)
+                {
+                    case "control-panel":
+                        Add(id, page => { page.PlayerControl.ToggleQuickPanel(); return Task.CompletedTask; });
+                        break;
+                    case "filters-panel":
+                        Add(id, page => { page.PlayerControl.OpenQuickPanelPage(AppContext.AppLang.ShortcutSectionFilters); return Task.CompletedTask; });
+                        break;
+                    case "enhancements-panel":
+                        Add(id, page => { page.PlayerControl.OpenQuickPanelPage(AppContext.AppLang.QuickEffects); return Task.CompletedTask; });
+                        break;
+                    case "picture-in-picture":
+                        Add(id, page => { page.TogglePiPFromScene(); return Task.CompletedTask; });
+                        break;
+                    case "player-media-info":
+                        Add(id, page => { page.OpenSceneMediaInfo(page.ActiveMediaPath); return Task.CompletedTask; });
+                        break;
+                    default:
+                        Add(id, page => page.ExecuteMenuActionForScene(id));
+                        break;
+                }
             }
         }
 
@@ -61,6 +82,12 @@ namespace mpv_winui.Domains.Playback
             "open-clipboard",
             "open-dvd",
             "open-bd",
+            "open-cdda",
+            "open-dvda",
+            "open-cd-img",
+            "open-dvd-img",
+            "open-dvda-img",
+            "open-bd-img",
             "load-subtitle",
             "screenshot",
             "screenshot-no-sub",
@@ -75,6 +102,15 @@ namespace mpv_winui.Domains.Playback
             "shortcut-search",
             "options",
             "conf-edit",
+            "conf-folder",
+            "mpv-folder",
+            "open-mpv-log",
+            "display-info",
+            "control-panel",
+            "filters-panel",
+            "enhancements-panel",
+            "picture-in-picture",
+            "player-media-info",
             "quit",
         ];
 
@@ -98,6 +134,12 @@ namespace mpv_winui.Domains.Playback
             "library-copy-path",
             "library-copy-title",
             "library-select",
+            "library-media-info",
+            "library-open-folder",
+            "library-refresh-folder",
+            "library-refresh-remote",
+            "library-open-album",
+            "library-open-artist",
         ];
 
         /// <summary>The song submenu's ids, shared by the card and the music
@@ -115,6 +157,12 @@ namespace mpv_winui.Domains.Playback
             "song-edit-info",
             "song-sync-lyrics",
             "song-open-folder",
+            "song-play-pause",
+            "song-show-queue",
+            "song-copy-title",
+            "song-copy-path",
+            "song-audio-mini",
+            "song-music-settings",
         ];
 
         /// <summary>The queue scene's action ids.</summary>
@@ -129,6 +177,8 @@ namespace mpv_winui.Domains.Playback
             "queue-copy-title",
             "queue-copy-path",
             "queue-open-location",
+            "queue-play-next",
+            "queue-media-info",
         ];
 
         /// <summary>
@@ -171,6 +221,38 @@ namespace mpv_winui.Domains.Playback
             {
                 entry.SetSelected(true);
                 UpdateSelectionBar();
+                return Task.CompletedTask;
+            });
+            Add("library-media-info", () =>
+            {
+                OpenSceneMediaInfo(entry.Path);
+                return Task.CompletedTask;
+            });
+            Add("library-open-folder", () =>
+            {
+                HandleCardActivation(entry);
+                return Task.CompletedTask;
+            });
+            Add("library-refresh-folder", () =>
+            {
+                ReloadLibraryForFolderChange();
+                return Task.CompletedTask;
+            });
+            Add("library-refresh-remote", () =>
+            {
+                RescanRemoteSources();
+                return Task.CompletedTask;
+            });
+            Add("library-open-album", () =>
+            {
+                OpenAlbum(string.IsNullOrWhiteSpace(entry.Album)
+                    ? AppContext.AppLang.LibraryUnknownAlbum
+                    : entry.Album);
+                return Task.CompletedTask;
+            });
+            Add("library-open-artist", () =>
+            {
+                OpenArtist(entry.Artist);
                 return Task.CompletedTask;
             });
 
@@ -216,6 +298,36 @@ namespace mpv_winui.Domains.Playback
             Add("song-edit-info", () => EditSongInfoAsync(song.Path));
             Add("song-sync-lyrics", () => SyncSongLyricsAsync(song));
             Add("song-open-folder", () => FileLauncher.ShellLaunchFileAsync(song.Path).AsTask());
+            Add("song-play-pause", () =>
+            {
+                _mediaPlayer?.TogglePlayPause();
+                return Task.CompletedTask;
+            });
+            Add("song-show-queue", () =>
+            {
+                ShowPlayQueue();
+                return Task.CompletedTask;
+            });
+            Add("song-copy-title", () =>
+            {
+                ClipboardHelper.SetCopyText(song.Title);
+                return Task.CompletedTask;
+            });
+            Add("song-copy-path", () =>
+            {
+                ClipboardHelper.SetCopyText(song.Path);
+                return Task.CompletedTask;
+            });
+            Add("song-audio-mini", () =>
+            {
+                PlayerControl_AudioMiniRequested(this, EventArgs.Empty);
+                return Task.CompletedTask;
+            });
+            Add("song-music-settings", () =>
+            {
+                ShowMusicSettingsWindow();
+                return Task.CompletedTask;
+            });
         }
 
         /// <summary>
@@ -226,20 +338,24 @@ namespace mpv_winui.Domains.Playback
         /// </summary>
         private static SceneItemState SongSceneState(SceneMenuNode node, SongActionTarget song)
         {
+            var lang = AppContext.AppLang;
             var local = song.LocalSong is not null;
             var localAudio = local && MediaKinds.IsAudio(song.Path);
 
             return node.Action switch
             {
-                "song-recognize" => local ? SceneItemState.Shown : SceneItemState.Disabled(),
-                "song-transcribe-lyrics" => localAudio ? SceneItemState.Shown : SceneItemState.Disabled(),
+                "song-recognize" => local ? SceneItemState.Shown
+                    : SceneItemState.Disabled(lang.SceneMenuLocalFileOnly),
+                "song-transcribe-lyrics" => localAudio ? SceneItemState.Shown
+                    : SceneItemState.Disabled(lang.SceneMenuLocalFileOnly),
                 "song-download-lyrics" or
                 "song-restore-local" or
                 "song-import-lyrics" or
                 "song-edit-lyrics" or
                 "song-edit-info" or
                 "song-sync-lyrics" or
-                "song-open-folder" => local ? SceneItemState.Shown : SceneItemState.Disabled(),
+                "song-open-folder" => local ? SceneItemState.Shown
+                    : SceneItemState.Disabled(lang.SceneMenuLocalFileOnly),
                 _ => SceneItemState.Shown,
             };
         }
@@ -271,6 +387,8 @@ namespace mpv_winui.Domains.Playback
             Add("queue-copy-title", () => QueueAction("copy-title"));
             Add("queue-copy-path", () => QueueAction("copy-path"));
             Add("queue-open-location", () => QueueAction("open-location"));
+            Add("queue-play-next", QueuePlayNext);
+            Add("queue-media-info", () => OpenSceneMediaInfo(_contextMenuItem.Path));
         }
 
         // -------------------------------------------------------- live blocks
@@ -283,7 +401,7 @@ namespace mpv_winui.Domains.Playback
         /// no disc is playing, and the separator in front of it goes with it
         /// rather than leaving a divider pointing at nothing.</para>
         /// </summary>
-        private int FillDynamicBlock(IList<MenuFlyoutItemBase> target, string? block)
+        private int FillDynamicBlock(SceneKind scene, IList<MenuFlyoutItemBase> target, string? block, IReadOnlySet<string>? appOwned = null)
         {
             var before = target.Count;
 
@@ -294,7 +412,7 @@ namespace mpv_winui.Domains.Playback
                     var items = _mediaPlayer.GetMenu();
                     if (items is { Count: > 0 })
                     {
-                        AddMenuDataItems(target, items);
+                        AddMenuDataItems(target, items, appOwned);
                     }
                     break;
                 }
@@ -304,6 +422,10 @@ namespace mpv_winui.Domains.Playback
                     AddDiscPlaybackItems(target);
                     break;
                 }
+
+                default:
+                    FillSceneStateBlock(scene, target, block);
+                    break;
             }
 
             return target.Count - before;

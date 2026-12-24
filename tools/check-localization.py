@@ -470,6 +470,65 @@ def parse_scene_action_ids() -> set[str]:
     return ids
 
 
+def validate_scene_feature_catalog(props: set[str], errors: list[str]) -> None:
+    """The menu editor's add-feature list is a discoverable superset of the
+    scene action tables.  A stale label key here is just as user-visible as a
+    stale bundled entry, but it lives in C# rather than in menus.scenes.json.
+    """
+    catalog = ROOT / "src" / "mpvw-app" / "Domains" / "Menu" / "MenuEditor" / "SceneFeatureCatalog.cs"
+    planner = ROOT / "src" / "mpvw-app" / "Domains" / "Menu" / "Scene" / "SceneMenuPlanner.cs"
+    if not catalog.exists():
+        errors.append("SceneFeatureCatalog.cs missing (menu editor has no add-feature list)")
+        return
+
+    text = catalog.read_text(encoding="utf-8-sig")
+    pattern = re.compile(
+        r'new\("([^"]+)",\s*"([^"]+)",\s*(null|"[^"]*"),\s*(null|"[^"]*")')
+    matches = list(pattern.finditer(text))
+    if len(matches) < 20:
+        errors.append(f"SceneFeatureCatalog: parsed only {len(matches)} entries")
+        return
+
+    known_actions = parse_scene_action_ids()
+    block_text = planner.read_text(encoding="utf-8-sig")
+    block_match = re.search(
+        r'class SceneDynamicBlocks\s*\{(.*?)\n\}',
+        block_text,
+        re.DOTALL,
+    )
+    known_blocks = (
+        set(re.findall(r'public const string \w+\s*=\s*"([^"]+)"', block_match.group(1)))
+        if block_match else set()
+    )
+    if not known_blocks:
+        errors.append("SceneFeatureCatalog: could not parse SceneDynamicBlocks")
+
+    seen_ids: set[str] = set()
+    catalog_actions: set[str] = set()
+    for match in matches:
+        item_id, label_key, action_literal, command_literal = match.groups()
+        if item_id in seen_ids:
+            errors.append(f"SceneFeatureCatalog: duplicate id '{item_id}'")
+        seen_ids.add(item_id)
+        if label_key not in props:
+            errors.append(f"SceneFeatureCatalog: unknown labelKey '{label_key}' for '{item_id}'")
+        action = None if action_literal == "null" else action_literal.strip('"')
+        command = None if command_literal == "null" else command_literal.strip('"')
+        if action:
+            catalog_actions.add(action)
+            if action not in known_actions:
+                errors.append(
+                    f"SceneFeatureCatalog: action '{action}' is not registered by a scene action table")
+        elif command is None and item_id not in known_blocks:
+            errors.append(
+                f"SceneFeatureCatalog: '{item_id}' has no action, command or dynamic block")
+
+    for action in sorted(known_actions - catalog_actions):
+        errors.append(f"SceneFeatureCatalog: registered scene action '{action}' is not offered in the editor")
+    for block in sorted(known_blocks - seen_ids):
+        errors.append(f"SceneFeatureCatalog: dynamic block '{block}' is not offered in the editor")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -634,15 +693,73 @@ def main() -> int:
     # leave Chinese text on screen after switching to a language without these keys.
     sample_keys = {"ComponentSourceInvalid", "ComponentRemovePrompt", "LibraryFolderAddFailed", "ComponentsFind", "ComponentsAvailableGroup",
                    "ComponentsNoMatch", "LibraryFoldersHelp",
-                   "QuickPin", "QuickUnpin", "QueueWiden", "QueueFloat", "QueueNoRoom", "ListNewName", "ListCreateAction", "ListNameMissing", "ListNameIllegal", "ListWriteFailed"}
+                   "QuickPin", "QuickUnpin", "QueueWiden", "QueueFloat", "QueueNoRoom", "ListNewName", "ListCreateAction", "ListNameMissing", "ListNameIllegal", "ListWriteFailed",
+                   "LibraryHomeRecentWatched", "LibraryHomeRecentListened"}
     sample_keys.update({
         "QuickEffects", "QuickScope", "QuickGlobal", "QuickReadError",
         "QuickWriteError", "QuickMainSub", "QuickSecondSub", "QuickResetPosition",
         "QuickNoRuntime", "QuickNoCore", "QuickDevice", "QuickNoIni",
         "QuickRetry", "QuickRife", "QuickEditDefaults", "QuickFile",
         "QuickBack", "QuickReset",
+        "QuickFilterScope", "QuickFilterFailed", "QuickShaderFailed", "QuickShaderEmpty",
+        "QuickShaderUnknown", "QuickShaderManage",
+        "QuickCompareHold", "QuickCompareHoldHint", "QuickCompareHolding", "QuickPresetsTitle",
+        "QuickPresetNone", "QuickPresetNamePlaceholder", "QuickPresetSave", "QuickPresetCopy",
+        "QuickPresetRename", "QuickPresetDelete", "QuickPresetExport", "QuickPresetSaved",
+        "QuickPresetDeleted", "QuickPresetErrorName", "QuickPresetErrorLimit",
+        "QuickPresetErrorRead", "QuickPresetErrorStorage", "QuickPresetErrorSelect",
+        "QuickPresetApplied", "QuickPresetAppliedWithMissing", "QuickPresetErrorApply",
+        "QuickPresetConfirmDeleteFormat", "QuickPresetExported", "QuickPresetExportFailed",
     })
-    # B02 editor uses English defaults on secondary locales.
+    # A11 menu management lives in Settings under Shortcuts & actions.
+    sample_keys.update({
+        "SceneMenuManagementGroup", "SceneMenuEditEntryLabel", "SceneMenuEditEntryHelp",
+        "SceneMenuEditorsHelp", "SceneMenuEditMenuBar",
+    })
+    # R7 A11 completion: the complete scene-menu vocabulary is authored in
+    # zh-CN/en-US and falls back to the English sample defaults elsewhere.
+    sample_keys.update({
+        "SceneMenuChapters",
+        "SceneMenuSeek",
+        "SceneMenuBack5",
+        "SceneMenuForward5",
+        "SceneMenuBack30",
+        "SceneMenuForward30",
+        "SceneMenuRotate",
+        "SceneMenuDelayDown",
+        "SceneMenuDelayUp",
+        "SceneMenuDelayReset",
+        "SceneMenuStatistics",
+        "SceneMenuConsole",
+        "SceneMenuMoreTools",
+        "SceneMenuPlayNext",
+        "SceneMenuAddToPlaylist",
+        "SceneMenuAlbumCover",
+        "SceneMenuMusicSettings",
+        "SceneMenuOpenAlbum",
+        "SceneMenuOpenArtist",
+        "SceneMenuRefreshFolder",
+        "SceneMenuRefreshSource",
+        "SceneMenuSubtitleTracks",
+        "SceneMenuTrackFallback",
+        "SceneMenuLocalFileOnly",
+        "SceneMenuMissingFile",
+        "SceneMenuNoActiveMedia",
+        "SceneMenuCurrentItem",
+        "SceneMenuMove",
+        "SceneMenuUnavailable",
+    })
+    # B01 home and navigation preferences are authored in zh-CN/en-US.
+    sample_keys.update({
+        "BrowseHomeNavigation", "BrowseHomeNavigationHint", "PageHelpHomeNavigation",
+        "HomeSettingsSectionsTitle", "HomeSettingsVisible", "HomeSettingsRows",
+        "HomeSettingsRowsAll", "HomeSettingsRowFormat", "HomeSettingsRowsFormat", "HomeSettingsSource",
+        "HomeSettingsSourceLocal", "HomeSettingsSourceAll", "HomeSettingsSourceMissing",
+        "HomeSettingsMoveUp", "HomeSettingsMoveDown",
+        "HomeSettingsQuickActionsTitle", "HomeSettingsQuickActionsNote",
+        "HomeSettingsNavigationTitle", "HomeSettingsNavigationNote",
+        "HomeSettingsHomeRequired", "HomeSettingsRestoreDefaults",
+    })    # B02 editor uses English defaults on secondary locales.
     sample_keys.update({
         "BarVideo", "BarMusic", "BarFollowVideo", "BarLayout",
         "BarDisplay", "BarLeft", "BarRight", "BarHidden",
@@ -830,6 +947,7 @@ def main() -> int:
         warnings.append("menus.json not found (bundled default missing)")
 
     validate_scene_menus(props, errors, warnings)
+    validate_scene_feature_catalog(props, errors)
 
     if args.xaml_audit:
         pattern = re.compile(r'(?:Text|Title|ToolTipService\.ToolTip)="([^"{][^"]*)"')

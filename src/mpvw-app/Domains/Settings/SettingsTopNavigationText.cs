@@ -37,6 +37,7 @@ internal static class SettingsTopNavigationText
             SettingsBrowsePages.ToolsDiagnosticsPage => (lang.BrowseDiagnostics, lang.BrowseDiagnosticsHint, "\uE9D9"),
             SettingsBrowsePages.DesktopAppearancePage => (lang.BrowseTheme, lang.BrowseThemeHint, "\uE790"),
             SettingsTopNavigation.ControlBarPage => (lang.BrowseControls, lang.BrowseControlsHint, "\uE90F"),
+            SettingsTopNavigation.HomeNavigationPage => (lang.BrowseHomeNavigation, lang.BrowseHomeNavigationHint, "\uE80F"),
             SettingsBrowsePages.DesktopWindowPage => (lang.BrowseWindow, lang.BrowseWindowHint, "\uE737"),
             SettingsBrowsePages.DesktopPipPage => (lang.BrowseFullscreen, lang.BrowseFullscreenHint, "\uE740"),
             SettingsBrowsePages.OsdBehaviorPage => (lang.BrowseOsd, lang.BrowseOsdHint, "\uE7F4"),

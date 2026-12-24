@@ -27,7 +27,7 @@ LEXICON = APP / "Lexicon" / "Language"
 LANGUAGES = APP / "Languages"
 PREFIX = "ShellUi20Group"
 NON_TARGET_LANGUAGES = ("de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "ru-RU", "zh-TW")
-EXPECTED_LAYOUT_SHA256 = "EC9983CA8EA19954F1A23F390C5C242197F5FDABB6C6FABF7EF55C12C8C97B78"
+EXPECTED_LAYOUT_SHA256 = "74D5D3F656A73FC745C9F08B850C5FAB669063433A68C6023797992FB8DB156E"
 
 # page id -> (page constant, builder method, [(caption property, expander, row count)])
 EXPECTED = {
@@ -65,7 +65,7 @@ EXPECTED = {
         ("ShellUi20GroupShotSave", False, 2),
         ("ShellUi20GroupShotFormat", False, 11),
         ("ShellUi20GroupShotBehavior", False, 3),
-        ("ShellUi20GroupLegacyShotPaths", True, 5),
+        ("ShellUi20GroupLegacyShotPaths", True, 4),
         ("ShellUi20GroupLegacyJpegPng", True, 4),
         ("ShellUi20GroupLegacyWebpJxl", True, 5),
         ("ShellUi20GroupLegacyAvif", True, 5),
@@ -76,7 +76,7 @@ EXPECTED_COUNTS = {
     "video-output": 25,
     "video-scale": 17,
     "video-sync": 11,
-    "video-screenshot": 35,
+    "video-screenshot": 34,
 }
 SCREENSHOT_CONDITIONAL_VISIBLE = {
     "ScreenshotJpegQuality", "ScreenshotJpegSourceChroma", "ScreenshotPngCompression",
@@ -226,8 +226,8 @@ def main():
                 f"{pid}: live routed-row count changed: {len(live[pid])} != {EXPECTED_COUNTS[pid]}")
         require(all(k in by_key for k in live[pid]), f"{pid}: a routed key is missing from inventory")
         all_live_keys.extend(live[pid])
-    require(len(all_live_keys) == 114 and len(set(all_live_keys)) == 114,
-            "the five video pages must cover 114 unique live keys without overlap")
+    require(len(all_live_keys) == 113 and len(set(all_live_keys)) == 113,
+            "the five video pages must cover 113 unique live keys without overlap")
 
     # ---- dynamic state declarations from the real ComputeVisible/Enabled paths ----
     visible_conditions = set(re.findall(r"nameof\(AppSettings\.(\w+)\)\s+when",
@@ -434,7 +434,7 @@ def main():
         summaries.append(f"{pid} {len(live[pid])} in {len(groups)} groups "
                          f"({sum(1 for _, exp, _ in groups if exp)} expanders)")
     print("UI20 OK: " + "; ".join(summaries)
-          + "; 114 unique keys; 29 bilingual runtime captions; "
+          + "; 113 unique keys; 29 bilingual runtime captions; "
             "format conditions/anchor rows/editor flags/reset/search wiring intact")
 
 

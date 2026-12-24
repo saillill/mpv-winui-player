@@ -126,7 +126,6 @@ public sealed class SettingsUi20Tests
             ("ScreenshotSw", "SectionScreenshotQuality"),
             ("Mpv_screenshot_avif_opts", "SectionGenScreenshot"),
             ("Mpv_screenshot_avif_pixfmt", "SectionGenScreenshot"),
-            ("Mpv_screenshot_dir", "SectionGenScreenshot"),
             ("Mpv_vo_image_avif_encoder", "SectionGenScreenshot"),
             ("Mpv_vo_image_avif_opts", "SectionGenScreenshot"),
             ("Mpv_vo_image_avif_pixfmt", "SectionGenScreenshot"),
@@ -171,8 +170,8 @@ public sealed class SettingsUi20Tests
             }
         }
 
-        Assert.That(widths, Is.EqualTo(new[] { 26, 25, 17, 11, 35 }));
-        Assert.That(allKeys.Count, Is.EqualTo(114));
+        Assert.That(widths, Is.EqualTo(new[] { 26, 25, 17, 11, 34 }));
+        Assert.That(allKeys.Count, Is.EqualTo(113));
     }
 
     [Test]

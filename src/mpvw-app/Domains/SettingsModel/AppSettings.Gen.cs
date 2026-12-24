@@ -1182,12 +1182,6 @@ namespace mpv_winui.Domains.SettingsModel
             set => _dataSetting.SetValue(nameof(Mpv_screenshot_avif_pixfmt), value);
         }
 
-        public string Mpv_screenshot_dir
-        {
-            get => _dataSetting.GetValue(nameof(Mpv_screenshot_dir), "");
-            set => _dataSetting.SetValue(nameof(Mpv_screenshot_dir), value);
-        }
-
         public string Mpv_script_opts
         {
             get => _dataSetting.GetValue(nameof(Mpv_script_opts), "");

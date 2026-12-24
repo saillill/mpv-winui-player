@@ -25,7 +25,27 @@ public static class SceneDynamicBlocks
     /// <summary>Blu-ray title and chapter sections, while a disc is playing.</summary>
     public const string DiscMenu = "disc-menu";
 
-    public static bool IsKnown(string? value) => value is MpvMenu or DiscMenu;
+    /// <summary>Live values for the player view's stateful entries. These are
+    /// markers in the scene file, not fixed captions: the page reads the
+    /// current truth each time the flyout opens.</summary>
+    public const string PlayerSpeed = "player-speed";
+    public const string PlayerChapters = "player-chapters";
+    public const string PlayerRepeatMode = "player-repeat-mode";
+    public const string PlayerAbLoop = "player-ab-loop";
+    public const string PlayerVideoTracks = "player-video-tracks";
+    public const string PlayerAudioTracks = "player-audio-tracks";
+    public const string PlayerSubtitleTracks = "player-subtitle-tracks";
+    public const string PlayerAspect = "player-aspect";
+    public const string PlayerRotate = "player-rotate";
+
+    /// <summary>Named-playlist destinations for the current card, song or queue row.</summary>
+    public const string PlaylistDestinations = "playlist-destinations";
+
+    public static bool IsKnown(string? value) => value is
+        MpvMenu or DiscMenu or
+        PlayerSpeed or PlayerChapters or PlayerRepeatMode or PlayerAbLoop or
+        PlayerVideoTracks or PlayerAudioTracks or PlayerSubtitleTracks or
+        PlayerAspect or PlayerRotate or PlaylistDestinations;
 }
 
 /// <summary>

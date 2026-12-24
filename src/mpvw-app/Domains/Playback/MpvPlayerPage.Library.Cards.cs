@@ -828,38 +828,97 @@ namespace mpv_winui.Domains.Playback
         /// because a submenu whose every line is grey is a worse answer than no
         /// submenu.</para>
         /// </summary>
-        private static SceneItemState CardSceneState(SceneMenuNode node, LibraryEntry entry)
+        private SceneItemState CardSceneState(SceneMenuNode node, LibraryEntry entry)
         {
+            var lang = AppContext.AppLang;
+            var folder = entry.IsFolderEntry;
+            var missing = entry.IsMissing;
+            var synthetic = entry.RemoteUp || entry.RemoteMore;
+            var audio = !folder && MediaKinds.IsAudio(entry.Path);
+            var remoteSource = entry.IsRemoteSource;
+            var network = entry.IsNetworkPath;
+            var localFolder = folder && !remoteSource && !network && !synthetic;
+            var musicSection = _librarySection == LibrarySectionMusic;
+
             switch (node.Action)
             {
-                case "play":
+                case "library-play":
                 case "library-add-to-queue":
-                case "open-location":
-                case "library-open-location":
-                    return entry.IsMissing ? SceneItemState.Disabled() : SceneItemState.Shown;
+                    return folder && !localFolder ? SceneItemState.Hide
+                        : missing ? SceneItemState.Disabled(lang.SceneMenuMissingFile)
+                        : SceneItemState.Shown;
 
                 case "library-select":
-                    return entry.IsSelected ? SceneItemState.Disabled() : SceneItemState.Shown;
+                    return synthetic ? SceneItemState.Hide
+                        : entry.IsSelected ? SceneItemState.Disabled()
+                        : SceneItemState.Shown;
+
+                case "library-copy-title":
+                    return SceneItemState.Shown;
+
+                case "library-copy-path":
+                    return string.IsNullOrWhiteSpace(entry.Path)
+                        ? SceneItemState.Disabled(lang.SceneMenuUnavailable)
+                        : SceneItemState.Shown;
+
+                case "library-media-info":
+                case "library-open-location":
+                    return folder || remoteSource || network
+                        ? SceneItemState.Hide
+                        : missing ? SceneItemState.Disabled(lang.SceneMenuMissingFile)
+                        : SceneItemState.Shown;
+
+                case "library-open-folder":
+                    return folder && !synthetic
+                        ? SceneItemState.Shown
+                        : SceneItemState.Hide;
+
+                case "library-refresh-folder":
+                    return localFolder
+                        ? SceneItemState.Shown
+                        : SceneItemState.Hide;
+
+                case "library-refresh-remote":
+                    return remoteSource && !synthetic
+                        ? SceneItemState.Shown
+                        : SceneItemState.Hide;
+
+                case "library-open-album":
+                case "library-open-artist":
+                    return musicSection && audio && !missing && !synthetic
+                        ? SceneItemState.Shown
+                        : SceneItemState.Hide;
 
                 default:
-                    if (node.Children.Count > 0)
-                    {
-                        // The song-actions submenu: only for local audio.
-                        return entry.IsMissing || !MediaKinds.IsAudio(entry.Path)
-                            ? SceneItemState.Hide
-                            : SceneItemState.Shown;
-                    }
-
-                    if (node.Action is not null && node.Action.StartsWith("song-", StringComparison.Ordinal))
-                    {
-                        var song = new SongActionTarget(
-                            entry.Path, entry.Title, entry.Artist, entry.Album,
-                            entry.Duration?.TotalSeconds ?? 0, SongLyricTrack.Open(entry.Path));
-                        return SongSceneState(node, song);
-                    }
-
-                    return SceneItemState.Shown;
+                    break;
             }
+
+            // These two submenus have no action of their own. Their children
+            // still apply per action above; hide the parent only when the
+            // object cannot supply any useful child at all.
+            switch (node.Id)
+            {
+                case "add-to":
+                    return string.IsNullOrWhiteSpace(entry.Path)
+                        ? SceneItemState.Hide
+                        : missing ? SceneItemState.Disabled(lang.SceneMenuMissingFile)
+                        : SceneItemState.Shown;
+
+                case "song-actions":
+                    return audio && !missing && !synthetic
+                        ? SceneItemState.Shown
+                        : SceneItemState.Hide;
+            }
+
+            if (node.Action is not null && node.Action.StartsWith("song-", StringComparison.Ordinal))
+            {
+                var song = new SongActionTarget(
+                    entry.Path, entry.Title, entry.Artist, entry.Album,
+                    entry.Duration?.TotalSeconds ?? 0, SongLyricTrack.Open(entry.Path));
+                return SongSceneState(node, song);
+            }
+
+            return SceneItemState.Shown;
         }
 
         /// <summary>

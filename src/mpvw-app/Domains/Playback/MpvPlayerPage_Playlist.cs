@@ -13,6 +13,7 @@ using mpv_winui.Platform.FileSystem;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Windows.Foundation;
@@ -435,7 +436,7 @@ namespace mpv_winui.Domains.Playback
                         _playlistStore.Append(name, paths);
                     }
                 },
-                () => CreatePlaylistFromPathsAsync(ReadQueuePaths()).FireAndForget(OnException));
+                () => ShowPlaylistForm(QueueAddToButton, initialPaths: ReadQueuePaths()));
         }
 
         /// <summary>
@@ -539,17 +540,43 @@ namespace mpv_winui.Domains.Playback
         /// for it, where hiding it would make the menu's shape change from row
         /// to row with no explanation.</para>
         /// </summary>
-        private static SceneItemState QueueSceneState(SceneMenuNode node, int index, int count)
+        private SceneItemState QueueSceneState(SceneMenuNode node, int index, int count)
         {
+            var lang = AppContext.AppLang;
+            var path = _contextMenuItem.Path;
             return node.Action switch
             {
                 "queue-move-up" or "queue-move-top" =>
                     index > 0 ? SceneItemState.Shown : SceneItemState.Disabled(),
                 "queue-move-down" or "queue-move-bottom" =>
                     index < count - 1 ? SceneItemState.Shown : SceneItemState.Disabled(),
+                "queue-play-next" =>
+                    _contextMenuItem.IsCurrent
+                        ? SceneItemState.Disabled(lang.SceneMenuCurrentItem)
+                        : PlaylistItems.Any(item => item.IsCurrent)
+                            ? SceneItemState.Shown
+                            : SceneItemState.Disabled(lang.SceneMenuNoActiveMedia),
+                "queue-copy-path" =>
+                    string.IsNullOrWhiteSpace(path)
+                        ? SceneItemState.Disabled(lang.SceneMenuMissingFile)
+                        : SceneItemState.Shown,
+                "queue-open-location" or "queue-media-info" =>
+                    string.IsNullOrWhiteSpace(path)
+                        ? SceneItemState.Disabled(lang.SceneMenuMissingFile)
+                        : !IsLocalQueuePath(path)
+                            ? SceneItemState.Disabled(lang.SceneMenuLocalFileOnly)
+                            : File.Exists(path)
+                                ? SceneItemState.Shown
+                                : SceneItemState.Disabled(lang.SceneMenuMissingFile),
                 _ => SceneItemState.Shown,
             };
         }
+
+        /// <summary>True only for a path Windows MediaInfo and Explorer can open
+        /// as a local file; stream URLs (http, rtsp, smb/WebDAV URIs, media-server
+        /// identities) deliberately do not pass.</summary>
+        private static bool IsLocalQueuePath(string path) =>
+            Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsFile;
 
         /// <summary>
         /// Runs one queue action against the row the menu was opened on.
@@ -595,7 +622,7 @@ namespace mpv_winui.Domains.Playback
                         RefreshPlaylistAsync();
                         break;
                     case "copy-title":
-                        ClipboardHelper.SetCopyText(item.Title);
+                        ClipboardHelper.SetCopyText(item.DisplayTitle);
                         break;
                     case "copy-path":
                         ClipboardHelper.SetCopyText(item.Path);

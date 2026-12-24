@@ -17,7 +17,13 @@ namespace mpv_winui.Domains.Playback
     {
         internal bool QuickPanelOpen => _controlPanelPopup is not null;
         private readonly PlaybackEnhancements _effects = new();
-        internal void EndPanelFile() => _effects.EndFile(_mediaPlayer);
+        internal void EndPanelFile()
+        {
+            // Drop the compare hold before the panel unloads: a new file must
+            // never receive the previous file's saved filter chain.
+            _controlPanelPanel?.ForgetCompareForFileChange();
+            _effects.EndFile(_mediaPlayer);
+        }
         private Popup? _controlPanelPopup;
         private QuickControlPanel? _controlPanelPanel;
         private Border? _controlPanelShell;
@@ -54,15 +60,28 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
-        private void OnLanguageChanged()
+        /// <summary>Opens the quick panel on one existing page, or selects it
+        /// when the panel is already open. The caller passes the same localized
+        /// caption the page builder uses; no page is added for the menu item.</summary>
+        internal void OpenQuickPanelPage(string caption)
         {
-            if (_controlPanelPopup is not null)
+            // Filters and enhancements live only in the video panel. Opening
+            // the audio panel instead would leave the user on an unrelated tab.
+            if (_audioOnly)
             {
-                RefreshOpenControlPanel();
+                return;
             }
+
+            if (_controlPanelPopup is null)
+            {
+                ToggleQuickPanel();
+            }
+
+            _controlPanelPanel?.SelectPage(caption);
         }
 
-        private void ControlPanelButton_Click(object sender, RoutedEventArgs e)
+        /// <summary>Opens the quick-control popup, or closes it when already open.</summary>
+        internal void ToggleQuickPanel()
         {
             if (_controlPanelPopup is not null)
             {
@@ -135,6 +154,16 @@ namespace mpv_winui.Domains.Playback
             popup.IsOpen = true;
             panel.Focus(FocusState.Programmatic);
         }
+
+        private void OnLanguageChanged()
+        {
+            if (_controlPanelPopup is not null)
+            {
+                RefreshOpenControlPanel();
+            }
+        }
+
+        private void ControlPanelButton_Click(object sender, RoutedEventArgs e) => ToggleQuickPanel();
 
         internal void DismissQuickControls() => CloseQuickPanel(restoreFocus: true);
 
@@ -310,6 +339,8 @@ namespace mpv_winui.Domains.Playback
             panel.CloseRequested += DismissQuickControls;
             panel.Dlss5SettingsRequested -= OnPanelDlss5SettingsRequested;
             panel.Dlss5SettingsRequested += OnPanelDlss5SettingsRequested;
+            panel.FilterShadersSettingsRequested -= OnPanelFilterShadersRequested;
+            panel.FilterShadersSettingsRequested += OnPanelFilterShadersRequested;
             panel.SetPages(pages);
         }
 
@@ -323,6 +354,12 @@ namespace mpv_winui.Domains.Playback
         {
             DismissQuickControls();
             (App.Window as MainWindow)?.OpenSettingWindow(showDlss5Detail: true);
+        }
+
+        private void OnPanelFilterShadersRequested()
+        {
+            DismissQuickControls();
+            (App.Window as MainWindow)?.OpenSettingWindow(showFilterShaders: true);
         }
 
     }

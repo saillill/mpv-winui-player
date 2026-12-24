@@ -51,33 +51,16 @@ namespace mpv_winui.Domains.Playback
             }
 
             var newPlaylist = new MenuFlyoutItem { Text = AppContext.AppLang.PlaylistCreate };
-            newPlaylist.Click += (_, _) => create();
+            newPlaylist.Click += (_, _) =>
+            {
+                void OpenAfterMenu(object? sender, object args)
+                {
+                    menu.Closed -= OpenAfterMenu;
+                    create();
+                }
+                menu.Closed += OpenAfterMenu;
+            };
             menu.Items.Add(newPlaylist);
-        }
-
-        private async Task<bool> CreatePlaylistFromPathsAsync(IReadOnlyList<string> paths)
-        {
-            if (paths.Count == 0)
-            {
-                return false;
-            }
-
-            var name = await PromptForPlaylistNameAsync(
-                AppContext.AppLang.PlaylistCreate,
-                string.Empty,
-                candidate => _playlistStore.List().Any(
-                    list => string.Equals(list.Name, candidate, StringComparison.CurrentCultureIgnoreCase))
-                        ? AppContext.AppLang.PlaylistNameTaken
-                        : null);
-
-            if (name is null)
-            {
-                return false;
-            }
-
-            _playlistStore.Create(name, paths);
-            BuildPlaylistRows();
-            return true;
         }
 
         /// <summary>Glyph for a row's own icon, shared by every row.</summary>
@@ -192,6 +175,7 @@ namespace mpv_winui.Domains.Playback
             AutomationProperties.SetName(play, $"{lang.PlaylistPlay}: {list.Name}");
             AutomationProperties.SetAutomationId(play, $"PlaylistPlay_{list.Name}");
             ToolTipService.SetToolTip(play, lang.PlaylistPlay);
+            play.IsEnabled = list.Count > 0;
             play.Click += (_, _) => PlayNamedPlaylist(list.Name);
 
             verbs.Children.Add(play);
@@ -204,7 +188,7 @@ namespace mpv_winui.Domains.Playback
 
             var menu = new MenuFlyout();
 
-            var playItem = new MenuFlyoutItem { Text = lang.PlaylistPlay };
+            var playItem = new MenuFlyoutItem { Text = lang.PlaylistPlay, IsEnabled = list.Count > 0 };
             playItem.Click += (_, _) => PlayNamedPlaylist(list.Name);
 
             var renameItem = new MenuFlyoutItem { Text = lang.PlaylistRename };
@@ -219,7 +203,7 @@ namespace mpv_winui.Domains.Playback
             };
 
             var deleteItem = new MenuFlyoutItem { Text = lang.PlaylistDelete };
-            deleteItem.Click += (_, _) => DeleteNamedPlaylistAsync(list.Name).FireAndForget(OnException);
+            deleteItem.Click += (_, _) => DeleteNamedPlaylistAsync(list.Name, more).FireAndForget(OnException);
 
             menu.Items.Add(playItem);
             menu.Items.Add(renameItem);
@@ -248,25 +232,118 @@ namespace mpv_winui.Domains.Playback
 
         private void OpenNamedPlaylistDetails(string name, Button trigger)
         {
-            var lang = AppContext.AppLang;
-            var paths = _playlistStore.Read(name);
             _namedPlaylistDetail = name;
             _namedPlaylistTrigger = trigger;
-            SavedPlaylistTitle.Text = name;
-            SavedPlaylistClear.Content = lang.Cancel;
+            LoadNamedPlaylistDetail(focusBack: true);
+        }
+
+        private void LoadNamedPlaylistDetail(bool focusBack)
+        {
+            if (_namedPlaylistDetail is not { } name)
+            {
+                return;
+            }
+
+            var paths = _playlistStore.Read(name);
+            var hasItems = paths.Count > 0;
             SavedPlaylistView.ItemsSource = paths.Select(path => new PlaylistItem(null, path)).ToArray();
             AutomationProperties.SetName(SavedPlaylistView, name);
+            ApplyNamedPlaylistStrings();
+            SavedPlaylistEmpty.Text = string.Format(AppContext.AppLang.PlaylistItemCount, paths.Count);
+            SavedPlaylistEmpty.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+            UpdateSavedPlaylistSelectionControls();
+            UpdatePlaylistsVisibility();
+            if (focusBack)
+            {
+                SavedPlaylistBackButton.Focus(FocusState.Programmatic);
+            }
+        }
+
+        private void ApplyNamedPlaylistStrings()
+        {
+            var lang = AppContext.AppLang;
+            SavedPlaylistClear.Content = lang.LibrarySelectionClear;
+            SavedPlaylistPlayButton.Content = lang.LibraryPlayAll;
+            SavedPlaylistQueueButton.Content = lang.LibrarySelectionQueue;
+            SavedPlaylistRemoveButton.Content = lang.PlaylistRemove;
+            SavedPlaylistRenameButton.Content = lang.PlaylistRename;
+            SavedPlaylistDeleteButton.Content = lang.PlaylistDelete;
+
+            AutomationProperties.SetName(SavedPlaylistClear, lang.LibrarySelectionClear);
+            AutomationProperties.SetName(SavedPlaylistPlayButton, lang.LibraryPlayAll);
+            AutomationProperties.SetName(SavedPlaylistQueueButton, lang.LibrarySelectionQueue);
+            AutomationProperties.SetName(SavedPlaylistRemoveButton, lang.PlaylistRemove);
+            AutomationProperties.SetName(SavedPlaylistRenameButton, lang.PlaylistRename);
+            AutomationProperties.SetName(SavedPlaylistDeleteButton, lang.PlaylistDelete);
             var backLabel = lang.LibraryPlaylists;
             AutomationProperties.SetName(SavedPlaylistBackButton, backLabel);
             ToolTipService.SetToolTip(SavedPlaylistBackButton, backLabel);
-            SavedPlaylistPlayButton.Content = lang.PlaylistPlay;
-            SavedPlaylistPlayButton.IsEnabled = paths.Count > 0;
-            SavedPlaylistQueueButton.Content = lang.LibrarySelectionQueue;
-            SavedPlaylistQueueButton.IsEnabled = paths.Count > 0;
-            SavedPlaylistEmpty.Text = string.Format(lang.PlaylistItemCount, paths.Count);
-            SavedPlaylistEmpty.Visibility = paths.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            UpdatePlaylistsVisibility();
-            SavedPlaylistBackButton.Focus(FocusState.Programmatic);
+            if (_namedPlaylistDetail is not null)
+            {
+                AutomationProperties.SetName(SavedPlaylistView, _namedPlaylistDetail);
+                UpdateSavedPlaylistSelectionControls();
+            }
+        }
+
+        private void UpdateSavedPlaylistSelectionControls()
+        {
+            if (_namedPlaylistDetail is not { } name)
+            {
+                return;
+            }
+
+            var lang = AppContext.AppLang;
+            var count = SavedPlaylistView.SelectedItems.Count;
+            var selecting = count > 0;
+            var hasItems = SavedPlaylistView.Items.Count > 0;
+            SavedPlaylistTitle.Text = selecting
+                ? string.Format(lang.LibrarySelectionCount, count)
+                : name;
+            var playLabel = selecting ? lang.LibrarySelectionPlay : lang.LibraryPlayAll;
+            SavedPlaylistPlayButton.Content = playLabel;
+            AutomationProperties.SetName(SavedPlaylistPlayButton, playLabel);
+            SavedPlaylistClear.Visibility = selecting ? Visibility.Visible : Visibility.Collapsed;
+            SavedPlaylistRemoveButton.Visibility = selecting ? Visibility.Visible : Visibility.Collapsed;
+            SavedPlaylistRenameButton.Visibility = selecting ? Visibility.Collapsed : Visibility.Visible;
+            SavedPlaylistDeleteButton.Visibility = selecting ? Visibility.Collapsed : Visibility.Visible;
+            SavedPlaylistPlayButton.IsEnabled = hasItems;
+            SavedPlaylistQueueButton.IsEnabled = hasItems;
+            SavedPlaylistRemoveButton.IsEnabled = selecting;
+            SavedPlaylistRenameButton.IsEnabled = !selecting;
+            SavedPlaylistDeleteButton.IsEnabled = !selecting;
+        }
+
+        /// <summary>
+        /// Focuses a row that may have just been rebuilt, waiting for its first
+        /// Loaded pass instead of letting focus fall to the player transport.
+        /// </summary>
+        private void FocusPlaylistControl(Control? target)
+        {
+            if (target is null)
+            {
+                return;
+            }
+
+            if (target.IsLoaded && target.Focus(FocusState.Programmatic))
+            {
+                return;
+            }
+
+            void OnLoaded(object sender, RoutedEventArgs e)
+            {
+                target.Loaded -= OnLoaded;
+                target.Focus(FocusState.Programmatic);
+            }
+
+            target.Loaded += OnLoaded;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (target.IsLoaded)
+                {
+                    target.Loaded -= OnLoaded;
+                    target.Focus(FocusState.Programmatic);
+                }
+            });
         }
 
         private void SavedPlaylistBack_Click(object sender, RoutedEventArgs e)
@@ -285,18 +362,63 @@ namespace mpv_winui.Domains.Playback
             }
         }
 
-        private void SavedPlaylistSelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            var count = SavedPlaylistView.SelectedItems.Count;
-            SavedPlaylistTitle.Text = count == 0 ? _namedPlaylistDetail ?? string.Empty
-                : string.Format(AppContext.AppLang.LibrarySelectionCount, count);
-            SavedPlaylistClear.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        }
+        private void SavedPlaylistSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            UpdateSavedPlaylistSelectionControls();
 
         private void SavedPlaylistClear_Click(object sender, RoutedEventArgs e)
         {
             SavedPlaylistView.SelectedItems.Clear();
             SavedPlaylistView.Focus(FocusState.Programmatic);
+        }
+
+        private void SavedPlaylistRemove_Click(object sender, RoutedEventArgs e)
+        {
+            if (_namedPlaylistDetail is not { } name || SavedPlaylistView.SelectedItems.Count == 0)
+            {
+                return;
+            }
+
+            var indices = new List<int>();
+            foreach (var range in SavedPlaylistView.SelectedRanges)
+            {
+                for (var i = range.FirstIndex; i <= range.LastIndex; i++)
+                {
+                    indices.Add(i);
+                }
+            }
+
+            if (indices.Count == 0)
+            {
+                return;
+            }
+
+            _playlistStore.RemoveAt(name, indices);
+            LoadNamedPlaylistDetail(focusBack: false);
+            SavedPlaylistView.Focus(FocusState.Programmatic);
+        }
+
+        private void SavedPlaylistRename_Click(object sender, RoutedEventArgs e)
+        {
+            if (_namedPlaylistDetail is not { } name || sender is not FrameworkElement anchor)
+            {
+                return;
+            }
+
+            ShowPlaylistForm(anchor, original: name, onSaved: renamed =>
+            {
+                _namedPlaylistDetail = renamed;
+                _namedPlaylistTrigger = _playlistRowButtons.GetValueOrDefault(renamed);
+                ApplyNamedPlaylistStrings();
+                UpdateSavedPlaylistSelectionControls();
+            });
+        }
+
+        private void SavedPlaylistDelete_Click(object sender, RoutedEventArgs e)
+        {
+            if (_namedPlaylistDetail is { } name)
+            {
+                DeleteNamedPlaylistAsync(name, sender as FrameworkElement).FireAndForget(OnException);
+            }
         }
 
         private void PlaySavedSelection(string name, bool append)
@@ -353,14 +475,6 @@ namespace mpv_winui.Domains.Playback
         /// <summary>
         /// Shows the rows host for the playlists section and hands the content
         /// slot to the right surface.
-        ///
-        /// <para>Three callers need the same answer: the section switch, and any
-        /// action that changes the row count (create, rename, delete). Those
-        /// actions never touch the history, so they never reach
-        /// ApplyLibraryFilter. Before this called into the slot logic, making a
-        /// list left the empty state up and the new row invisible until the user
-        /// switched sections and came back; deleting the last one left a blank
-        /// scroll area with neither rows nor a message.</para>
         /// </summary>
         private void UpdatePlaylistsVisibility()
         {
@@ -370,10 +484,6 @@ namespace mpv_winui.Domains.Playback
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-            // The card count only matters outside this section: inside it there
-            // are no cards by definition, and elsewhere the row host is down
-            // anyway. Reading _visibleEntries rather than re-filtering keeps this
-            // off the history entirely.
             ApplyContentSlotVisibility(
                 isQueue: _librarySection == LibrarySectionQueue,
                 hasCards: !isPlaylists && _visibleEntries.Count > 0);
@@ -412,8 +522,12 @@ namespace mpv_winui.Domains.Playback
         /// Confirmed because there is no undo: the file is gone, and the entries
         /// with it. Renaming needs no confirmation - it can be renamed back.
         /// </summary>
-        private async Task DeleteNamedPlaylistAsync(string name)
+        private async Task DeleteNamedPlaylistAsync(string name, FrameworkElement? trigger = null)
         {
+            var before = _playlistStore.List().Select(list => list.Name).ToList();
+            var index = before.FindIndex(item =>
+                string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
+
             var dialog = new ContentDialog
             {
                 Title = AppContext.AppLang.PlaylistDelete,
@@ -426,12 +540,39 @@ namespace mpv_winui.Domains.Playback
 
             if (await dialog.ShowAsync() != ContentDialogResult.Primary)
             {
+                trigger?.Focus(FocusState.Programmatic);
                 return;
             }
 
             _playlistStore.Delete(name);
+            if (string.Equals(_namedPlaylistDetail, name, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearNamedPlaylistDetails();
+            }
+
+            var remaining = _playlistStore.List().Select(list => list.Name).ToList();
+            var next = remaining.Count == 0
+                ? null
+                : remaining[Math.Clamp(index < 0 ? 0 : index, 0, remaining.Count - 1)];
 
             BuildPlaylistRows();
+
+            if (_librarySection != LibrarySectionPlaylists)
+            {
+                FocusPlaylistControl(trigger as Control);
+                return;
+            }
+
+            Control? focusTarget = next is not null
+                ? _playlistRowButtons.GetValueOrDefault(next)
+                : null;
+            focusTarget ??= PlaylistsHost.Children.OfType<Button>().FirstOrDefault();
+            if (focusTarget is null && LibraryOpenFileButton.Visibility == Visibility.Visible)
+            {
+                focusTarget = LibraryOpenFileButton;
+            }
+
+            FocusPlaylistControl(focusTarget);
         }
     }
 }

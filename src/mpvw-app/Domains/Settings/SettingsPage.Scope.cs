@@ -246,6 +246,12 @@ public sealed partial class SettingsPage
     /// <summary>Opens the existing DLSS 5 detail directly, for the playback panel's gear.</summary>
     internal void ShowDlss5Detail() => ShowBrowseLocation("video", SettingsBrowsePages.VideoDlss5Group);
 
+    /// <summary>Opens the existing filters-and-shaders page, for the quick panel's manage button.</summary>
+    internal void ShowFilterShaders() => ShowBrowseLocation("video", SettingsBrowsePages.VideoFiltersShadersGroup);
+
+    /// <summary>Opens the music category for the music page's right-click entry.</summary>
+    internal void ShowMusicSettings() => ShowBrowseLocation(SettingsTopNavigation.MusicCategory);
+
     /// <summary>
     /// Opens the existing component centre. <paramref name="focusDlss5"/> is
     /// true only for the DLSS 5 detail's navigation card; a normal open (the

@@ -30,15 +30,15 @@ public sealed class SettingsUi28Tests
     }
 
     [Test]
-    public void RootCardTableHasFiftyFiveSemanticCardsAndNoDetailOnlyLeaks()
+    public void RootCardTableHasFiftySixSemanticCardsAndNoDetailOnlyLeaks()
     {
         var roots = SettingsTopNavigation.Pages.Where(page => !page.DetailOnly).ToList();
-        Assert.That(roots, Has.Count.EqualTo(55));
+        Assert.That(roots, Has.Count.EqualTo(56));
         var counts = SettingsTopNavigation.CategoryOrder.ToDictionary(
             key => key, key => roots.Count(page => page.CategoryKey == key));
         Assert.That(counts, Is.EqualTo(new Dictionary<string, int>
         {
-            ["general"] = 6, ["appearance"] = 5, ["playback"] = 7, ["video"] = 11,
+            ["general"] = 6, ["appearance"] = 6, ["playback"] = 7, ["video"] = 11,
             ["audio"] = 6, ["subtitles"] = 6, ["music"] = 3, ["network"] = 5,
             ["shortcuts-actions"] = 4, ["components"] = 1, ["about"] = 1,
         }));

@@ -103,6 +103,7 @@ namespace winrt::mpv_winrt::implementation
         bool IsPaused();
 
         void Command(winrt::Windows::Foundation::Collections::IVector<hstring> const& args);
+        int32_t TakeScreenshot(hstring const& mode, winrt::hstring& fileName, winrt::hstring& error);
         void CommandString(hstring const& cmd);
         void ApplyCommandStrings(winrt::Windows::Foundation::Collections::IVector<hstring> const& commands);
         void SetLogLevel(hstring const& level);
